@@ -1,0 +1,91 @@
+import { desc, eq } from "drizzle-orm";
+import type { MomentCategoryId } from "@/db/schema";
+import { guestMoments } from "@/db/schema";
+import { getDb } from "@/db/client";
+import { newId } from "@/lib/ids";
+import { nowIso } from "@/lib/time";
+import { isValidCategoryId } from "@/lib/moments/categories";
+
+const DEFAULT_STAFF_LABEL = "スタッフ";
+const MAX_SUMMARY = 500;
+const MAX_DETAIL = 500;
+
+export type NewMomentInput = {
+  guestId: string;
+  categoryId: MomentCategoryId;
+  summary: string;
+  detail?: string | null;
+  presetKey?: string | null;
+  occurredAt?: string;
+  createdBy?: string | null;
+  relatedReservationId?: string | null;
+  relatedStayId?: string | null;
+};
+
+export function createGuestMoment(input: NewMomentInput) {
+  if (!isValidCategoryId(input.categoryId)) {
+    throw new Error("invalid category");
+  }
+  const summary = input.summary.trim();
+  if (!summary || summary.length > MAX_SUMMARY) {
+    throw new Error("invalid summary");
+  }
+  const detail = input.detail?.trim() || null;
+  if (detail && detail.length > MAX_DETAIL) {
+    throw new Error("invalid detail");
+  }
+
+  const db = getDb();
+  const recordedAt = nowIso();
+  const row = {
+    id: newId(),
+    guestId: input.guestId,
+    categoryId: input.categoryId,
+    summary,
+    detail,
+    presetKey: input.presetKey ?? null,
+    occurredAt: input.occurredAt ?? recordedAt,
+    recordedAt,
+    createdBy: input.createdBy ?? DEFAULT_STAFF_LABEL,
+    relatedReservationId: input.relatedReservationId ?? null,
+    relatedStayId: input.relatedStayId ?? null,
+    supersedesMomentId: null,
+    visibility: "normal",
+  };
+  db.insert(guestMoments).values(row).run();
+  return row;
+}
+
+export function listMomentsForGuest(guestId: string) {
+  const db = getDb();
+  return db
+    .select()
+    .from(guestMoments)
+    .where(eq(guestMoments.guestId, guestId))
+    .orderBy(desc(guestMoments.occurredAt))
+    .all();
+}
+
+/** Latest moment per category (by occurred_at). */
+export function latestMomentsByCategory(guestId: string) {
+  const all = listMomentsForGuest(guestId);
+  const map = new Map<MomentCategoryId, (typeof all)[0]>();
+  for (const m of all) {
+    if (!map.has(m.categoryId)) {
+      map.set(m.categoryId, m);
+    }
+  }
+  return map;
+}
+
+export function countDistinctCategoriesWithMoments(guestId: string): number {
+  const ids = new Set<MomentCategoryId>();
+  for (const m of listMomentsForGuest(guestId)) {
+    ids.add(m.categoryId);
+  }
+  return ids.size;
+}
+
+export function totalMomentCount(guestId: string): number {
+  return listMomentsForGuest(guestId).length;
+}

@@ -1,0 +1,93 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { MomentCategoryDef } from "@/lib/moments/categories";
+
+type Props = {
+  guestId: string;
+  relatedReservationId: string | null;
+  categories: MomentCategoryDef[];
+  initialCategoryId?: string | null;
+};
+
+export function QuickCapture({
+  guestId,
+  relatedReservationId,
+  categories,
+  initialCategoryId,
+}: Props) {
+  const router = useRouter();
+  const [categoryId, setCategoryId] = useState<string | null>(
+    initialCategoryId ?? null,
+  );
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const active = categories.find((c) => c.id === categoryId);
+
+  async function saveMoment(summary: string, presetKey?: string) {
+    if (!categoryId) return;
+    setLoading(true);
+    setError(null);
+    const res = await fetch(`/api/guests/${guestId}/moments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        categoryId,
+        summary,
+        presetKey,
+        relatedReservationId: relatedReservationId ?? undefined,
+      }),
+    });
+    const data = await res.json();
+    setLoading(false);
+    if (!res.ok) {
+      setError(data.error ?? "保存に失敗しました");
+      return;
+    }
+    setCategoryId(null);
+    router.refresh();
+  }
+
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-zinc-500">
+        クイックキャプチャ（カテゴリ → プリセットで 3 タップ）
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {categories.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            disabled={loading}
+            onClick={() => setCategoryId(c.id === categoryId ? null : c.id)}
+            className={`rounded-full px-3 py-1 text-xs ${
+              categoryId === c.id
+                ? "bg-zinc-900 text-white"
+                : "border border-zinc-300 bg-white text-zinc-800"
+            }`}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {active && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {active.presets.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              disabled={loading}
+              onClick={() => saveMoment(p.summary, p.key)}
+              className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-xs text-violet-950 hover:bg-violet-100"
+            >
+              {p.summary}
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
