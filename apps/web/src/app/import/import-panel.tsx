@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { TableImportGrid, type TableRow } from "./table-import-grid";
+import { WalkInQuickForm } from "./walk-in-quick-form";
+import Link from "next/link";
 
 type ImportResult = {
   importBatchId: string;
@@ -11,20 +13,10 @@ type ImportResult = {
   errors: { row: number; externalReservationId?: string; message: string }[];
 };
 
-const emptyManual = {
-  externalReservationId: "",
-  guestName: "",
-  checkIn: "",
-  checkOut: "",
-  email: "",
-  phone: "",
-  notes: "",
-};
-
 export function ImportPanel() {
   const [csvText, setCsvText] = useState("");
-  const [manual, setManual] = useState(emptyManual);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [resolvePrompt, setResolvePrompt] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -35,12 +27,13 @@ export function ImportPanel() {
     setLoading(true);
     setError(null);
     setResult(null);
+    setResolvePrompt(null);
     try {
       const res = await fetch(url, init);
       const data = await res.json();
       if (!res.ok) {
         setError(data.error ?? "取り込みに失敗しました");
-        return;
+        return { ok: false, fieldErrors: data.fieldErrors };
       }
       if (data.errors) {
         setResult(data as ImportResult);
@@ -52,9 +45,14 @@ export function ImportPanel() {
           failed: 0,
           errors: [],
         });
+        if (typeof data.unresolvedCount === "number" && data.unresolvedCount > 0) {
+          setResolvePrompt(data.unresolvedCount);
+        }
       }
+      return { ok: true, unresolvedCount: data.unresolvedCount };
     } catch {
       setError("通信エラー");
+      return { ok: false };
     } finally {
       setLoading(false);
     }
@@ -62,6 +60,37 @@ export function ImportPanel() {
 
   return (
     <div className="flex flex-col gap-10">
+      <WalkInQuickForm
+        disabled={loading}
+        onSubmit={async (payload) => {
+          const res = await runImport("/api/import/manual", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (!res?.ok) {
+            return {
+              ok: false,
+              fieldErrors: (res as { fieldErrors?: Record<string, string> })
+                ?.fieldErrors,
+            };
+          }
+          return {
+            ok: true,
+            unresolvedCount: res.unresolvedCount,
+          };
+        }}
+      />
+
+      {resolvePrompt != null && resolvePrompt > 0 && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          未 Resolution の予約が <strong>{resolvePrompt}</strong> 件あります。{" "}
+          <Link href="/resolution" className="font-medium underline">
+            Guest Resolution を開く
+          </Link>
+        </p>
+      )}
+
       <section className="rounded-xl border border-zinc-200 bg-white p-5">
         <h2 className="font-medium">CSV ファイル</h2>
         <p className="mt-1 text-sm text-zinc-600">
@@ -103,48 +132,6 @@ export function ImportPanel() {
           }
         >
           CSV を取り込む
-        </button>
-      </section>
-
-      <section className="rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="font-medium">手動登録</h2>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {(
-            [
-              ["externalReservationId", "予約 ID（外部）"],
-              ["guestName", "宿泊者名"],
-              ["checkIn", "チェックイン"],
-              ["checkOut", "チェックアウト"],
-              ["email", "メール"],
-              ["phone", "電話"],
-              ["notes", "メモ"],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="text-sm">
-              <span className="text-zinc-600">{label}</span>
-              <input
-                className="mt-1 w-full rounded border border-zinc-300 px-2 py-1.5"
-                value={manual[key]}
-                onChange={(e) =>
-                  setManual((m) => ({ ...m, [key]: e.target.value }))
-                }
-              />
-            </label>
-          ))}
-        </div>
-        <button
-          type="button"
-          disabled={loading}
-          className="mt-4 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40"
-          onClick={() =>
-            runImport("/api/import/manual", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(manual),
-            })
-          }
-        >
-          1 件登録
         </button>
       </section>
 

@@ -1,7 +1,8 @@
 import type { reservations } from "@/db/schema";
 import { getGuestById } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
-import { listStaysForGuest } from "@/lib/repositories/stays";
+import { isReturningGuest } from "@/lib/guests/repeat";
+import { hasSafetyKeyword } from "./safety-notes";
 import { refreshCompletedStays } from "./stay-status";
 import { getFacilityToday } from "./timezone";
 
@@ -13,6 +14,9 @@ export type BriefRow = {
   checkInDate: string;
   checkOutDate: string;
   roomLabel: string | null;
+  source: string | null;
+  notes: string | null;
+  hasSafetyNote: boolean;
   guestResolutionStatus: "unresolved" | "linked";
   isRepeatGuest: boolean;
   guestId: string | null;
@@ -26,16 +30,13 @@ export type TodaysBrief = {
   departures: BriefRow[];
 };
 
-function isRepeatGuest(guestId: string): boolean {
-  return listStaysForGuest(guestId).some((s) => s.status === "completed");
-}
-
 function toBriefRow(r: Reservation): BriefRow {
   const linked = r.guestResolutionStatus === "linked" && r.guestId;
   const guest = linked ? getGuestById(r.guestId!) : null;
   const displayName = guest?.displayName ?? r.bookerName;
   const guestId = linked ? r.guestId : null;
-  const isRepeat = guestId ? isRepeatGuest(guestId) : false;
+  const isRepeat = guestId ? isReturningGuest(guestId) : false;
+  const notes = r.notes?.trim() || null;
 
   return {
     reservationId: r.id,
@@ -43,6 +44,9 @@ function toBriefRow(r: Reservation): BriefRow {
     checkInDate: r.checkInDate,
     checkOutDate: r.checkOutDate,
     roomLabel: r.roomLabel,
+    source: r.source,
+    notes,
+    hasSafetyNote: hasSafetyKeyword(notes),
     guestResolutionStatus: r.guestResolutionStatus as "unresolved" | "linked",
     isRepeatGuest: isRepeat,
     guestId,
