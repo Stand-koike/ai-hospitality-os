@@ -4,13 +4,13 @@
 
 宿泊施設で働く人の**行動変容**を起点に、お客様への理解・記録・共有をつなぎ、接客と関係性を支えるプロダクトです。
 
-**いまの状況**: [STATUS.md](STATUS.md)（Phase 0 完了・Phase 1 実装は未着手）
+**いまの状況**: [STATUS.md](STATUS.md)（Phase 1 MVP 実装 Step 7 まで完了）
 
 | 項目 | 内容 |
 |------|------|
 | 読み | **ai**（AI / I / 愛） |
 | カテゴリ | Hospitality OS |
-| リポジトリ | プロダクト正本（ドキュメント + 将来の MVP 実装） |
+| リポジトリ | プロダクト正本（ドキュメント + `apps/web` MVP） |
 
 ## このリポジトリについて
 
@@ -18,7 +18,7 @@
 - **`decision-log/`** — ADR 形式の重要意思決定
 - **`specs/`** — Phase 1 実装仕様・出口条件
 - **`templates/`** — 標準 CSV テンプレート
-- **`apps/`** — Phase 1 MVP 実装（未着手）
+- **`apps/web/`** — Phase 1 MVP（Next.js）
 
 別プロダクト（例：PDF ジェスチャー MVP）のコードは **含めません**。
 
@@ -46,7 +46,18 @@
 ## 開発ステータス
 
 - **Phase 0**：プロダクト定義ドキュメント整備 — **完了**
-- **Phase 1**：MVP Build — 仕様は `specs/`、実装は `apps/`（**未着手**） — [docs/09_ROADMAP.md](docs/09_ROADMAP.md)
+- **Phase 1**：MVP Build — 仕様は `specs/`、実装は [`apps/web/`](apps/web/)（**Step 7 まで**、残り AI・印刷） — [docs/09_ROADMAP.md](docs/09_ROADMAP.md)
+
+### Quick Start（ローカル）
+
+```bash
+cd apps/web
+cp .env.example .env   # 任意
+npm ci
+npm run db:migrate
+npm run dev             # http://localhost:3000
+npm run verify:all      # 縦スライス検証（ローカル DB を更新）
+```
 
 ## ライセンス
 

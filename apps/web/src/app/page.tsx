@@ -1,6 +1,9 @@
 import Link from "next/link";
-import { BriefSections } from "./brief-section";
 import { buildTodaysBrief } from "@/lib/brief/today";
+import { dynamic } from "@/lib/route-segment-config";
+import { BriefSections } from "./brief-section";
+
+export { dynamic };
 
 export default function HomePage() {
   const brief = buildTodaysBrief();

@@ -2,7 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findCandidates, reasonLabel } from "@/lib/resolution/candidates";
 import { getReservationById } from "@/lib/repositories/reservations";
+import { dynamic } from "@/lib/route-segment-config";
 import { ResolutionActions } from "./resolution-actions";
+
+export { dynamic };
 
 type Props = { params: Promise<{ id: string }> };
 

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { listUnresolvedReservations } from "@/lib/repositories/reservations";
+import { dynamic } from "@/lib/route-segment-config";
+
+export { dynamic };
 
 export default function ResolutionListPage() {
   const unresolved = listUnresolvedReservations();
@@ -7,7 +10,7 @@ export default function ResolutionListPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link href="/" className="text-sm text-blue-700 underline">
-        ← Today's Brief
+        ← Today&apos;s Brief
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">Guest Resolution</h1>
       <p className="mt-2 text-sm text-zinc-600">
