@@ -1,4 +1,5 @@
 import { importCsvText } from "@/lib/import/import-csv";
+import { countUnresolvedReservations } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
@@ -25,5 +26,8 @@ export async function POST(request: Request) {
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: 400 });
   }
-  return Response.json(result);
+  return Response.json({
+    ...result,
+    unresolvedCount: countUnresolvedReservations(),
+  });
 }

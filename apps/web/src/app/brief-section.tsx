@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BriefRow, TodaysBrief } from "@/lib/brief/today";
+import { BriefNoteLine } from "./brief-note-line";
 
 function BriefList({
   title,
@@ -33,14 +34,18 @@ function BriefList({
                 )}
                 {row.isRepeatGuest && (
                   <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
-                    リピート
+                    再予約
                   </span>
                 )}
               </div>
               <p className="mt-1 text-xs text-zinc-500">
                 {row.checkInDate} – {row.checkOutDate}
                 {row.roomLabel ? ` · ${row.roomLabel}` : ""}
+                {row.source ? ` · ${row.source}` : ""}
               </p>
+              {row.notes && (
+                <BriefNoteLine notes={row.notes} hasSafetyNote={row.hasSafetyNote} />
+              )}
               {row.guestId && (
                 <Link
                   href={`/guests/${row.guestId}`}

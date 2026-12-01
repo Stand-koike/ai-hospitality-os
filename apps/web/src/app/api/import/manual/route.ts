@@ -1,6 +1,7 @@
 import { manualToCanonicalRow, type ManualReservationInput } from "@/lib/import/manual-to-canonical";
 import { importCanonicalRows } from "@/lib/import/run-import";
 import { validateCanonicalFields } from "@/lib/import/validate";
+import { countUnresolvedReservations } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,13 @@ export async function POST(request: Request) {
   const raw = manualToCanonicalRow(body);
   const validated = validateCanonicalFields(raw);
   if (!validated.ok) {
-    return Response.json({ error: validated.message }, { status: 400 });
+    return Response.json(
+      {
+        error: validated.message,
+        fieldErrors: validated.fieldErrors ?? {},
+      },
+      { status: 400 },
+    );
   }
   const result = importCanonicalRows([raw], "manual");
   if (result.failed > 0) {
@@ -22,5 +29,6 @@ export async function POST(request: Request) {
     importBatchId: result.importBatchId,
     created: result.created,
     updated: result.updated,
+    unresolvedCount: countUnresolvedReservations(),
   });
 }

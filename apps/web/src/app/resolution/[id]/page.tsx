@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findCandidates, reasonLabel } from "@/lib/resolution/candidates";
+import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
 import { ResolutionActions } from "./resolution-actions";
@@ -29,6 +30,13 @@ export default async function ResolutionDetailPage({ params }: Props) {
   }
 
   const candidates = findCandidates(reservation);
+  const nameWarnings = findSimilarNameWarnings(
+    reservation.bookerName,
+    reservation.contactEmail,
+    reservation.contactPhone,
+    candidates.map((c) => c.guestId),
+    reservation.guestNameKana,
+  );
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
@@ -59,8 +67,30 @@ export default async function ResolutionDetailPage({ params }: Props) {
             <dt className="inline text-zinc-500">外部 ID: </dt>
             <dd className="inline">{reservation.externalReservationId}</dd>
           </div>
+          <div>
+            <dt className="inline text-zinc-500">チャネル: </dt>
+            <dd className="inline">{reservation.source ?? "（未記載）"}</dd>
+          </div>
+          <div>
+            <dt className="inline text-zinc-500">予約メモ: </dt>
+            <dd className="inline whitespace-pre-wrap">
+              {reservation.notes?.trim() ? reservation.notes : "（なし）"}
+            </dd>
+          </div>
         </dl>
       </section>
+      {nameWarnings.length > 0 && (
+        <section className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+          <h2 className="font-medium">同姓同名・表記ゆれの注意</h2>
+          <ul className="mt-2 space-y-2">
+            {nameWarnings.map((w) => (
+              <li key={w.guestId}>
+                <strong>{w.displayName}</strong> — {w.detail}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="mt-6">
         <h2 className="font-medium">候補 Guest（{candidates.length} 件）</h2>
         {candidates.length === 0 ? (
@@ -86,6 +116,8 @@ export default async function ResolutionDetailPage({ params }: Props) {
                   reservationId={id}
                   mode="link"
                   guestId={c.guestId}
+                  guestDisplayName={c.displayName}
+                  bookerName={reservation.bookerName}
                 />
               </li>
             ))}
@@ -96,7 +128,11 @@ export default async function ResolutionDetailPage({ params }: Props) {
           <p className="mt-1 text-xs text-zinc-500">
             予約名・連絡先で Guest を作成し紐付けます。
           </p>
-          <ResolutionActions reservationId={id} mode="create" />
+          <ResolutionActions
+            reservationId={id}
+            mode="create"
+            bookerName={reservation.bookerName}
+          />
         </div>
       </section>
     </main>

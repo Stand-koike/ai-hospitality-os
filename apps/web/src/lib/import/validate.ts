@@ -1,6 +1,5 @@
 import type { ParsedReservationRow } from "./canonical";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { parseFlexibleDate } from "./parse-date";
 
 function trimOrNull(value: string | undefined): string | null {
   const t = (value ?? "").trim();
@@ -9,38 +8,59 @@ function trimOrNull(value: string | undefined): string | null {
 
 export type RowValidationResult =
   | { ok: true; data: ParsedReservationRow }
-  | { ok: false; message: string };
+  | { ok: false; message: string; fieldErrors?: Record<string, string> };
+
+export const FIELD_LABELS: Record<string, string> = {
+  external_reservation_id: "予約 ID",
+  guest_name: "宿泊者名",
+  check_in: "チェックイン",
+  check_out: "チェックアウト",
+  email: "メール",
+  phone: "電話",
+};
 
 export function validateCanonicalFields(
   raw: Record<string, string>,
 ): RowValidationResult {
+  const fieldErrors: Record<string, string> = {};
+
   const externalReservationId = (raw.external_reservation_id ?? "").trim();
   const bookerName = (raw.guest_name ?? "").trim();
-  const checkInDate = (raw.check_in ?? "").trim();
-  const checkOutDate = (raw.check_out ?? "").trim();
+  const checkInRaw = (raw.check_in ?? "").trim();
+  const checkOutRaw = (raw.check_out ?? "").trim();
   const contactEmail = trimOrNull(raw.email);
   const contactPhone = trimOrNull(raw.phone);
 
   if (!externalReservationId) {
-    return { ok: false, message: "external_reservation_id は必須です" };
+    fieldErrors.external_reservation_id = "予約 ID を入力するか、ウォークイン自動発行を使ってください。";
   }
   if (!bookerName) {
-    return { ok: false, message: "guest_name は必須です" };
+    fieldErrors.guest_name = "宿泊者名を入力してください。";
   }
-  if (!checkInDate || !DATE_RE.test(checkInDate)) {
-    return { ok: false, message: "check_in は YYYY-MM-DD 形式で必須です" };
+
+  const checkInDate = parseFlexibleDate(checkInRaw);
+  if (!checkInRaw) {
+    fieldErrors.check_in = "チェックイン日を入力してください。";
+  } else if (!checkInDate) {
+    fieldErrors.check_in =
+      "日付の形式が正しくありません。例: 2026-12-02 または 12/2";
   }
-  if (!checkOutDate || !DATE_RE.test(checkOutDate)) {
-    return { ok: false, message: "check_out は YYYY-MM-DD 形式で必須です" };
+
+  const checkOutDate = parseFlexibleDate(checkOutRaw);
+  if (!checkOutRaw) {
+    fieldErrors.check_out = "チェックアウト日を入力してください。";
+  } else if (!checkOutDate) {
+    fieldErrors.check_out =
+      "日付の形式が正しくありません。例: 2026-12-03 または 12/3";
   }
-  if (checkOutDate <= checkInDate) {
-    return { ok: false, message: "check_out は check_in より後の日付にしてください" };
+
+  if (checkInDate && checkOutDate && checkOutDate <= checkInDate) {
+    fieldErrors.check_out =
+      "チェックアウトはチェックインより後の日付にしてください。";
   }
+
   if (!contactEmail && !contactPhone) {
-    return {
-      ok: false,
-      message: "email と phone の少なくとも一方は必須です",
-    };
+    fieldErrors.contact = "メールか電話のどちらかを入力してください。";
   }
 
   let guestCount: number | null = null;
@@ -48,9 +68,19 @@ export function validateCanonicalFields(
   if (guestCountRaw) {
     const n = Number.parseInt(guestCountRaw, 10);
     if (Number.isNaN(n) || n < 1) {
-      return { ok: false, message: "guest_count は正の整数です" };
+      fieldErrors.guest_count = "人数は正の整数で入力してください。";
+    } else {
+      guestCount = n;
     }
-    guestCount = n;
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
+    const firstKey = Object.keys(fieldErrors)[0];
+    const message =
+      fieldErrors[firstKey] ??
+      FIELD_LABELS[firstKey] ??
+      "入力内容を確認してください。";
+    return { ok: false, message, fieldErrors };
   }
 
   return {
@@ -58,8 +88,8 @@ export function validateCanonicalFields(
     data: {
       externalReservationId,
       bookerName,
-      checkInDate,
-      checkOutDate,
+      checkInDate: checkInDate!,
+      checkOutDate: checkOutDate!,
       contactEmail,
       contactPhone,
       guestNameKana: trimOrNull(raw.guest_name_kana),

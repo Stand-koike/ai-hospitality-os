@@ -1,7 +1,8 @@
 import type { CanonicalHeader } from "./canonical";
 
 export type ManualReservationInput = {
-  externalReservationId: string;
+  walkIn?: boolean | string;
+  externalReservationId?: string;
   guestName: string;
   checkIn: string;
   checkOut: string;
@@ -18,8 +19,16 @@ export type ManualReservationInput = {
 export function manualToCanonicalRow(
   input: ManualReservationInput,
 ): Record<CanonicalHeader, string> {
+  const walkIn =
+    input.walkIn === true ||
+    input.walkIn === "true" ||
+    input.walkIn === "1";
+  let externalId = (input.externalReservationId ?? "").trim();
+  if (!externalId && walkIn) {
+    externalId = `WALKIN-${Date.now()}`;
+  }
   return {
-    external_reservation_id: input.externalReservationId,
+    external_reservation_id: externalId,
     guest_name: input.guestName,
     check_in: input.checkIn,
     check_out: input.checkOut,

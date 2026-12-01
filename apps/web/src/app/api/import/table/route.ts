@@ -1,5 +1,6 @@
 import { importCanonicalRows } from "@/lib/import/run-import";
 import { rowToCanonical } from "@/lib/import/parse-csv";
+import { countUnresolvedReservations } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
@@ -10,5 +11,8 @@ export async function POST(request: Request) {
   }
   const canonicalRows = body.rows.map((row) => rowToCanonical(row));
   const result = importCanonicalRows(canonicalRows, "table_import");
-  return Response.json(result);
+  return Response.json({
+    ...result,
+    unresolvedCount: countUnresolvedReservations(),
+  });
 }
