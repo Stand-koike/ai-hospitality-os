@@ -13,7 +13,8 @@
 |----------|------|------|
 | **Phase 0** プロダクト定義 | **完了** | `docs/`（01〜09）・`decision-log/` |
 | **Phase 1** 仕様 | **完了（Ready）** | `specs/phase-1-implementation.md` §15 · `phase-1-exit-criteria.md` |
-| **Phase 1** 実装（`apps/web`） | **Step 8 完了** | Brief〜Timeline + 共有 PIN 認証 + AI 参考要約 |
+| **Phase 1.5** 仕様（Batch α） | **草案** | `specs/phase-1.5-profiling.md` — PO カテゴリ確認後に実装 |
+| **Phase 1** 実装（`apps/web`） | **Step 8 完了**（PR #4: UX F1–F5 はマージ待ち） | Brief〜Timeline + 共有 PIN 認証 + AI 参考要約 |
 | **CI** | **あり** | `.github/workflows/ci.yml`（lint · build · verify） |
 | パイロット施設 | 未決定 | 7 室・1 施設（名称・地域・OTA は未決） |
 
@@ -29,7 +30,7 @@ ai-hospitality-os/
 ├── STATUS.md          … 本ファイル
 ├── docs/              … プロダクト正本
 ├── decision-log/      … ADR（予約取り込み・PMS 境界など）
-├── specs/             … Phase 1 実装仕様・出口条件
+├── specs/             … Phase 1 実装仕様・Phase 1.5 プロファイリング（Batch α）・出口条件
 ├── templates/         … 標準 CSV テンプレ（インポート用）
 ├── apps/web/          … Phase 1 MVP（Brief / Import / Resolution / Summary / Timeline）
 ├── .github/workflows/ … CI
@@ -42,10 +43,12 @@ ai-hospitality-os/
 
 ## 次にやること（推奨順）
 
-1. **Step 9**: Paper Output（Brief から印刷）
-2. 本番 `STAFF_ACCESS_PIN` / `AUTH_SESSION_SECRET` / （任意）`OPENAI_API_KEY`
-3. パイロット施設決定
-4. 出口条件の最終確認: [specs/phase-1-exit-criteria.md](specs/phase-1-exit-criteria.md)
+1. **PO 確認**: [specs/phase-1.5-profiling.md](specs/phase-1.5-profiling.md) のファクトカテゴリ・Open Questions
+2. **Batch α 実装**: Guest Moment + クイックキャプチャ + ナッジ + CI 後プロンプト（Phase 1.5 仕様承認後）
+3. **Step 9**: Paper Output（Brief から印刷）
+4. 本番 `STAFF_ACCESS_PIN` / `AUTH_SESSION_SECRET` / （任意）`OPENAI_API_KEY`
+5. パイロット施設決定
+6. 出口条件の最終確認: [specs/phase-1-exit-criteria.md](specs/phase-1-exit-criteria.md)
 
 **デバイス（決定済）**: メイン＝タブレット/PC。モバイル＝Brief 確認 + Timeline メモ（Resolution はメイン端末）→ [decision-log/20261001-device-strategy-phase1.md](decision-log/20261001-device-strategy-phase1.md)
 
