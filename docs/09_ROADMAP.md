@@ -56,6 +56,16 @@
 | **対象**（[03](./03_MVP_SPEC.md)、[05](./05_UI_UX.md) と整合） | Reservation ingestion（**手動 + 標準 CSV + 表** — [ADR](../decision-log/20260918-reservation-ingestion-positioning.md)）、Guest Resolution、Today's Brief、Guest Summary、Timeline、Paper Output、AI Guest History Summary |
 | **制約** | **MVP 外機能を追加しない**（§6） |
 
+### Phase 1.5 — Profiling Foundation（Batch α）
+
+| 項目 | 内容 |
+|------|------|
+| **目的** | オーナー定義の **差別化**（ゲスト・プロファイリング）の **実装土台**を置く。アレルギー申し送りはテーブルステークのまま維持 |
+| **正本** | [specs/phase-1.5-profiling.md](../specs/phase-1.5-profiling.md) · [ADR: 構造化ファクトと Timeline](../decision-log/20261201-structured-facts-vs-timeline.md) |
+| **スコープ** | Guest Moment、クイックキャプチャ、新規向けギャップナッジ、チェックイン後キャプチャプロンプト（夕食後・CO 前は任意） |
+| **後続** | Batch β（リピート準備ブリーフ・同行メタ・出典付き AI）— Phase 1.5 のデータを入力とする |
+| **状態（2026-12）** | **仕様草案**（PO カテゴリ確認後に実装） |
+
 ### Phase 2 — Pilot
 
 | 項目 | 内容 |
