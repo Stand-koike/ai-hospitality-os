@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGuestById } from "@/lib/repositories/guests";
-import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { buildGuestSummary } from "@/lib/guests/summary";
+import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
 import { TimelineNoteForm } from "../timeline-note-form";
 
@@ -20,9 +20,7 @@ export default async function GuestTimelinePage({ params }: Props) {
   if (!guest) notFound();
 
   const summary = buildGuestSummary(id);
-  const timeline = listTimelineForGuest(id).sort((a, b) =>
-    a.occurredAt.localeCompare(b.occurredAt),
-  );
+  const timeline = listMergedTimelineForGuest(id);
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
@@ -31,7 +29,7 @@ export default async function GuestTimelinePage({ params }: Props) {
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">Timeline — {guest.displayName}</h1>
       <p className="mt-1 text-sm text-zinc-600">
-        追記のみ。古いメモから新しいメモの順に表示します。
+        自由メモとプロフィール（Moment）を時系列で表示します。追記のみ。
       </p>
 
       <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4">
@@ -41,8 +39,24 @@ export default async function GuestTimelinePage({ params }: Props) {
           <ul className="divide-y divide-zinc-100 text-sm">
             {timeline.map((e) => (
               <li key={e.id} className="py-3">
-                <time className="text-xs text-zinc-500">{formatWhen(e.occurredAt)}</time>
-                <p className="mt-1 whitespace-pre-wrap text-zinc-800">{e.body}</p>
+                <time className="text-xs text-zinc-500">
+                  {formatWhen(e.occurredAt)}
+                </time>
+                {e.kind === "guest_moment" ? (
+                  <p className="mt-1 text-zinc-800">
+                    <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
+                      {e.categoryLabel}
+                    </span>
+                    {e.summary}
+                    {e.detail && (
+                      <span className="mt-1 block text-xs text-zinc-600">
+                        {e.detail}
+                      </span>
+                    )}
+                  </p>
+                ) : (
+                  <p className="mt-1 whitespace-pre-wrap text-zinc-800">{e.body}</p>
+                )}
               </li>
             ))}
           </ul>

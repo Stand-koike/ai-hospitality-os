@@ -1,5 +1,6 @@
-import { createTimelineEntry, listTimelineForGuest } from "@/lib/repositories/timeline";
 import { getGuestById } from "@/lib/repositories/guests";
+import { createTimelineEntry } from "@/lib/repositories/timeline";
+import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +12,7 @@ export async function GET(_request: Request, { params }: Props) {
   if (!guest) {
     return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
   }
-  const entries = listTimelineForGuest(id).sort((a, b) =>
-    a.occurredAt.localeCompare(b.occurredAt),
-  );
+  const entries = listMergedTimelineForGuest(id);
   return Response.json({ entries });
 }
 

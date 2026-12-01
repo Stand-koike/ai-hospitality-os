@@ -17,7 +17,8 @@
     "verify:summary": "tsx scripts/verify-summary.ts",
     "verify:ai": "tsx scripts/verify-ai.ts",
     "verify:ux-flow": "tsx scripts/verify-ux-flow.ts",
-    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:brief && npm run verify:summary && npm run verify:ai && npm run verify:ux-flow"
+    "verify:profiling": "tsx scripts/verify-profiling.ts",
+    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:brief && npm run verify:summary && npm run verify:ai && npm run verify:ux-flow && npm run verify:profiling"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

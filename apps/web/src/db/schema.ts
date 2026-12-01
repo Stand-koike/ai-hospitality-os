@@ -73,6 +73,78 @@ export const stays = sqliteTable(
   ],
 );
 
+export const momentCategories = [
+  "food_drink",
+  "room_bedding",
+  "companions",
+  "trip_purpose",
+  "conversation_interests",
+  "avoid_dislikes",
+  "service_style",
+  "other_notable",
+] as const;
+export type MomentCategoryId = (typeof momentCategories)[number];
+
+export const capturePromptKinds = ["after_check_in"] as const;
+export type CapturePromptKind = (typeof capturePromptKinds)[number];
+
+export const capturePromptStatuses = ["pending", "completed", "dismissed"] as const;
+export type CapturePromptStatus = (typeof capturePromptStatuses)[number];
+
+export const guestMoments = sqliteTable(
+  "guest_moments",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    categoryId: text("category_id").notNull().$type<MomentCategoryId>(),
+    summary: text("summary").notNull(),
+    detail: text("detail"),
+    presetKey: text("preset_key"),
+    occurredAt: text("occurred_at").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    createdBy: text("created_by"),
+    relatedReservationId: text("related_reservation_id").references(
+      () => reservations.id,
+    ),
+    relatedStayId: text("related_stay_id").references(() => stays.id),
+    supersedesMomentId: text("supersedes_moment_id"),
+    visibility: text("visibility").notNull().default("normal"),
+  },
+  (t) => [
+    index("guest_moments_guest_id_idx").on(t.guestId),
+    index("guest_moments_category_idx").on(t.guestId, t.categoryId),
+  ],
+);
+
+export const capturePromptState = sqliteTable(
+  "capture_prompt_state",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    reservationId: text("reservation_id")
+      .notNull()
+      .references(() => reservations.id),
+    promptKind: text("prompt_kind").notNull().$type<CapturePromptKind>(),
+    status: text("status").notNull().$type<CapturePromptStatus>(),
+    dueOn: text("due_on").notNull(),
+    completedAt: text("completed_at"),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    index("capture_prompt_guest_idx").on(t.guestId),
+    uniqueIndex("capture_prompt_unique_idx").on(
+      t.guestId,
+      t.reservationId,
+      t.promptKind,
+      t.dueOn,
+    ),
+  ],
+);
+
 export const timelineEntries = sqliteTable(
   "timeline_entries",
   {

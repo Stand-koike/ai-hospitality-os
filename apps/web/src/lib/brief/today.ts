@@ -1,6 +1,7 @@
 import type { reservations } from "@/db/schema";
 import { getGuestById } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
+import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { hasSafetyKeyword } from "./safety-notes";
 import { refreshCompletedStays } from "./stay-status";
@@ -20,6 +21,7 @@ export type BriefRow = {
   guestResolutionStatus: "unresolved" | "linked";
   isRepeatGuest: boolean;
   guestId: string | null;
+  profileGapCount: number;
   primaryHref: string;
 };
 
@@ -36,6 +38,8 @@ function toBriefRow(r: Reservation): BriefRow {
   const displayName = guest?.displayName ?? r.bookerName;
   const guestId = linked ? r.guestId : null;
   const isRepeat = guestId ? isReturningGuest(guestId) : false;
+  const profileGapCount =
+    guestId ? buildProfileGaps(guestId).profileGapCount : 0;
   const notes = r.notes?.trim() || null;
 
   return {
@@ -50,6 +54,7 @@ function toBriefRow(r: Reservation): BriefRow {
     guestResolutionStatus: r.guestResolutionStatus as "unresolved" | "linked",
     isRepeatGuest: isRepeat,
     guestId,
+    profileGapCount,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
   };
 }

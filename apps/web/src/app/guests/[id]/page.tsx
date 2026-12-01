@@ -1,10 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { getFacilityToday } from "@/lib/brief/timezone";
+import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { buildGuestSummary } from "@/lib/guests/summary";
-import { listTimelineForGuest } from "@/lib/repositories/timeline";
+import { getCategoryDef } from "@/lib/moments/categories";
+import { latestMomentsByCategory } from "@/lib/repositories/moments";
+import { getCapturePromptForReservation } from "@/lib/repositories/capture-prompts";
+import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
 import { AiSummarySection } from "./ai-summary-section";
 import { TimelineNoteForm } from "./timeline-note-form";
+import { ProfileGapsPanel } from "./profile-gaps-panel";
+import { CapturePromptBanner } from "./capture-prompt-banner";
+import { CheckInCompleteButton } from "./check-in-complete-button";
 
 export { dynamic };
 
@@ -19,11 +27,33 @@ export default async function GuestDetailPage({ params }: Props) {
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
 
-  const timeline = listTimelineForGuest(id).sort((a, b) =>
-    a.occurredAt.localeCompare(b.occurredAt),
-  );
+  const today = getFacilityToday();
+  const gaps = buildProfileGaps(id);
+  const latestMap = latestMomentsByCategory(id);
+  const latestByCategory = [...latestMap.entries()].map(([categoryId, m]) => ({
+    categoryId,
+    label: getCategoryDef(categoryId)?.label ?? categoryId,
+    summary: m.summary,
+  }));
 
+  const merged = listMergedTimelineForGuest(id);
   const current = summary.currentReservation;
+
+  let pendingPrompt: { id: string; promptKind: string } | null = null;
+  let showCheckInButton = false;
+  if (current?.guestId && current.checkInDate === today) {
+    const existing = getCapturePromptForReservation(
+      id,
+      current.id,
+      "after_check_in",
+      today,
+    );
+    if (!existing) {
+      showCheckInButton = true;
+    } else if (existing.status === "pending") {
+      pendingPrompt = { id: existing.id, promptKind: existing.promptKind };
+    }
+  }
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
@@ -41,6 +71,23 @@ export default async function GuestDetailPage({ params }: Props) {
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
       </header>
+
+      {pendingPrompt && (
+        <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
+      )}
+
+      <section className="mt-4" id={`profile-capture-${id}`}>
+        <ProfileGapsPanel
+          guestId={id}
+          gaps={{
+            isNewGuest: gaps.isNewGuest,
+            profileGapCount: gaps.profileGapCount,
+            gaps: gaps.gaps,
+          }}
+          relatedReservationId={current?.id ?? null}
+          latestByCategory={latestByCategory}
+        />
+      </section>
 
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
@@ -74,6 +121,9 @@ export default async function GuestDetailPage({ params }: Props) {
         ) : (
           <p className="mt-2 text-sm text-zinc-500">紐付け済みの予約がありません。</p>
         )}
+        {showCheckInButton && current && (
+          <CheckInCompleteButton reservationId={current.id} />
+        )}
       </section>
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
@@ -97,27 +147,40 @@ export default async function GuestDetailPage({ params }: Props) {
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">Timeline（直近）</h2>
-        {timeline.length === 0 ? (
+        {merged.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">まだメモはありません。</p>
         ) : (
           <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-            {timeline.slice(-5).map((e) => (
+            {merged.slice(-5).map((e) => (
               <li key={e.id} className="py-2">
-                <time className="text-xs text-zinc-500">{formatWhen(e.occurredAt)}</time>
-                <p className="mt-0.5 whitespace-pre-wrap text-zinc-800">{e.body}</p>
+                <time className="text-xs text-zinc-500">
+                  {formatWhen(e.occurredAt)}
+                </time>
+                {e.kind === "guest_moment" ? (
+                  <p className="mt-0.5 text-zinc-800">
+                    <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
+                      {e.categoryLabel}
+                    </span>
+                    {e.summary}
+                  </p>
+                ) : (
+                  <p className="mt-0.5 whitespace-pre-wrap text-zinc-800">
+                    {e.body}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
         )}
-        {summary.timelineTotalCount > 5 && (
+        {merged.length > 5 && (
           <Link
             href={`/guests/${id}/timeline`}
             className="mt-2 inline-block text-sm text-blue-700 underline"
           >
-            すべてのメモ（{summary.timelineTotalCount} 件）
+            すべての記録（{merged.length} 件）
           </Link>
         )}
-        {summary.timelineTotalCount <= 5 && summary.timelineTotalCount > 0 && (
+        {merged.length <= 5 && merged.length > 0 && (
           <Link
             href={`/guests/${id}/timeline`}
             className="mt-2 inline-block text-sm text-blue-700 underline"
