@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { buildTodaysBrief } from "@/lib/brief/today";
 import { dynamic } from "@/lib/route-segment-config";
+import { StaffLogoutButton } from "./staff-logout-button";
 import { BriefSections } from "./brief-section";
 
 export { dynamic };
@@ -37,6 +38,9 @@ export default function HomePage() {
             <Link className="text-blue-700 underline" href="/guests">
               Guest
             </Link>
+          </li>
+          <li>
+            <StaffLogoutButton />
           </li>
         </ul>
       </nav>

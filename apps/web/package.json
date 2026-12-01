@@ -15,11 +15,12 @@
     "verify:resolution": "tsx scripts/verify-resolution.ts",
     "verify:brief": "tsx scripts/verify-brief.ts",
     "verify:summary": "tsx scripts/verify-summary.ts",
-    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:brief && npm run verify:summary"
+    "verify:ai": "tsx scripts/verify-ai.ts",
+    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:brief && npm run verify:summary && npm run verify:ai"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",
-    "drizzle-orm": "^0.44.5",
+    "drizzle-orm": "^0.45.4",
     "next": "^15.5.4",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"

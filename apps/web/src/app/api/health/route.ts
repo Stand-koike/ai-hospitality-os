@@ -10,8 +10,8 @@ export async function GET() {
   return Response.json({
     ok: true,
     phase: 1,
-    step: 7,
-    implementationNote: "Steps 1–7 complete; AI Summary & Paper are Step 8–9",
+    step: 8,
+    implementationNote: "Steps 1–8 complete; Paper Output is Step 9",
     guests: guestCount?.count ?? 0,
   });
 }

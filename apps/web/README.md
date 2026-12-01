@@ -1,6 +1,6 @@
 # apps/web — 藍 ai Phase 1 MVP
 
-**ステータス**: Step 7 完了（Guest Summary + Timeline） / 次は Step 8 AI Summary
+**ステータス**: Step 8 完了（認証 + AI 参考要約） / 次は Step 9 Paper Output
 
 ## スタック
 
@@ -12,10 +12,31 @@ Next.js 15 · TypeScript · Drizzle ORM · SQLite（`data/lan-ai.db`）
 
 ```bash
 cd apps/web
-cp .env.example .env   # 任意
+cp .env.example .env
+# .env で STAFF_ACCESS_PIN と AUTH_SESSION_SECRET を必ず設定（本番）
 npm ci
 npm run db:migrate
 ```
+
+### 認証
+
+7室規模の **施設共有 PIN**（`STAFF_ACCESS_PIN`）とセッション署名用 `AUTH_SESSION_SECRET`（16文字以上）。
+
+- 未ログイン時は `/login` へリダイレクト（ページ・API とも）
+- セッション Cookie: `lan_ai_session`（HttpOnly · 14日）
+- 開発のみ: PIN 未設定時は `dev-pin`（本番では不可）
+
+### AI 参考要約
+
+Guest Summary ページに 3–8 文の **参考用** 要約（接客指示なし）。
+
+| 環境変数 | 説明 |
+|----------|------|
+| `AI_PROVIDER=stub` | 決定的スタブ（CI 既定） |
+| `AI_PROVIDER=openai` + `OPENAI_API_KEY` | OpenAI Chat Completions |
+| `OPENAI_MODEL` | 省略時 `gpt-4o-mini` |
+
+API 失敗時はスタブにフォールバックし、ページは常に表示されます。
 
 ## 開発
 
@@ -42,7 +63,10 @@ curl -s http://localhost:3000/api/brief/today
 | 5 Today's Brief | **完了**（`/` ホーム, `/api/brief/today`） |
 | 6 Guest Summary | **完了**（`/guests/[id]`） |
 | 7 Timeline | **完了**（追記 API + `/guests/[id]/timeline`） |
-| 8–9 | 未着手 |
+| 8 AI 参考要約 | **完了** |
+| 9 Paper | 未着手 |
+
+共有 PIN 認証は全画面・PII を含む API を保護。
 
 ## ディレクトリ
 
