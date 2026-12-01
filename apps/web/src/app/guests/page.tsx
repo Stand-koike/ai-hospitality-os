@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { listGuestsWithStats } from "@/lib/guests/stats";
+import { dynamic } from "@/lib/route-segment-config";
+
+export { dynamic };
 
 export default function GuestsPage() {
   const guests = listGuestsWithStats();
@@ -7,11 +10,11 @@ export default function GuestsPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link href="/" className="text-sm text-blue-700 underline">
-        ← Today's Brief
+        ← Today&apos;s Brief
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">Guest 一覧</h1>
       <p className="mt-2 text-sm text-zinc-600">
-        Phase 1 Step 3 — 紐付け済み Guest の一覧（{guests.length} 件）
+        紐付け済み Guest の一覧（{guests.length} 件）
       </p>
       {guests.length === 0 ? (
         <p className="mt-8 text-zinc-500">

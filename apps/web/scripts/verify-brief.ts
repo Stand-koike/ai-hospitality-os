@@ -6,6 +6,12 @@ import { validateCanonicalFields } from "../src/lib/import/validate";
 import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 
+function addDays(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
+}
+
 function main() {
   const today = getFacilityToday();
   const ext = `BK-BRIEF-${Date.now()}`;
@@ -13,7 +19,7 @@ function main() {
     external_reservation_id: ext,
     guest_name: "Brief テスト",
     check_in: today,
-    check_out: today.replace(/(\d+)$/, (d) => String(Number(d) + 2).padStart(2, "0")),
+    check_out: addDays(today, 2),
     email: `brief-${Date.now()}@example.com`,
     phone: "",
     guest_name_kana: "",

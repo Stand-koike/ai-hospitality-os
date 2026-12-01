@@ -1,6 +1,6 @@
 # apps/web — 藍 ai Phase 1 MVP
 
-**ステータス**: Step 5 完了（Today's Brief がホーム） / 次は Step 6 Guest Summary
+**ステータス**: Step 7 完了（Guest Summary + Timeline） / 次は Step 8 AI Summary
 
 ## スタック
 
@@ -24,7 +24,7 @@ npm run dev          # http://localhost:3000
 npm run verify:foundation
 npm run verify:import
 npm run verify:resolution
-npm run verify:brief
+npm run verify:all
 curl -s http://localhost:3000/api/health
 curl -s http://localhost:3000/api/brief/today
 ```
@@ -40,13 +40,15 @@ curl -s http://localhost:3000/api/brief/today
 | 3 Guest 一覧 | **完了**（`/guests`） |
 | 4 Guest Resolution | **完了**（`/resolution`, 候補・Stay 生成） |
 | 5 Today's Brief | **完了**（`/` ホーム, `/api/brief/today`） |
-| 6–9 | 未着手 |
+| 6 Guest Summary | **完了**（`/guests/[id]`） |
+| 7 Timeline | **完了**（追記 API + `/guests/[id]/timeline`） |
+| 8–9 | 未着手 |
 
 ## ディレクトリ
 
 ```text
 src/db/           … スキーマ・マイグレーション
 src/lib/repositories/ … Guest / Reservation / Stay / Timeline CRUD
-src/app/          … Next.js UI（ホーム = Today's Brief）
+src/app/          … Next.js UI（ホーム = Today's Brief, Guest Summary, Timeline）
 src/lib/brief/    … 施設日付・到着/出発一覧
 ```

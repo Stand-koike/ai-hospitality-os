@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TableImportGrid, type TableRow } from "./table-import-grid";
 
 type ImportResult = {
   importBatchId: string;
@@ -23,7 +24,6 @@ const emptyManual = {
 export function ImportPanel() {
   const [csvText, setCsvText] = useState("");
   const [manual, setManual] = useState(emptyManual);
-  const [tableJson, setTableJson] = useState("[]");
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -149,37 +149,22 @@ export function ImportPanel() {
       </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-5">
-        <h2 className="font-medium">表データ（JSON）</h2>
+        <h2 className="font-medium">表データ</h2>
         <p className="mt-1 text-sm text-zinc-600">
-          行オブジェクトの配列。キーは標準 CSV 列名。
+          スプレッドシート運用と同じ列で複数行を入力し、標準 CSV と同じ経路で取り込みます。
         </p>
-        <textarea
-          className="mt-2 w-full rounded-lg border border-zinc-300 p-3 font-mono text-xs"
-          rows={5}
-          value={tableJson}
-          onChange={(e) => setTableJson(e.target.value)}
-        />
-        <button
-          type="button"
-          disabled={loading}
-          className="mt-3 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40"
-          onClick={() => {
-            let rows: Record<string, string>[];
-            try {
-              rows = JSON.parse(tableJson) as Record<string, string>[];
-            } catch {
-              setError("JSON の形式が正しくありません");
-              return;
-            }
-            runImport("/api/import/table", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ rows }),
-            });
-          }}
-        >
-          表データを取り込む
-        </button>
+        <div className="mt-4">
+          <TableImportGrid
+            disabled={loading}
+            onSubmitRows={async (rows: TableRow[]) => {
+              await runImport("/api/import/table", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ rows }),
+              });
+            }}
+          />
+        </div>
       </section>
 
       {error && (
