@@ -13,11 +13,11 @@
 |----------|------|------|
 | **Phase 0** プロダクト定義 | **完了** | `docs/`（01〜09）・`decision-log/` |
 | **Phase 1** 仕様 | **完了（Ready）** | `specs/phase-1-implementation.md` §15 · `phase-1-exit-criteria.md` |
-| **Phase 1** 実装（`apps/web`） | **Step 7 完了** | Brief / Import / Resolution / Guest Summary / Timeline |
+| **Phase 1** 実装（`apps/web`） | **Step 8 完了** | Brief〜Timeline + 共有 PIN 認証 + AI 参考要約 |
 | **CI** | **あり** | `.github/workflows/ci.yml`（lint · build · verify） |
 | パイロット施設 | 未決定 | 7 室・1 施設（名称・地域・OTA は未決） |
 
-**結論**: コア縦スライスの残りは **Step 8–9（AI Summary · Paper Output）** と認証・パイロット準備。
+**結論**: 残りは **Step 9（Paper Output）** とパイロット施設決定・本番 secrets の設定。
 
 ---
 
@@ -42,9 +42,9 @@ ai-hospitality-os/
 
 ## 次にやること（推奨順）
 
-1. **Step 8**: AI Summary（参考用短文）
-2. **Step 9**: Paper Output（Brief から印刷）
-3. 最小認証・パイロット施設決定
+1. **Step 9**: Paper Output（Brief から印刷）
+2. 本番 `STAFF_ACCESS_PIN` / `AUTH_SESSION_SECRET` / （任意）`OPENAI_API_KEY`
+3. パイロット施設決定
 4. 出口条件の最終確認: [specs/phase-1-exit-criteria.md](specs/phase-1-exit-criteria.md)
 
 **デバイス（決定済）**: メイン＝タブレット/PC。モバイル＝Brief 確認 + Timeline メモ（Resolution はメイン端末）→ [decision-log/20261001-device-strategy-phase1.md](decision-log/20261001-device-strategy-phase1.md)

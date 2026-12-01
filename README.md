@@ -4,7 +4,7 @@
 
 宿泊施設で働く人の**行動変容**を起点に、お客様への理解・記録・共有をつなぎ、接客と関係性を支えるプロダクトです。
 
-**いまの状況**: [STATUS.md](STATUS.md)（Phase 1 MVP 実装 Step 7 まで完了）
+**いまの状況**: [STATUS.md](STATUS.md)（Phase 1 MVP Step 8 まで・Paper Output が残り）
 
 | 項目 | 内容 |
 |------|------|
@@ -46,18 +46,21 @@
 ## 開発ステータス
 
 - **Phase 0**：プロダクト定義ドキュメント整備 — **完了**
-- **Phase 1**：MVP Build — 仕様は `specs/`、実装は [`apps/web/`](apps/web/)（**Step 7 まで**、残り AI・印刷） — [docs/09_ROADMAP.md](docs/09_ROADMAP.md)
+- **Phase 1**：MVP Build — 仕様は `specs/`、実装は [`apps/web/`](apps/web/)（**Step 8 まで**、残り印刷） — [docs/09_ROADMAP.md](docs/09_ROADMAP.md)
 
 ### Quick Start（ローカル）
 
 ```bash
 cd apps/web
-cp .env.example .env   # 任意
+cp .env.example .env
+# STAFF_ACCESS_PIN / AUTH_SESSION_SECRET を編集
 npm ci
 npm run db:migrate
-npm run dev             # http://localhost:3000
-npm run verify:all      # 縦スライス検証（ローカル DB を更新）
+npm run dev             # http://localhost:3000 → /login
+npm run verify:all      # DB 直叩き（HTTP 認証不要）
 ```
+
+**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`。AI は任意（`AI_PROVIDER=stub` で API キー不要）。詳細は [apps/web/README.md](apps/web/README.md)。
 
 ## ライセンス
 

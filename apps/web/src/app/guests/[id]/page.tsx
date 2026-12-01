@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { buildGuestSummary } from "@/lib/guests/summary";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { dynamic } from "@/lib/route-segment-config";
+import { AiSummarySection } from "./ai-summary-section";
 import { TimelineNoteForm } from "./timeline-note-form";
 
 export { dynamic };
@@ -92,11 +93,10 @@ export default async function GuestDetailPage({ params }: Props) {
         )}
       </section>
 
+      <AiSummarySection guestId={id} />
+
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">Timeline（直近）</h2>
-        <p className="mt-1 text-xs text-zinc-500">
-          AI 要約は Step 8 で追加予定。いまはスタッフメモのみ。
-        </p>
         {timeline.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">まだメモはありません。</p>
         ) : (
