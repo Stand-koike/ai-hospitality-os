@@ -12,6 +12,7 @@ export type MergedTimelineEntry =
       body: string;
       createdBy: string | null;
       relatedReservationId: string | null;
+      unlinkReview: false;
     }
   | {
       kind: "guest_moment";
@@ -25,6 +26,7 @@ export type MergedTimelineEntry =
       presetKey: string | null;
       createdBy: string | null;
       relatedReservationId: string | null;
+      unlinkReview: boolean;
     };
 
 export function listMergedTimelineForGuest(guestId: string): MergedTimelineEntry[] {
@@ -37,6 +39,7 @@ export function listMergedTimelineForGuest(guestId: string): MergedTimelineEntry
       body: e.body,
       createdBy: e.createdBy,
       relatedReservationId: e.relatedReservationId,
+      unlinkReview: false,
     }),
   );
 
@@ -54,6 +57,7 @@ export function listMergedTimelineForGuest(guestId: string): MergedTimelineEntry
       presetKey: m.presetKey,
       createdBy: m.createdBy,
       relatedReservationId: m.relatedReservationId,
+      unlinkReview: m.unlinkReview === 1,
     };
   });
 

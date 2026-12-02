@@ -56,7 +56,7 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
         onClick={submit}
         className="mt-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40"
       >
-        {loading ? "保存中…" : "Timeline に追記"}
+        {loading ? "保存中…" : "記録タイムラインに追記"}
       </button>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>

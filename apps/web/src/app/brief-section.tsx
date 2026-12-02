@@ -61,6 +61,13 @@ function BriefList({
               {row.notes && (
                 <BriefNoteLine notes={row.notes} hasSafetyNote={row.hasSafetyNote} />
               )}
+              {row.safetyLines.length > 0 && (
+                <ul className="mt-1 space-y-0.5 text-xs text-red-900">
+                  {row.safetyLines.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              )}
               {row.guestId && (
                 <span className="mt-1 flex flex-wrap gap-2 text-xs">
                   <Link

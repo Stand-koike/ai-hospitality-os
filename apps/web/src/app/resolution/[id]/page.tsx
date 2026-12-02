@@ -6,6 +6,12 @@ import { bestRepeatMatchCandidate } from "@/lib/recognition/match-score";
 import { getRepeatMatchForReservation, syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { findRichCandidates } from "@/lib/resolution/candidates";
 import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
+import {
+  nameWarningsSectionTitle,
+  partitionNameWarnings,
+} from "@/lib/resolution/warning-display";
+import { isProxyReservation } from "@/lib/guests/display-name";
+import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
 import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
@@ -31,7 +37,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
           href={`/guests/${reservation.guestId}`}
           className="mt-4 inline-block text-blue-700 underline"
         >
-          Guest を見る
+          お客様情報を見る
         </Link>
       </main>
     );
@@ -106,28 +112,61 @@ export default async function ResolutionDetailPage({ params }: Props) {
             requireDeliberateConfirm={top.requireDeliberateConfirm}
             riskLine={top.riskLine}
             facts={buildRepeatMatchFacts(stored.candidateGuestId, id)}
+            isProxy={isProxyReservation(reservation)}
           />
         );
       })()}
-      {stored?.status === "confirmed_different" && (
+      {stored?.status === "confirmed_different" && stored.decidedAt && (
         <p className="mt-4 text-sm text-zinc-600">
-          別の方として記録済み（{stored.decidedBy} · {stored.decidedAt}）
+          別の方として記録済み（{stored.decidedBy} ·{" "}
+          {formatFacilityDateTime(stored.decidedAt)}）
         </p>
       )}
-      {nameWarnings.length > 0 && (
-        <section className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
-          <h2 className="font-medium">同姓同名・表記ゆれの注意</h2>
-          <p className="mt-2">
-            <strong>{nameWarnings[0].displayName}</strong> —{" "}
-            {nameWarnings[0].detail}
-          </p>
-        </section>
-      )}
+      {nameWarnings.length > 0 &&
+        (() => {
+          const { danger, similarGroups } = partitionNameWarnings(nameWarnings);
+          const title = nameWarningsSectionTitle(nameWarnings);
+          return (
+            <>
+              {danger.length > 0 && (
+                <section className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
+                  <h2 className="font-medium">{title}</h2>
+                  <ul className="mt-2 space-y-2">
+                    {danger.map((w) => (
+                      <li key={w.guestId}>
+                        <strong>{w.displayName}</strong> — {w.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+              {similarGroups.length > 0 && (
+                <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+                  <h2 className="font-medium">
+                    {danger.length > 0
+                      ? "同姓同名・表記ゆれ"
+                      : nameWarningsSectionTitle(nameWarnings)}
+                  </h2>
+                  <ul className="mt-2 space-y-2">
+                    {similarGroups.map((g) => (
+                      <li key={g.displayName}>
+                        <strong>{g.displayName}</strong>
+                        {g.count > 1
+                          ? ` — 同姓同名の候補が ${g.count} 件あります。${g.detail}`
+                          : ` — ${g.detail}`}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>
+          );
+        })()}
       <section className="mt-6">
-        <h2 className="font-medium">候補 Guest（{candidates.length} 件）</h2>
+        <h2 className="font-medium">候補のお客様（{candidates.length} 件）</h2>
         {candidates.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-500">
-            候補がありません。新規 Guest を作成してください。
+            候補がありません。新規のお客様として登録してください。
           </p>
         ) : (
           <ul className="mt-3 space-y-2">
@@ -157,9 +196,9 @@ export default async function ResolutionDetailPage({ params }: Props) {
           </ul>
         )}
         <div className="mt-6 rounded-lg border border-dashed border-zinc-300 p-4">
-          <p className="text-sm font-medium">新規 Guest として登録</p>
+          <p className="text-sm font-medium">新規のお客様として登録</p>
           <p className="mt-1 text-xs text-zinc-500">
-            予約名・連絡先で Guest を作成し紐付けます。
+            予約名・連絡先でお客様を作成し紐付けます。
           </p>
           <ResolutionActions
             reservationId={id}

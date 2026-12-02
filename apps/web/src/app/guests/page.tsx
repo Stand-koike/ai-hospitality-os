@@ -12,15 +12,15 @@ export default function GuestsPage() {
       <Link href="/" className="text-sm text-blue-700 underline">
         ← Today&apos;s Brief
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold">Guest 一覧</h1>
+      <h1 className="mt-3 text-2xl font-semibold">お客様一覧</h1>
       <p className="mt-2 text-sm text-zinc-600">
-        紐付け済み Guest の一覧（{guests.length} 件）
+        紐付け済みのお客様（{guests.length} 件）
       </p>
       {guests.length === 0 ? (
         <p className="mt-8 text-zinc-500">
-          まだ Guest がありません。{" "}
+          まだ登録がありません。{" "}
           <Link href="/resolution" className="underline">
-            Guest Resolution
+            同一人物の確認
           </Link>
           で新規作成してください。
         </p>

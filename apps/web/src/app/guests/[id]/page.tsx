@@ -9,7 +9,6 @@ import { getCapturePromptForReservation } from "@/lib/repositories/capture-promp
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
 import { AiSummarySection } from "./ai-summary-section";
-import { TimelineNoteForm } from "./timeline-note-form";
 import { ProfileGapsPanel } from "./profile-gaps-panel";
 import { CapturePromptBanner } from "./capture-prompt-banner";
 import { CheckInCompleteButton } from "./check-in-complete-button";
@@ -26,6 +25,8 @@ import {
   guestCallName,
   proxyBookerLine,
 } from "@/lib/guests/display-name";
+import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
+import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 
 export { dynamic };
 
@@ -69,6 +70,8 @@ export default async function GuestDetailPage({ params }: Props) {
 
   const callName = guestCallName(id, current);
   const proxyLine = proxyBookerLine(current);
+  const profileDisplay = buildGuestProfileDisplay(id);
+  const headerSafety = safetyHighlightLines(id);
 
   return (
     <>
@@ -102,6 +105,13 @@ export default async function GuestDetailPage({ params }: Props) {
         <p className="mt-1 text-sm text-zinc-600">
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
+        {headerSafety.length > 0 && (
+          <ul className="mt-3 space-y-1 rounded-lg border border-red-200 bg-red-50/80 p-3 text-sm text-red-950">
+            {headerSafety.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
       </header>
 
       {pendingPrompt && (
@@ -136,6 +146,9 @@ export default async function GuestDetailPage({ params }: Props) {
             gaps: gaps.gaps,
           }}
           relatedReservationId={current?.id ?? null}
+          safetyLines={profileDisplay.safetyLines}
+          unlinkReviewLines={profileDisplay.unlinkReviewLines}
+          careMealMoments={profileDisplay.careMealMoments}
           latestByCategory={latestByCategory}
         />
       </section>
@@ -206,7 +219,7 @@ export default async function GuestDetailPage({ params }: Props) {
       <AiSummarySection guestId={id} />
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">記録タイムライン（直近）</h2>
+        <h2 className="font-medium text-zinc-800">記録の時系列（直近）</h2>
         {merged.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">まだメモはありません。</p>
         ) : (
@@ -226,6 +239,11 @@ export default async function GuestDetailPage({ params }: Props) {
                     <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
                       {e.categoryLabel}
                     </span>
+                    {e.unlinkReview ? (
+                      <span className="mr-1 text-xs font-medium text-amber-900">
+                        要確認（紐付け解除済みの予約で記録）
+                      </span>
+                    ) : null}
                     {e.summary}
                   </p>
                 ) : (
@@ -253,10 +271,6 @@ export default async function GuestDetailPage({ params }: Props) {
             タイムラインを開く
           </Link>
         )}
-        <TimelineNoteForm
-          guestId={id}
-          relatedReservationId={current?.id ?? null}
-        />
       </section>
     </main>
     </>

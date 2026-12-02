@@ -94,7 +94,31 @@ function expectGuard409(fn: () => void) {
   }
 }
 
-function main() {
+import { repeatMatchBannerHeadline } from "../src/lib/recognition/match-headline";
+import { findSimilarNameWarnings } from "../src/lib/resolution/name-warnings";
+import {
+  partitionNameWarnings,
+  nameWarningsSectionTitle,
+} from "../src/lib/resolution/warning-display";
+import { safetyBriefLabel } from "../src/lib/guests/safety-highlights";
+
+async function verifyResolveHttp(
+  reservationId: string,
+  body: Record<string, unknown>,
+  expectStatus: number,
+) {
+  process.env.LAN_AI_AUTH_DISABLED = "1";
+  const { POST } = await import("../src/app/api/reservations/[id]/resolve/route");
+  const req = new Request("http://verify.local/api/reservations/x/resolve", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const res = await POST(req, { params: Promise.resolve({ id: reservationId }) });
+  assert(res.status === expectStatus, `HTTP ${expectStatus} got ${res.status}`);
+}
+
+async function main() {
   const today = getFacilityToday();
   assert(
     wouldBypassAuth("production", "1") === false,
@@ -508,8 +532,87 @@ function main() {
   void linkerLabelForReservation;
   void isSafetyMoment;
 
+  const suzukiA = createGuest({
+    displayName: "鈴木 太郎",
+    contactEmail: "suzuki-a@example.com",
+    contactPhone: "080-7000-0001",
+  });
+  void suzukiA;
+  createGuest({
+    displayName: "鈴木 太郎",
+    contactEmail: "suzuki-b@example.com",
+    contactPhone: "080-7000-0002",
+  });
+  createGuest({
+    displayName: "鈴木 太郎",
+    contactEmail: "suzuki-c@example.com",
+    contactPhone: "080-7000-0003",
+  });
+  const suzukiWarns = findSimilarNameWarnings(
+    "鈴木 太郎",
+    "suzuki-a@example.com",
+    "080-7000-0001",
+    [],
+    null,
+  );
+  const suzukiParts = partitionNameWarnings(suzukiWarns);
+  assert(suzukiParts.danger.length >= 2, "suzuki name/contact danger");
+  void nameWarningsSectionTitle;
+
+  const headlineContact = repeatMatchBannerHeadline({
+    candidateName: "安全 太郎",
+    reasons: ["email_match", "past_stay"],
+    factsHeadline: "repeat_return",
+    bookerName: "安全 太郎",
+    proxyStayGuestName: null,
+  });
+  assert(headlineContact.includes("連絡先が一致"), "banner contact headline");
+
+  const brief3 = buildTodaysBrief(today);
+  const arrivalSafety = brief3.arrivals.find((a) => a.guestId === allergyGuest.id);
+  assert(
+    (arrivalSafety?.safetyLines.length ?? 0) >= 1,
+    "brief safety lines",
+  );
+  assert(
+    safetyBriefLabel(allergyGuest.id)?.startsWith("【安全】") === true,
+    "brief safety label",
+  );
+
+  await verifyResolveHttp(
+    famRes.id,
+    { action: "link", guestId: gPhone.id },
+    422,
+  );
+
+  await verifyResolveHttp(
+    re.id,
+    { action: "unlink", actorName: "他人担当" },
+    403,
+  );
+
+  const famLink = await (async () => {
+    const token = issueLinkRiskToken(famRes, gPhone.id).riskId;
+    await verifyResolveHttp(
+      famRes.id,
+      { action: "link", guestId: gPhone.id, riskToken: token },
+      200,
+    );
+  })();
+  void famLink;
+
+  const momentsAfterUnlink = listMomentsForGuest(allergyGuest.id).filter(
+    (m) => m.unlinkReview === 1,
+  );
+  assert(momentsAfterUnlink.length >= 1, "unlink_review flag");
+
   console.log("verify-recognition: ok");
 }
 
-main();
-closeDb();
+main()
+  .then(() => closeDb())
+  .catch((e) => {
+    console.error(e);
+    closeDb();
+    process.exit(1);
+  });

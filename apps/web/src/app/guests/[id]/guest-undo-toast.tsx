@@ -56,7 +56,7 @@ export function GuestUndoToast() {
         onClick={() => void undo()}
         className="mt-2 min-h-11 rounded-lg bg-white px-4 py-2 text-zinc-900 disabled:opacity-50"
       >
-        {loading ? "処理中…" : "取り消す（Undo）"}
+        {loading ? "処理中…" : "取り消す"}
       </button>
     </div>
   );

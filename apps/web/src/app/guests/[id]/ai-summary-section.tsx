@@ -42,15 +42,14 @@ export async function AiSummarySection({ guestId }: Props) {
             <ul className="mt-2 space-y-1 border-l-2 border-indigo-200 pl-3 text-xs text-zinc-600">
               {s.citations.map((c) => (
                 <li key={`${s.id}-${c.sourceId}`}>
-                  <span className="font-mono text-indigo-800">
+                  <span className="text-indigo-800">
                     {c.sourceKind === "guest_moment"
-                      ? "Moment"
+                      ? "記録"
                       : c.sourceKind === "seasonal_rule"
                         ? "季節ルール"
-                        : "メモ"}
+                        : "自由メモ"}
                   </span>{" "}
-                  {formatFacilityDate(c.occurredAt)} · {c.sourceId.slice(0, 8)}…
-                  — 「{c.excerpt}」
+                  {formatFacilityDate(c.occurredAt)} — 「{c.excerpt}」
                 </li>
               ))}
             </ul>

@@ -24,13 +24,12 @@ export function ResolutionActions(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [riskAck, setRiskAck] = useState(false);
-  const [riskId, setRiskId] = useState<string | null>(null);
   const [actorName, setActorName] = useState("");
 
   const confirmLabel =
     props.mode === "create"
-      ? `「${props.bookerName}」を新規 Guest として作成し、この予約に紐付けます。よろしいですか？`
-      : `予約「${props.bookerName}」を既存 Guest「${props.guestDisplayName}」に紐付けます。同じお客様であることを確認しましたか？`;
+      ? `「${props.bookerName}」を新規のお客様として作成し、この予約に紐付けます。よろしいですか？`
+      : `予約「${props.bookerName}」を既存のお客様「${props.guestDisplayName}」に紐付けます。同じ方であることを確認しましたか？`;
 
   async function execute() {
     setLoading(true);

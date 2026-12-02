@@ -5,6 +5,7 @@ import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
+import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
   buildRecognitionBriefMetrics,
@@ -34,6 +35,7 @@ export type BriefRow = {
   profileGapCount: number;
   repeatPrepAvailable: boolean;
   primaryHref: string;
+  safetyLines: string[];
 };
 
 export type TodaysBrief = {
@@ -79,6 +81,7 @@ function toBriefRow(r: Reservation): BriefRow {
     profileGapCount,
     repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
+    safetyLines: safetyHighlightLines(guestId),
   };
 }
 

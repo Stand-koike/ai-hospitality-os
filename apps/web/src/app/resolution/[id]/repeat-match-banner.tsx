@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { matchReasonLabel, type RepeatMatchReason } from "@/lib/recognition/match-reasons";
 import type { RepeatMatchFacts } from "@/lib/recognition/match-facts";
+import { repeatMatchBannerHeadline } from "@/lib/recognition/match-headline";
 
 type Props = {
   reservationId: string;
@@ -14,6 +15,7 @@ type Props = {
   requireDeliberateConfirm: boolean;
   riskLine: string | null;
   facts: RepeatMatchFacts;
+  isProxy: boolean;
 };
 
 export function RepeatMatchBanner(props: Props) {
@@ -22,10 +24,13 @@ export function RepeatMatchBanner(props: Props) {
   const [ackRisk, setAckRisk] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const headline =
-    props.facts.headline === "repeat_return"
-      ? `前回いらした　${props.candidateName}様かもしれません`
-      : `同じお名前の登録があります（${props.candidateName}様）`;
+  const headline = repeatMatchBannerHeadline({
+    candidateName: props.candidateName,
+    reasons: props.reasons,
+    factsHeadline: props.facts.headline,
+    bookerName: props.bookerName,
+    proxyStayGuestName: props.isProxy ? props.candidateName : null,
+  });
 
   async function sameGuest() {
     if (props.requireDeliberateConfirm && !ackRisk) return;
