@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { draftPrepRules } from "@/lib/profiling/prep-rules";
 import { newId } from "@/lib/ids";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
+import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { nowIso } from "@/lib/time";
 
@@ -128,6 +129,17 @@ export function togglePrepChecklistItem(
     })
     .where(eq(prepChecklistItems.id, itemId))
     .run();
+
+  const res = getReservationById(row.reservationId);
+  if (res) {
+    appendRepeatMatchDecisionLog({
+      reservationId: row.reservationId,
+      candidateGuestId: row.guestId,
+      action: checked ? "prep_checked" : "prep_unchecked",
+      decidedBy: staffName,
+      detail: { itemId, label: row.label },
+    });
+  }
 }
 
 export function deletePrepChecklistForReservation(reservationId: string) {

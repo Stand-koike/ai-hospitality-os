@@ -37,6 +37,7 @@ export function RepeatMatchBanner(props: Props) {
         action: "link",
         guestId: props.candidateGuestId,
         recognition: "confirmed_same",
+        confirmedRisk: props.requireDeliberateConfirm ? true : undefined,
       }),
     });
     setLoading(false);
@@ -74,10 +75,6 @@ export function RepeatMatchBanner(props: Props) {
         )}
         {props.facts.lastRoomLabel && <li>前回のお部屋: {props.facts.lastRoomLabel}</li>}
         {props.facts.partySize && <li>今回の人数: {props.facts.partySize}</li>}
-        {props.facts.keyAllergy && (
-          <li>アレルギー: {props.facts.keyAllergy}</li>
-        )}
-        {props.facts.keyDislike && <li>苦手: {props.facts.keyDislike}</li>}
       </ul>
 
       {!showConfirm ? (
@@ -103,7 +100,14 @@ export function RepeatMatchBanner(props: Props) {
           <button
             type="button"
             disabled={loading}
-            onClick={() => router.push("/")}
+            onClick={async () => {
+            await fetch(`/api/reservations/${props.reservationId}/resolve`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "defer" }),
+            });
+            router.push("/");
+          }}
             className="min-h-11 rounded-lg border border-zinc-300 px-5 py-2 text-sm"
           >
             あとで（先輩に確認）

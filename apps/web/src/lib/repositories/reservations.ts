@@ -10,10 +10,10 @@ import {
 } from "@/lib/repositories/repeat-match";
 import { deletePrepChecklistForReservation } from "@/lib/repositories/prep-checklist";
 import {
-  buildIdentitySnapshot,
   identityChanged,
-  parseIdentitySnapshot,
-} from "@/lib/resolution/identity-snapshot";
+  parseLinkSnapshot,
+  reservationIdentityFromRow,
+} from "@/lib/resolution/link-snapshot";
 import { nowIso } from "@/lib/time";
 
 export type NewReservationInput = {
@@ -96,8 +96,8 @@ export function upsertReservationFromImport(
       existing.guestId &&
       existing.identitySnapshotAtLink
     ) {
-      const atLink = parseIdentitySnapshot(existing.identitySnapshotAtLink);
-      const current = buildIdentitySnapshot({
+      const atLink = parseLinkSnapshot(existing.identitySnapshotAtLink)?.reservation;
+      const current = reservationIdentityFromRow({
         bookerName: fields.bookerName,
         guestNameKana: fields.guestNameKana,
         contactEmail: fields.contactEmail,

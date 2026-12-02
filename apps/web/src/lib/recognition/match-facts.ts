@@ -1,6 +1,5 @@
 import { getReservationById } from "@/lib/repositories/reservations";
 import { getGuestById } from "@/lib/repositories/guests";
-import { listSafetyMoments } from "@/lib/repositories/moments";
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { listStaysForGuest } from "@/lib/repositories/stays";
 
@@ -9,8 +8,7 @@ export type RepeatMatchFacts = {
   lastStayCheckOut: string | null;
   lastRoomLabel: string | null;
   partySize: string | null;
-  keyDislike: string | null;
-  keyAllergy: string | null;
+  /** 確定前は健康情報を出さない */
 };
 
 export function buildRepeatMatchFacts(
@@ -38,20 +36,10 @@ export function buildRepeatMatchFacts(
       ? `${reservation.guestCount}名`
       : null;
 
-  const safety = listSafetyMoments(guestId);
-  const allergy = safety.find((m) => m.categoryId === "health_allergy");
-  const dislike = safety.find(
-    (m) =>
-      m.categoryId === "avoid_dislikes" &&
-      !m.summary.includes("アレルギー"),
-  );
-
   return {
     headline: hasPast ? "repeat_return" : "same_name_register",
     lastStayCheckOut: lastStay?.checkOutDate ?? null,
     lastRoomLabel: lastRoom,
     partySize,
-    keyDislike: dislike?.summary ?? null,
-    keyAllergy: allergy?.summary ?? null,
   };
 }

@@ -10,7 +10,10 @@ export type DecisionAction =
   | "confirmed_different"
   | "unlinked"
   | "undone"
-  | "reconfirm_required";
+  | "reconfirm_required"
+  | "deferred"
+  | "prep_checked"
+  | "prep_unchecked";
 
 export function appendRepeatMatchDecisionLog(input: {
   reservationId: string;

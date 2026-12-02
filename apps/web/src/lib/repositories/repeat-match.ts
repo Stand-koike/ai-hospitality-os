@@ -115,14 +115,9 @@ export function markReservationReconfirmRequired(
     .set({ guestResolutionStatus: "reconfirm" })
     .where(eq(reservations.id, reservationId))
     .run();
-  const existing = getRepeatMatchForReservation(reservationId);
-  const now = nowIso();
-  if (existing) {
-    db.update(repeatMatchSuggestions)
-      .set({ status: "pending", decidedBy: null, decidedAt: null, updatedAt: now })
-      .where(eq(repeatMatchSuggestions.reservationId, reservationId))
-      .run();
-  }
+  db.delete(repeatMatchSuggestions)
+    .where(eq(repeatMatchSuggestions.reservationId, reservationId))
+    .run();
   appendRepeatMatchDecisionLog({
     reservationId,
     action: "reconfirm_required",

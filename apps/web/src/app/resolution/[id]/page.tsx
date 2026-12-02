@@ -148,6 +148,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
                   guestId={c.guestId}
                   guestDisplayName={c.displayName}
                   bookerName={reservation.bookerName}
+                  requireDeliberateConfirm={c.requireDeliberateConfirm}
                 />
               </li>
             ))}

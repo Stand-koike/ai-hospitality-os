@@ -73,22 +73,28 @@ export function listMomentsForGuest(guestId: string) {
     .all();
 }
 
-const ALLERGY_KEYWORDS = /アレルギー|アナフィラキシー|禁止|重度/;
+const NEGATION = /ではない|ではなく|じゃない|ではありません/;
+const SUSPECT_SYMPTOM = /じんましん|蕁麻疹|アナフィラキシー/;
 
-/** All allergy/safety moments — never drop older entries. */
+/** Confirmed safety moments for prep (health_allergy category). */
 export function listSafetyMoments(guestId: string) {
   return listMomentsForGuest(guestId).filter(
+    (m) => m.categoryId === "health_allergy" && !NEGATION.test(m.summary),
+  );
+}
+
+export function listSuspectedSafety(guestId: string) {
+  return listMomentsForGuest(guestId).filter(
     (m) =>
-      m.categoryId === "health_allergy" ||
-      (m.categoryId === "avoid_dislikes" && ALLERGY_KEYWORDS.test(m.summary)),
+      m.categoryId === "avoid_dislikes" &&
+      SUSPECT_SYMPTOM.test(m.summary) &&
+      !NEGATION.test(m.summary),
   );
 }
 
 export function listAvoidDislikeMoments(guestId: string) {
   return listMomentsForGuest(guestId).filter(
-    (m) =>
-      m.categoryId === "avoid_dislikes" &&
-      !ALLERGY_KEYWORDS.test(m.summary),
+    (m) => m.categoryId === "avoid_dislikes" && !NEGATION.test(m.summary),
   );
 }
 

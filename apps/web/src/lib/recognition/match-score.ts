@@ -145,7 +145,7 @@ export function scoreRepeatMatchCandidates(
       .sort()
       .at(-1);
 
-    const risk = assessMatchRisk(reservation, guest);
+    const risk = assessMatchRisk(reservation, guest, reasons);
 
     scored.push({
       guestId: guest.id,

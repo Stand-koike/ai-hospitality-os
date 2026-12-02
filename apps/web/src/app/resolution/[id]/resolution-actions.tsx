@@ -10,6 +10,7 @@ type Props =
       guestId: string;
       guestDisplayName: string;
       bookerName: string;
+      requireDeliberateConfirm?: boolean;
     }
   | {
       reservationId: string;
@@ -22,6 +23,7 @@ export function ResolutionActions(props: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [riskAck, setRiskAck] = useState(false);
 
   const confirmLabel =
     props.mode === "create"
@@ -34,7 +36,14 @@ export function ResolutionActions(props: Props) {
     const body =
       props.mode === "create"
         ? { action: "create" }
-        : { action: "link", guestId: props.guestId };
+        : {
+            action: "link",
+            guestId: props.guestId,
+            confirmedRisk:
+              props.mode === "link" && props.requireDeliberateConfirm
+                ? riskAck
+                : undefined,
+          };
     const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -68,10 +77,26 @@ export function ResolutionActions(props: Props) {
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           <p className="font-medium">確認</p>
           <p className="mt-1">{confirmLabel}</p>
+          {props.mode === "link" && props.requireDeliberateConfirm && (
+            <label className="mt-2 flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="h-6 w-6"
+                checked={riskAck}
+                onChange={(e) => setRiskAck(e.target.checked)}
+              />
+              同一人物であると確認した
+            </label>
+          )}
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={loading}
+              disabled={
+                loading ||
+                (props.mode === "link" &&
+                  props.requireDeliberateConfirm &&
+                  !riskAck)
+              }
               onClick={execute}
               className="rounded bg-zinc-900 px-3 py-1 text-white disabled:opacity-40"
             >

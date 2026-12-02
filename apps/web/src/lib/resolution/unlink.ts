@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
-import { prepChecklistItems, reservationParty, reservations, stays } from "@/db/schema";
+import { guestMoments, prepChecklistItems, reservationParty, reservations, stays } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { getGuestById, updateGuest } from "@/lib/repositories/guests";
 import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
-import { parseIdentitySnapshot } from "./identity-snapshot";
-import { ResolutionError } from "./resolve";
+import { parseLinkSnapshot } from "./link-snapshot";
+import { ResolutionError } from "./errors";
 
 export function unlinkReservationFromGuest(
   reservationId: string,
@@ -22,8 +22,7 @@ export function unlinkReservationFromGuest(
 
   const guestId = reservation.guestId;
   const guest = getGuestById(guestId);
-  const snapshot = parseIdentitySnapshot(reservation.identitySnapshotAtLink);
-  const kanaAtLink = snapshot?.guestNameKana ?? reservation.guestNameKana;
+  const linkSnap = parseLinkSnapshot(reservation.identitySnapshotAtLink);
 
   const db = getDb();
   db.delete(prepChecklistItems)
@@ -33,6 +32,9 @@ export function unlinkReservationFromGuest(
     .where(eq(reservationParty.reservationId, reservationId))
     .run();
   db.delete(stays).where(eq(stays.reservationId, reservationId)).run();
+  db.delete(guestMoments)
+    .where(eq(guestMoments.relatedReservationId, reservationId))
+    .run();
 
   db.update(reservations)
     .set({
@@ -43,13 +45,13 @@ export function unlinkReservationFromGuest(
     .where(eq(reservations.id, reservationId))
     .run();
 
-  if (
-    guest &&
-    kanaAtLink &&
-    guest.nameKana?.trim() === kanaAtLink.trim() &&
-    reservation.guestNameKana?.trim() === kanaAtLink.trim()
-  ) {
-    updateGuest(guestId, { nameKana: null });
+  if (guest && linkSnap?.guest) {
+    updateGuest(guestId, {
+      displayName: linkSnap.guest.displayName,
+      nameKana: linkSnap.guest.nameKana,
+      nameAliases: linkSnap.guest.nameAliases,
+      preferredCallName: linkSnap.guest.preferredCallName,
+    });
   }
 
   appendRepeatMatchDecisionLog({

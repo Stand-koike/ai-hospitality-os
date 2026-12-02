@@ -1,25 +1,26 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { reservations } from "@/db/schema";
+import { reservations, stays } from "@/db/schema";
 import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { createGuest, getGuestById, updateGuest } from "@/lib/repositories/guests";
 import { syncPrepChecklistRows } from "@/lib/repositories/prep-checklist";
 import { recordRepeatMatchDecision } from "@/lib/repositories/repeat-match";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { createStay, getStayByReservationId } from "@/lib/repositories/stays";
+import { namesLikelySame, namesMatchNormalized } from "@/lib/resolution/name-normalize";
 import {
-  buildIdentitySnapshot,
-  serializeIdentitySnapshot,
-} from "./identity-snapshot";
+  assertCanCreateNewGuest,
+  assertCanLinkExistingGuest,
+  assertCanMarkDifferent,
+} from "./resolve-guards";
+import {
+  captureGuestState,
+  reservationIdentityFromRow,
+  serializeLinkSnapshot,
+} from "./link-snapshot";
 
-export class ResolutionError extends Error {
-  constructor(
-    message: string,
-    readonly code: "not_found" | "already_linked" | "invalid",
-  ) {
-    super(message);
-  }
-}
+import { ResolutionError } from "./errors";
+export { ResolutionError } from "./errors";
 
 function ensureStayForReservation(
   reservationId: string,
@@ -28,7 +29,16 @@ function ensureStayForReservation(
   checkOut: string,
 ) {
   const existing = getStayByReservationId(reservationId);
-  if (existing) return existing;
+  if (existing) {
+    if (existing.guestId !== guestId) {
+      const db = getDb();
+      db.update(stays)
+        .set({ guestId, updatedAt: new Date().toISOString() })
+        .where(eq(stays.id, existing.id))
+        .run();
+    }
+    return existing;
+  }
   return createStay({
     guestId,
     reservationId,
@@ -52,21 +62,39 @@ function applyGuestCallNameOnLink(
   guestId: string,
   bookerName: string,
   guestDisplayName: string,
+  isProxy: boolean,
 ) {
   const guest = getGuestById(guestId);
   if (!guest) return;
+  if (guest.nameKana && namesMatchNormalized(bookerName, guest.nameKana)) {
+    updateGuest(guestId, { preferredCallName: guestDisplayName.trim() });
+    return;
+  }
   const aliases = parseAliases(guest.nameAliases);
-  if (bookerName.trim() !== guestDisplayName.trim()) {
-    if (!aliases.includes(guestDisplayName.trim())) {
-      aliases.push(guestDisplayName.trim());
+  if (isProxy) {
+    if (!aliases.includes(bookerName.trim())) {
+      aliases.push(bookerName.trim());
     }
     updateGuest(guestId, {
-      preferredCallName: bookerName.trim(),
+      preferredCallName: guestDisplayName.trim(),
       nameAliases: JSON.stringify(aliases),
     });
-  } else {
-    updateGuest(guestId, { preferredCallName: bookerName.trim() });
+    return;
   }
+  if (
+    namesLikelySame(bookerName, guestDisplayName) ||
+    namesMatchNormalized(bookerName, guestDisplayName)
+  ) {
+    updateGuest(guestId, { preferredCallName: guestDisplayName.trim() });
+    return;
+  }
+  if (!aliases.includes(guestDisplayName.trim())) {
+    aliases.push(guestDisplayName.trim());
+  }
+  updateGuest(guestId, {
+    preferredCallName: bookerName.trim(),
+    nameAliases: JSON.stringify(aliases),
+  });
 }
 
 function persistKanaFromReservation(
@@ -84,15 +112,12 @@ function persistKanaFromReservation(
 
 function markReservationLinked(reservationId: string, guestId: string) {
   const reservation = getReservationById(reservationId);
-  if (!reservation) return;
-  const snapshot = serializeIdentitySnapshot(
-    buildIdentitySnapshot({
-      bookerName: reservation.bookerName,
-      guestNameKana: reservation.guestNameKana,
-      contactEmail: reservation.contactEmail,
-      contactPhone: reservation.contactPhone,
-    }),
-  );
+  const guest = getGuestById(guestId);
+  if (!reservation || !guest) return;
+  const snapshot = serializeLinkSnapshot({
+    reservation: reservationIdentityFromRow(reservation),
+    guest: captureGuestState(guest),
+  });
   const db = getDb();
   db.update(reservations)
     .set({
@@ -107,33 +132,34 @@ function markReservationLinked(reservationId: string, guestId: string) {
 export function resolveToExistingGuest(
   reservationId: string,
   guestId: string,
-  options?: { decidedBy?: string; recognition?: "confirmed_same" | "confirmed_different" },
+  options?: {
+    decidedBy?: string;
+    recognition?: "confirmed_same" | "confirmed_different";
+    confirmedRisk?: boolean;
+  },
 ) {
   const reservation = getReservationById(reservationId);
   if (!reservation) {
     throw new ResolutionError("予約が見つかりません", "not_found");
   }
-  if (
-    reservation.guestResolutionStatus === "linked" &&
-    !options?.recognition
-  ) {
-    throw new ResolutionError("すでに紐付け済みです", "already_linked");
-  }
-  if (
-    reservation.guestResolutionStatus === "reconfirm" &&
-    reservation.guestId &&
-    reservation.guestId !== guestId
-  ) {
-    throw new ResolutionError("再確認が必要です。いったん紐付けを解除してください。", "invalid");
-  }
+
+  assertCanLinkExistingGuest(reservation, guestId, options?.confirmedRisk);
+
   const guest = getGuestById(guestId);
   if (!guest) {
     throw new ResolutionError("Guest が見つかりません", "not_found");
   }
 
+  const isProxy = /代理|母|父|ご家族|秘書/.test(reservation.notes ?? "");
+
   markReservationLinked(reservationId, guestId);
   const kana = persistKanaFromReservation(guestId, reservation.guestNameKana);
-  applyGuestCallNameOnLink(guestId, reservation.bookerName, guest.displayName);
+  applyGuestCallNameOnLink(
+    guestId,
+    reservation.bookerName,
+    guest.displayName,
+    isProxy,
+  );
 
   if (options?.decidedBy && options.recognition) {
     recordRepeatMatchDecision({
@@ -147,7 +173,7 @@ export function resolveToExistingGuest(
       candidateGuestId: guestId,
       action: options.recognition,
       decidedBy: options.decidedBy,
-      detail: { kanaBackfill: kana },
+      detail: { kanaBackfill: kana, confirmedRisk: options.confirmedRisk },
     });
   }
 
@@ -170,9 +196,7 @@ export function resolveWithNewGuest(
   if (!reservation) {
     throw new ResolutionError("予約が見つかりません", "not_found");
   }
-  if (reservation.guestResolutionStatus === "linked") {
-    throw new ResolutionError("すでに紐付け済みです", "already_linked");
-  }
+  assertCanCreateNewGuest(reservation);
 
   const guest = createGuest({
     displayName: reservation.bookerName,
@@ -204,4 +228,28 @@ export function resolveWithNewGuest(
   );
 
   return { guestId: guest.id, stayId: stay.id };
+}
+
+export function markDifferentOnly(reservationId: string) {
+  const reservation = getReservationById(reservationId);
+  if (!reservation) {
+    throw new ResolutionError("予約が見つかりません", "not_found");
+  }
+  assertCanMarkDifferent(reservation);
+}
+
+export function deferRecognition(
+  reservationId: string,
+  decidedBy: string,
+) {
+  const reservation = getReservationById(reservationId);
+  if (!reservation) {
+    throw new ResolutionError("予約が見つかりません", "not_found");
+  }
+  appendRepeatMatchDecisionLog({
+    reservationId,
+    action: "deferred",
+    decidedBy,
+    detail: { label: "あとで（先輩に確認）" },
+  });
 }
