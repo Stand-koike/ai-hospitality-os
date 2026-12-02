@@ -67,6 +67,12 @@ export default async function GuestDetailPage({ params }: Props) {
       <header className="mt-3">
         <p className="text-sm font-medium text-zinc-500">Guest Summary</p>
         <h1 className="text-2xl font-semibold">{summary.displayName}</h1>
+        <Link
+          href={`/guests/${id}/capture`}
+          className="mt-2 inline-block rounded-lg border border-zinc-400 px-4 py-2 text-sm touch-manipulation"
+        >
+          モバイルで記録
+        </Link>
         <p className="mt-1 text-sm text-zinc-600">
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>

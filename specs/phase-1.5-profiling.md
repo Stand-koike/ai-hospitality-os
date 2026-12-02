@@ -286,27 +286,30 @@ gaps = targetCategories - recordedCategories
 | B4 | Moment ≥ 3 で各提案に citation ≥1 |
 | B5 | `verify:beta` が B1–B4 をカバー |
 
-### 9.7 Batch γ-3 — 季節ルール（下田・伊豆）
-
-- `seasonal-rules.ts`（月ベース・決定論）
-- リピート準備・AI 提案で `seasonal_rule` 引用
-- `verify:gamma3`
-
----
-
 ## 9.5 Batch γ-1（確定 2026-12-02）
 
 | 項目 | 決定 |
 |------|------|
 | 同行保存 | `PUT party` 時に **`companions` Guest Moment を自動追記**（`presetKey: party_sync`）。ギャップ「同行・関係」と Brief **未記録** から除外 |
 | 前回滞在 | 完了 Stay がなくても **過去の紐付け済み予約**（今回 CI より前）から日付を表示（`lastVisitSource: past_reservation`） |
-| 時刻表示 | Timeline / 引用日付は **FACILITY_TIMEZONE（既定 Asia/Tokyo）** で表示 |
+| 時刻表示 | Timeline / 引用日付 / **モバイルキャプチャ保存確認** は **FACILITY_TIMEZONE（既定 Asia/Tokyo）** で表示 |
 
 ## 9.6 Batch γ-2 — 氏名・かな照合強化
 
 - 名前・かなの NFKC・空白除去・ひらがな→カタカナ正規化（`name-normalize.ts`）
 - Resolution / ウォークインで警告（かな一致・連絡先一致・編集距離）。**自動マージなし**
 - `GET /api/resolution/name-warnings` · `verify:gamma2`
+
+### 9.7 Batch γ-3 — 季節ルール（下田・伊豆）
+
+- `seasonal-rules.ts`（月ベース・決定論）
+- リピート準備・AI 提案で `seasonal_rule` 引用
+- `verify:gamma3`
+
+### 9.8 Batch γ-4 — モバイルキャプチャ
+
+- ルート `/guests/:id/capture`、Brief から「クイック記録」
+- `verify:gamma4`
 
 ---
 

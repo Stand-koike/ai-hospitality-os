@@ -57,12 +57,20 @@ function BriefList({
                 <BriefNoteLine notes={row.notes} hasSafetyNote={row.hasSafetyNote} />
               )}
               {row.guestId && (
-                <Link
-                  href={`/guests/${row.guestId}`}
-                  className="mt-1 inline-block text-xs text-blue-700 underline"
-                >
-                  Guest Summary
-                </Link>
+                <span className="mt-1 flex flex-wrap gap-2 text-xs">
+                  <Link
+                    href={`/guests/${row.guestId}`}
+                    className="text-blue-700 underline"
+                  >
+                    Guest Summary
+                  </Link>
+                  <Link
+                    href={`/guests/${row.guestId}/capture`}
+                    className="text-violet-800 underline"
+                  >
+                    クイック記録
+                  </Link>
+                </span>
               )}
             </li>
           ))}
