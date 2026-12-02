@@ -58,6 +58,18 @@ export const reservations = sqliteTable(
   ],
 );
 
+export const guestMergeLog = sqliteTable("guest_merge_log", {
+  id: text("id").primaryKey(),
+  keepGuestId: text("keep_guest_id")
+    .notNull()
+    .references(() => guests.id),
+  mergedGuestId: text("merged_guest_id").notNull(),
+  reservationId: text("reservation_id").references(() => reservations.id),
+  decidedBy: text("decided_by").notNull(),
+  decidedAt: text("decided_at").notNull(),
+  detailJson: text("detail_json"),
+});
+
 export const repeatMatchDecisionLog = sqliteTable(
   "repeat_match_decision_log",
   {
@@ -151,6 +163,7 @@ export const guestMoments = sqliteTable(
     relatedStayId: text("related_stay_id").references(() => stays.id),
     supersedesMomentId: text("supersedes_moment_id"),
     visibility: text("visibility").notNull().default("normal"),
+    subjectWho: text("subject_who"),
   },
   (t) => [
     index("guest_moments_guest_id_idx").on(t.guestId),

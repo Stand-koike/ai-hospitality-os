@@ -56,7 +56,9 @@ export function ResolutionActions(props: Props) {
       setError(data.error ?? "失敗しました");
       return;
     }
-    router.push(`/guests/${data.guestId}`);
+    router.push(
+      `/guests/${data.guestId}?linked=1&reservationId=${props.reservationId}`,
+    );
     router.refresh();
   }
 

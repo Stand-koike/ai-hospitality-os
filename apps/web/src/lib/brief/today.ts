@@ -4,6 +4,7 @@ import { listReservations } from "@/lib/repositories/reservations";
 import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
+import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
   buildRecognitionBriefMetrics,
@@ -20,6 +21,7 @@ type Reservation = typeof reservations.$inferSelect;
 export type BriefRow = {
   reservationId: string;
   displayName: string;
+  proxyLine: string | null;
   checkInDate: string;
   checkOutDate: string;
   roomLabel: string | null;
@@ -48,7 +50,11 @@ export type TodaysBrief = {
 function toBriefRow(r: Reservation): BriefRow {
   const linked = r.guestResolutionStatus === "linked" && r.guestId;
   const guest = linked ? getGuestById(r.guestId!) : null;
-  const displayName = guest?.displayName ?? r.bookerName;
+  const arrival =
+    linked && guest
+      ? arrivalDisplayForReservation(r)
+      : { callName: r.bookerName, proxyLine: null };
+  const displayName = arrival.callName;
   const guestId = linked ? r.guestId : null;
   const isRepeat = guestId ? isReturningGuest(guestId) : false;
   const profileGapCount =
@@ -60,6 +66,7 @@ function toBriefRow(r: Reservation): BriefRow {
   return {
     reservationId: r.id,
     displayName,
+    proxyLine: linked && guest ? arrival.proxyLine : null,
     checkInDate: r.checkInDate,
     checkOutDate: r.checkOutDate,
     roomLabel: r.roomLabel,
@@ -96,13 +103,16 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
   ).length;
 
   const inHouse = listInHouseReservations(today);
+  const inHouseGroups = new Set(
+    inHouse.map((r) => r.guestId).filter(Boolean),
+  ).size;
 
   return {
     date: today,
     unresolvedCount,
     arrivals,
     departures,
-    inHouseCount: inHouse.length,
+    inHouseCount: inHouseGroups,
     pendingHandoffs: buildHandoffAlerts(),
     recognitionMetrics: buildRecognitionBriefMetrics(today),
     pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),

@@ -22,6 +22,7 @@ export type NewMomentInput = {
   createdBy?: string | null;
   relatedReservationId?: string | null;
   relatedStayId?: string | null;
+  subjectWho?: string | null;
 };
 
 export function createGuestMoment(input: NewMomentInput) {
@@ -53,6 +54,7 @@ export function createGuestMoment(input: NewMomentInput) {
     relatedStayId: input.relatedStayId ?? null,
     supersedesMomentId: null,
     visibility: "normal",
+    subjectWho: input.subjectWho?.trim() || null,
   };
   db.insert(guestMoments).values(row).run();
   for (const r of listReservations().filter(

@@ -21,6 +21,8 @@ export function QuickCapture({
   const [categoryId, setCategoryId] = useState<string | null>(
     initialCategoryId ?? null,
   );
+  const [subjectWho, setSubjectWho] = useState("代表者");
+  const [companionName, setCompanionName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +40,12 @@ export function QuickCapture({
         summary,
         presetKey,
         relatedReservationId: relatedReservationId ?? undefined,
+        subjectWho:
+          categoryId === "health_allergy"
+            ? subjectWho === "同行者名"
+              ? companionName.trim() || "同行者（名前未記入）"
+              : subjectWho
+            : undefined,
       }),
     });
     const data = await res.json();
@@ -72,6 +80,28 @@ export function QuickCapture({
           </button>
         ))}
       </div>
+      {active?.id === "health_allergy" && (
+        <div className="mt-3 space-y-2">
+          <p className="text-xs text-zinc-600">誰の記録ですか？</p>
+          <select
+            value={subjectWho}
+            onChange={(e) => setSubjectWho(e.target.value)}
+            className="min-h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm"
+          >
+            <option value="代表者">代表者</option>
+            <option value="同行者名">同行者（名前を入力）</option>
+            <option value="不明">不明</option>
+          </select>
+          {subjectWho === "同行者名" && (
+            <input
+              value={companionName}
+              onChange={(e) => setCompanionName(e.target.value)}
+              placeholder="同行者のお名前"
+              className="min-h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm"
+            />
+          )}
+        </div>
+      )}
       {active && (
         <div className="mt-3 flex flex-wrap gap-2">
           {active.presets.map((p) => (

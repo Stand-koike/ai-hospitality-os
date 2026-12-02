@@ -52,6 +52,8 @@ export async function POST(request: Request, { params }: Props) {
     typeof o.relatedReservationId === "string"
       ? o.relatedReservationId
       : undefined;
+  const subjectWho =
+    typeof o.subjectWho === "string" ? o.subjectWho.trim() : undefined;
 
   if (!isValidCategoryId(categoryId)) {
     return Response.json({ error: "カテゴリが不正です" }, { status: 400 });
@@ -70,6 +72,7 @@ export async function POST(request: Request, { params }: Props) {
       presetKey: presetKey ?? null,
       relatedReservationId: relatedReservationId ?? null,
       createdBy: staffLabelFromSession(session),
+      subjectWho: subjectWho ?? null,
     });
 
     const today = getFacilityToday();

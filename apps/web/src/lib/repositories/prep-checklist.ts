@@ -62,11 +62,13 @@ export function syncPrepChecklistRows(
   if (validDrafts.length === 0) return;
 
   const existing = listPrepChecklistForReservation(reservationId);
-  const bySource = new Map(existing.map((e) => [e.sourceMomentId, e]));
+  const bySource = new Map(
+    existing.map((e) => [`${e.sourceMomentId}::${e.label}`, e]),
+  );
   const now = nowIso();
 
   for (const d of validDrafts) {
-    const prev = bySource.get(d.sourceMomentId);
+    const prev = bySource.get(`${d.sourceMomentId}::${d.label}`);
     if (!prev) {
       getDb()
         .insert(prepChecklistItems)

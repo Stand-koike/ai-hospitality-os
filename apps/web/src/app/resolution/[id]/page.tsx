@@ -8,8 +8,13 @@ import { findRichCandidates } from "@/lib/resolution/candidates";
 import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
+import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
+import { findMergeableCandidatePair } from "@/lib/resolution/merge-guests";
+import { DecisionLogFold } from "./decision-log-fold";
+import { MergeCandidatesBanner } from "./merge-candidates-banner";
 import { ResolutionActions } from "./resolution-actions";
 import { RepeatMatchBanner } from "./repeat-match-banner";
+import { ResolutionClientShell } from "./resolution-client-shell";
 
 export { dynamic };
 
@@ -46,11 +51,13 @@ export default async function ResolutionDetailPage({ params }: Props) {
   );
 
   return (
+    <>
+    <ResolutionClientShell />
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link href="/resolution" className="text-sm text-blue-700 underline">
         ← 未解決一覧
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold">Resolution</h1>
+      <h1 className="mt-3 text-2xl font-semibold">同一人物の確認</h1>
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
         <h2 className="font-medium">予約</h2>
         <dl className="mt-2 grid gap-1 text-zinc-700">
@@ -71,7 +78,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
             </dd>
           </div>
           <div>
-            <dt className="inline text-zinc-500">外部 ID: </dt>
+            <dt className="inline text-zinc-500">予約番号: </dt>
             <dd className="inline">{reservation.externalReservationId}</dd>
           </div>
           <div>
@@ -112,15 +119,25 @@ export default async function ResolutionDetailPage({ params }: Props) {
       {nameWarnings.length > 0 && (
         <section className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
           <h2 className="font-medium">同姓同名・表記ゆれの注意</h2>
-          <ul className="mt-2 space-y-2">
-            {nameWarnings.map((w) => (
-              <li key={w.guestId}>
-                <strong>{w.displayName}</strong> — {w.detail}
-              </li>
-            ))}
-          </ul>
+          <p className="mt-2">
+            <strong>{nameWarnings[0].displayName}</strong> —{" "}
+            {nameWarnings[0].detail}
+          </p>
         </section>
       )}
+      {(() => {
+        const pair = findMergeableCandidatePair(candidates);
+        if (!pair) return null;
+        return (
+          <MergeCandidatesBanner
+            reservationId={id}
+            keepGuestId={pair[0].guestId}
+            mergeGuestId={pair[1].guestId}
+            keepName={pair[0].displayName}
+            mergeName={pair[1].displayName}
+          />
+        );
+      })()}
       <section className="mt-6">
         <h2 className="font-medium">候補 Guest（{candidates.length} 件）</h2>
         {candidates.length === 0 ? (
@@ -166,6 +183,15 @@ export default async function ResolutionDetailPage({ params }: Props) {
           />
         </div>
       </section>
+      <DecisionLogFold
+        rows={listDecisionLogForReservation(id).map((r) => ({
+          id: r.id,
+          action: r.action,
+          decidedBy: r.decidedBy,
+          decidedAt: r.decidedAt,
+        }))}
+      />
     </main>
+    </>
   );
 }

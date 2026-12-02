@@ -5,7 +5,10 @@ import { getDb } from "@/db/client";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { bestRepeatMatchCandidate } from "@/lib/recognition/match-score";
 import type { RepeatMatchReason } from "@/lib/recognition/match-reasons";
-import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
+import {
+  appendRepeatMatchDecisionLog,
+  listDecisionLogForReservation,
+} from "@/lib/repositories/decision-log";
 import { getReservationById, listReservations } from "@/lib/repositories/reservations";
 import { getGuestById } from "@/lib/repositories/guests";
 import { nowIso } from "@/lib/time";
@@ -169,6 +172,29 @@ export function recordRepeatMatchDecision(input: {
     .run();
 }
 
+export function undoDifferentMark(reservationId: string, decidedBy: string) {
+  const existing = getRepeatMatchForReservation(reservationId);
+  if (!existing || existing.status !== "confirmed_different") return;
+  const now = nowIso();
+  getDb()
+    .update(repeatMatchSuggestions)
+    .set({
+      status: "pending",
+      decidedBy: null,
+      decidedAt: null,
+      updatedAt: now,
+    })
+    .where(eq(repeatMatchSuggestions.reservationId, reservationId))
+    .run();
+  appendRepeatMatchDecisionLog({
+    reservationId,
+    candidateGuestId: existing.candidateGuestId,
+    action: "undone",
+    decidedBy,
+    detail: { undo: "confirmed_different" },
+  });
+}
+
 export function markDifferentGuestOnly(
   reservationId: string,
   decidedBy: string,
@@ -201,6 +227,7 @@ export type PendingRepeatMatchBriefRow = {
   reasons: RepeatMatchReason[];
   score: number;
   reconfirm: boolean;
+  deferredRecently: boolean;
 };
 
 export function listPendingRepeatMatchesForBrief(
@@ -231,6 +258,7 @@ export function listPendingRepeatMatchesForBrief(
       const res = arrivals.find((a) => a.id === row.reservationId);
       const guest = getGuestById(row.candidateGuestId);
       if (!res || !guest) return null;
+      const lastLog = listDecisionLogForReservation(row.reservationId)[0];
       return {
         reservationId: row.reservationId,
         bookerName: res.bookerName,
@@ -240,6 +268,7 @@ export function listPendingRepeatMatchesForBrief(
         reasons: JSON.parse(row.reasonsJson) as RepeatMatchReason[],
         score: row.score,
         reconfirm: res.guestResolutionStatus === "reconfirm",
+        deferredRecently: lastLog?.action === "deferred",
       };
     })
     .filter((r): r is PendingRepeatMatchBriefRow => r !== null)

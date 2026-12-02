@@ -19,7 +19,6 @@ import {
   getReservationByExternalId,
   listReservations,
 } from "../src/lib/repositories/reservations";
-import { getRepeatMatchForReservation, syncRepeatMatchSuggestion } from "../src/lib/repositories/repeat-match";
 import {
   assertCanLinkExistingGuest,
   ResolveGuardError,
@@ -36,6 +35,17 @@ import { createStay } from "../src/lib/repositories/stays";
 import { buildPrepChecklistForReservation } from "../src/lib/profiling/prep-checklist";
 import { listPrepChecklistForReservation } from "../src/lib/repositories/prep-checklist";
 import { getGuestById } from "../src/lib/repositories/guests";
+import {
+  guestCallName,
+  isProxyReservation,
+} from "../src/lib/guests/display-name";
+import { draftPrepRules } from "../src/lib/profiling/prep-rules";
+import {
+  getRepeatMatchForReservation,
+  markDifferentGuestOnly,
+  syncRepeatMatchSuggestion,
+  undoDifferentMark,
+} from "../src/lib/repositories/repeat-match";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);
@@ -275,6 +285,69 @@ function main() {
 
   const brief = buildTodaysBrief(today);
   assert(brief.recognitionMetrics.repeatTotal >= 1, "brief metrics");
+
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-PREP-NOTES",
+        guest_name: "安全 太郎",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "safe@example.com",
+        phone: "090-5555-1111",
+        guest_count: "2",
+        notes: "禁煙希望\nアレルギーなし\n朝食和食",
+      },
+    ],
+    "manual",
+  );
+  const notesRes = getReservationByExternalId("REC-PREP-NOTES")!;
+  resolveToExistingGuest(notesRes.id, allergyGuest.id, {
+    decidedBy: "テスト",
+    recognition: "confirmed_same",
+  });
+  const drafts = draftPrepRules(allergyGuest.id, notesRes.id, notesRes);
+  assert(
+    drafts.filter((d) => d.label.includes("予約メモ")).length >= 2,
+    "prep reservation note lines",
+  );
+  assert(drafts.some((d) => d.label.startsWith("【安全】")), "prep safety all");
+  assert(drafts.some((d) => d.tier === "collapsed") || drafts.length >= 4, "prep collapse tier");
+
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-PROXY-NM",
+        guest_name: "高橋 清子",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "p@example.com",
+        phone: "090-0000-0001",
+        guest_count: "2",
+        notes: "母が代理予約",
+      },
+    ],
+    "manual",
+  );
+  const proxyRes = getReservationByExternalId("REC-PROXY-NM")!;
+  assert(isProxyReservation(proxyRes), "proxy detect");
+  const proxyG = createGuest({
+    displayName: "高橋 健一",
+    preferredCallName: "高橋 健一",
+  });
+  resolveToExistingGuest(proxyRes.id, proxyG.id, { decidedBy: "テスト" });
+  assert(
+    guestCallName(proxyG.id, proxyRes) === "高橋 健一",
+    "proxy call name stays guest",
+  );
+
+  const pending = getReservationByExternalId("REC-FAM-PHONE-2")!;
+  markDifferentGuestOnly(pending.id, "テスト");
+  undoDifferentMark(pending.id, "テスト");
+  assert(
+    getRepeatMatchForReservation(pending.id)?.status === "pending",
+    "undo different",
+  );
 
   console.log("verify-recognition: ok");
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import type { PrepChecklistView } from "@/lib/profiling/prep-checklist";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
@@ -12,7 +13,11 @@ type Props = {
 
 export function PrepChecklistPanel({ guestId, reservationId, items }: Props) {
   const router = useRouter();
+  const [collapsedOpen, setCollapsedOpen] = useState(false);
   if (items.length === 0) return null;
+
+  const visible = items.filter((i) => !i.label.startsWith("【折りたたみ】"));
+  const folded = items.filter((i) => i.label.startsWith("【折りたたみ】"));
 
   async function toggle(itemId: string, checked: boolean) {
     await fetch(
@@ -30,17 +35,17 @@ export function PrepChecklistPanel({ guestId, reservationId, items }: Props) {
     <div className="mt-4 rounded-lg border border-emerald-300 bg-white/80 p-3">
       <h3 className="text-sm font-medium text-emerald-950">先回り準備チェック</h3>
       <p className="mt-1 text-xs text-zinc-600">
-        各項目は記録（Moment）に根拠があります。準備が終わったらチェック。
+        各項目は記録に根拠があります。準備が終わったらチェック。
       </p>
       <ul className="mt-3 space-y-2">
-        {items.map((item) => (
+        {visible.map((item) => (
           <li key={item.id} className="text-sm">
             <label className="flex gap-2">
               <input
                 type="checkbox"
                 checked={!!item.checkedAt}
                 onChange={(e) => toggle(item.id, e.target.checked)}
-                className="mt-1"
+                className="mt-1 h-11 w-11 shrink-0"
               />
               <span>
                 {item.label}
@@ -59,6 +64,20 @@ export function PrepChecklistPanel({ guestId, reservationId, items }: Props) {
           </li>
         ))}
       </ul>
+      {folded.length > 0 && (
+        <div className="mt-3 border-t border-emerald-200 pt-2">
+          <button
+            type="button"
+            onClick={() => setCollapsedOpen((v) => !v)}
+            className="text-xs text-emerald-900 underline"
+          >
+            {collapsedOpen ? "折りたたみを閉じる" : folded[0].label}
+          </button>
+          {collapsedOpen && (
+            <p className="mt-2 text-xs text-zinc-600">{folded[0].sourceExcerpt}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

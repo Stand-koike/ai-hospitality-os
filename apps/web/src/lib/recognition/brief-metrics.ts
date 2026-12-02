@@ -5,6 +5,8 @@ import {
   listDifferentMarkedForBrief,
   listPendingRepeatMatchesForBrief,
 } from "@/lib/repositories/repeat-match";
+import { guestCallName } from "@/lib/guests/display-name";
+import { getRepeatMatchForReservation } from "@/lib/repositories/repeat-match";
 import { listReservations } from "@/lib/repositories/reservations";
 
 export type RecognitionBriefMetrics = {
@@ -17,15 +19,6 @@ export type RecognitionBriefMetrics = {
   prepTotal: number;
 };
 
-function isConfirmedNewGuest(
-  guestId: string | null,
-  status: string,
-): boolean {
-  return (
-    status === "linked" && !!guestId && guestId.length > 0 && !isReturningGuest(guestId)
-  );
-}
-
 export function buildRecognitionBriefMetrics(
   today = getFacilityToday(),
 ): RecognitionBriefMetrics {
@@ -33,16 +26,33 @@ export function buildRecognitionBriefMetrics(
   const confirmPending = listPendingRepeatMatchesForBrief(today);
   const differentMarked = listDifferentMarkedForBrief(today);
 
-  const repeatTotal = arrivals.filter(
-    (r) => !isConfirmedNewGuest(r.guestId, r.guestResolutionStatus),
-  ).length;
+  const repeatArrivalIds = new Set(
+    arrivals
+      .filter((r) => {
+        if (r.guestId && isReturningGuest(r.guestId)) return true;
+        if (
+          (r.guestResolutionStatus === "unresolved" ||
+            r.guestResolutionStatus === "reconfirm") &&
+          getRepeatMatchForReservation(r.id)
+        ) {
+          return true;
+        }
+        return false;
+      })
+      .map((r) => r.id),
+  );
+  const repeatTotal = repeatArrivalIds.size;
 
-  const repeatRecognized = arrivals.filter(
-    (r) =>
-      r.guestResolutionStatus === "linked" &&
-      r.guestId &&
-      isReturningGuest(r.guestId),
-  ).length;
+  const repeatRecognized = new Set(
+    arrivals
+      .filter(
+        (r) =>
+          r.guestResolutionStatus === "linked" &&
+          r.guestId &&
+          isReturningGuest(r.guestId),
+      )
+      .map((r) => r.id),
+  ).size;
 
   let prepDone = 0;
   let prepTotal = 0;
@@ -58,8 +68,8 @@ export function buildRecognitionBriefMetrics(
       if (prep.total > 0) {
         prepTotal += prep.total;
         prepDone += prep.done;
-        if (prep.done < prep.total) {
-          prepRemainingNames.push(r.bookerName);
+        if (prep.done < prep.total && r.guestId) {
+          prepRemainingNames.push(guestCallName(r.guestId, r));
         }
       }
     }

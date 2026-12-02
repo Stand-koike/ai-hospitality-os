@@ -20,9 +20,9 @@ export default async function HomePage() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10">
       <header>
-        <p className="text-sm font-medium text-zinc-500">藍 ai · Phase 1</p>
+        <p className="text-sm font-medium text-zinc-500">藍 ai · フェーズ1</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          Today&apos;s Brief
+          今日のブリーフ
         </h1>
         <p className="mt-1 text-sm text-zinc-500">{brief.date}</p>
       </header>
@@ -51,12 +51,12 @@ export default async function HomePage() {
           </li>
           <li>
             <Link className="text-blue-700 underline" href="/resolution">
-              Resolution
+              同一人物の確認
             </Link>
           </li>
           <li>
             <Link className="text-blue-700 underline" href="/guests">
-              Guest
+              お客様一覧
             </Link>
           </li>
           <li>

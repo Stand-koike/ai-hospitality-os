@@ -20,6 +20,12 @@ import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { getGuestById } from "@/lib/repositories/guests";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { HandoffPanel } from "./handoff-panel";
+import { GuestClientShell } from "./guest-client-shell";
+import { UnlinkReservationButton } from "./unlink-reservation-button";
+import {
+  guestCallName,
+  proxyBookerLine,
+} from "@/lib/guests/display-name";
 
 export { dynamic };
 
@@ -61,18 +67,26 @@ export default async function GuestDetailPage({ params }: Props) {
     }
   }
 
+  const callName = guestCallName(id, current);
+  const proxyLine = proxyBookerLine(current);
+
   return (
+    <>
+      <GuestClientShell />
     <main className="mx-auto max-w-2xl px-6 py-10">
       <Link href="/" className="text-sm text-blue-700 underline">
-        ← Today&apos;s Brief
+        ← 今日のブリーフ
       </Link>
       <Link href="/guests" className="ml-4 text-sm text-blue-700 underline">
-        Guest 一覧
+        お客様一覧
       </Link>
 
       <header className="mt-3">
-        <p className="text-sm font-medium text-zinc-500">Guest Summary</p>
-        <h1 className="text-2xl font-semibold">{summary.displayName}</h1>
+        <p className="text-sm font-medium text-zinc-500">お客様情報</p>
+        <h1 className="text-2xl font-semibold">{callName}</h1>
+        {proxyLine && (
+          <p className="mt-1 text-sm text-zinc-600">{proxyLine}</p>
+        )}
         {guestRow?.displayName &&
           guestRow.displayName.trim() !== summary.displayName.trim() && (
             <p className="mt-1 text-sm text-zinc-600">
@@ -129,6 +143,7 @@ export default async function GuestDetailPage({ params }: Props) {
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
         {current ? (
+          <>
           <dl className="mt-3 space-y-1 text-sm text-zinc-700">
             <div>
               <dt className="inline text-zinc-500">日程: </dt>
@@ -155,6 +170,8 @@ export default async function GuestDetailPage({ params }: Props) {
               </div>
             )}
           </dl>
+          <UnlinkReservationButton reservationId={current.id} />
+          </>
         ) : (
           <p className="mt-2 text-sm text-zinc-500">紐付け済みの予約がありません。</p>
         )}
@@ -189,7 +206,7 @@ export default async function GuestDetailPage({ params }: Props) {
       <AiSummarySection guestId={id} />
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">Timeline（直近）</h2>
+        <h2 className="font-medium text-zinc-800">記録タイムライン（直近）</h2>
         {merged.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">まだメモはありません。</p>
         ) : (
@@ -233,7 +250,7 @@ export default async function GuestDetailPage({ params }: Props) {
             href={`/guests/${id}/timeline`}
             className="mt-2 inline-block text-sm text-blue-700 underline"
           >
-            Timeline を開く
+            タイムラインを開く
           </Link>
         )}
         <TimelineNoteForm
@@ -242,5 +259,6 @@ export default async function GuestDetailPage({ params }: Props) {
         />
       </section>
     </main>
+    </>
   );
 }

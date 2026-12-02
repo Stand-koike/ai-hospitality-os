@@ -90,6 +90,7 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
     nameKana: "フジワラ オサム",
     contactEmail: "fujiwara@example.com",
     contactPhone: "090-1111-2222",
+    preferredCallName: "藤原 修",
   });
   createGuestMoment({
     guestId: repeatFujiwara.id,
@@ -100,9 +101,39 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
   createGuestMoment({
     guestId: repeatFujiwara.id,
     categoryId: "food_drink",
-    summary: "焼酎・和食朝食",
+    summary: "焼酎好き・和食朝食",
     createdBy: "昼番",
   });
+  createGuestMoment({
+    guestId: repeatFujiwara.id,
+    categoryId: "room_bedding",
+    summary: "展望風呂付き客室を希望",
+    createdBy: "フロント",
+  });
+
+  const umikao = createGuest({
+    displayName: "海香",
+    nameKana: "ウミカ",
+    contactEmail: "umikao@example.com",
+    contactPhone: "080-3000-4000",
+    preferredCallName: "海香",
+  });
+  createGuestMoment({
+    guestId: umikao.id,
+    categoryId: "health_allergy",
+    summary: "甲殻類アレルギー",
+    createdBy: "キッチン",
+    subjectWho: "代表者",
+  });
+
+  const takahashiStay = createGuest({
+    displayName: "高橋 健一",
+    nameKana: "タカハシ ケンイチ",
+    contactEmail: "kenichi@example.com",
+    contactPhone: "090-4000-5000",
+    preferredCallName: "高橋 健一",
+  });
+  void takahashiStay;
   const fujiPastExt = `REC-PAST-FUJI-${Date.now()}`;
   const fujiPastRow = {
     external_reservation_id: fujiPastExt,
@@ -168,17 +199,17 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
       key: "proxy",
       row: {
         external_reservation_id: `REC-PROXY-${Date.now() + 2}`,
-        guest_name: "海香 代理",
+        guest_name: "高橋 清子",
         check_in: addDays(today, 1),
         check_out: addDays(today, 3),
-        email: "kaori.proxy@example.com",
-        phone: "055-777-8888",
-        guest_name_kana: "カオリ",
-        guest_count: "3",
+        email: "kenichi@example.com",
+        phone: "090-4000-5000",
+        guest_name_kana: "タカハシ キヨコ",
+        guest_count: "2",
         room: "203",
         source: "代理",
         booked_at: "",
-        notes: "妹が予約",
+        notes: "母・高橋清子様が代理予約（宿泊は高橋健一様）",
       },
     },
     {

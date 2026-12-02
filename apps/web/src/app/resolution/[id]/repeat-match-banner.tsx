@@ -43,7 +43,9 @@ export function RepeatMatchBanner(props: Props) {
     setLoading(false);
     if (!res.ok) return;
     const data = (await res.json()) as { guestId: string };
-    router.push(`/guests/${data.guestId}?linked=1`);
+    router.push(
+      `/guests/${data.guestId}?linked=1&reservationId=${props.reservationId}`,
+    );
     router.refresh();
   }
 
@@ -55,6 +57,9 @@ export function RepeatMatchBanner(props: Props) {
       body: JSON.stringify({ action: "different" }),
     });
     setLoading(false);
+    router.push(
+      `/resolution/${props.reservationId}?different=1&reservationId=${props.reservationId}`,
+    );
     router.refresh();
   }
 

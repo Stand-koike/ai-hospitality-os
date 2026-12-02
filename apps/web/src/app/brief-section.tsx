@@ -29,9 +29,12 @@ function BriefList({
                 >
                   {row.displayName}
                 </Link>
+                {row.proxyLine && (
+                  <span className="text-xs text-zinc-600">{row.proxyLine}</span>
+                )}
                 {row.guestResolutionStatus === "unresolved" && (
                   <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
-                    未 Resolution
+                    紐付け待ち
                   </span>
                 )}
                 {row.isRepeatGuest && (
@@ -130,12 +133,16 @@ export function BriefSections({
       {(brief.recognitionMetrics.repeatTotal > 0 ||
         brief.recognitionMetrics.prepTotal > 0) && (
         <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          <p>
+          <p className="text-xs text-sky-800">
+            定義: 本日到着の1組（予約1件）につきリピート認識・準備を数えます（二重カウントなし）。
+          </p>
+          <p className="mt-1">
             リピーター認識済み{" "}
             <strong>
               {brief.recognitionMetrics.repeatRecognized}/
               {brief.recognitionMetrics.repeatTotal}
             </strong>
+            （組）
             {brief.recognitionMetrics.prepTotal > 0 && (
               <>
                 {" "}
@@ -144,6 +151,7 @@ export function BriefSections({
                   {brief.recognitionMetrics.prepDone}/
                   {brief.recognitionMetrics.prepTotal}
                 </strong>
+                （チェック項目）
               </>
             )}
           </p>
@@ -180,6 +188,11 @@ export function BriefSections({
                   {m.bookerName}
                 </Link>
                 <span className="text-xs text-zinc-500"> · 到着 {m.checkInDate}</span>
+                {m.deferredRecently && (
+                  <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-800">
+                    あとで（保留）
+                  </span>
+                )}
                 <p className="mt-1 text-zinc-800">
                   前回いらした　{m.candidateName}様かもしれません
                 </p>

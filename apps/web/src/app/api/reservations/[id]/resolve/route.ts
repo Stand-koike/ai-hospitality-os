@@ -2,7 +2,10 @@ import {
   getSessionFromCookies,
   staffLabelFromSession,
 } from "@/lib/auth/request-session";
-import { markDifferentGuestOnly } from "@/lib/repositories/repeat-match";
+import {
+  markDifferentGuestOnly,
+  undoDifferentMark,
+} from "@/lib/repositories/repeat-match";
 import {
   deferRecognition,
   markDifferentOnly,
@@ -20,7 +23,13 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const body = (await request.json()) as {
-    action?: "link" | "create" | "different" | "unlink" | "defer";
+    action?:
+      | "link"
+      | "create"
+      | "different"
+      | "unlink"
+      | "defer"
+      | "undo_different";
     guestId?: string;
     recognition?: "confirmed_same" | "confirmed_different";
     confirmedRisk?: boolean;
@@ -35,6 +44,10 @@ export async function POST(request: Request, { params }: Params) {
     }
     if (body.action === "defer") {
       deferRecognition(id, staff);
+      return Response.json({ ok: true });
+    }
+    if (body.action === "undo_different") {
+      undoDifferentMark(id, staff);
       return Response.json({ ok: true });
     }
     if (body.action === "different") {
