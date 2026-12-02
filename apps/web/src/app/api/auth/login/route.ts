@@ -4,6 +4,7 @@ import {
   createSessionToken,
 } from "@/lib/auth/session-crypto";
 import { validatePin } from "@/lib/auth/session";
+import { ensureStaffProfileOnLogin } from "@/lib/repositories/staff-read";
 
 export const dynamic = "force-dynamic";
 
@@ -23,8 +24,12 @@ export async function POST(request: Request) {
     return Response.json({ error: "PIN が正しくありません" }, { status: 401 });
   }
 
+  const trimmedName = staffName.trim();
+  if (trimmedName) {
+    ensureStaffProfileOnLogin(trimmedName);
+  }
   const token = await createSessionToken({
-    staffName: staffName.trim() || undefined,
+    staffName: trimmedName || undefined,
   });
   const response = Response.json({ ok: true });
   response.headers.append(

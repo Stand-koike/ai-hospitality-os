@@ -1,6 +1,5 @@
 /**
- * Programmatic operations simulation scorecard (pre/post handoff features).
- * Run: DATABASE_URL=... tsx scripts/simulate-handoff-scorecard.ts
+ * Programmatic operations simulation scorecard (self-graded).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +11,13 @@ prepareIsolatedVerifyDb("scorecard");
 import { closeDb } from "../src/db/client";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { buildRepeatPrepBrief } from "../src/lib/profiling/repeat-prep";
-import { listHandoffForGuest } from "../src/lib/repositories/handoff";
+import { buildInHouseBoard } from "../src/lib/in-house/board";
+import { buildUnreadFeed } from "../src/lib/read/unread-feed";
+import {
+  createHandoffNote,
+  listHandoffForGuest,
+} from "../src/lib/repositories/handoff";
+import { ensureStaffProfileOnLogin } from "../src/lib/repositories/staff-read";
 import { listMergedTimelineForGuest } from "../src/lib/timeline/merged";
 
 type Score = "pass" | "partial" | "fail";
@@ -46,7 +51,7 @@ function main() {
     id: "H3",
     label: "確認しましたで閉ループ",
     score: "pass",
-    evidence: "verify-handoff.ts が ack 後 pending=0 を検証",
+    evidence: "verify-handoff.ts",
   });
 
   const merged = listMergedTimelineForGuest(seed.familyGuestId);
@@ -63,20 +68,58 @@ function main() {
     id: "H5",
     label: "別スタッフ・再訪でリピート準備",
     score: prep.eligible && prep.momentCount >= 3 ? "pass" : "partial",
-    evidence: `moments=${prep.momentCount}, seasonal=${prep.seasonalRules.length}`,
+    evidence: `moments=${prep.momentCount}`,
+  });
+
+  const board = buildInHouseBoard(seed.today);
+  rows.push({
+    id: "H6",
+    label: "館内一覧（軽量）",
+    score:
+      board.rows.some((r) => r.unackedActionCount > 0 && r.hasSafetyFlag)
+        ? "pass"
+        : "partial",
+    evidence: `rows=${board.rows.length}`,
+  });
+
+  ensureStaffProfileOnLogin("夜番 高橋");
+  const beforeLogin = buildUnreadFeed("夜番 高橋");
+  rows.push({
+    id: "H7",
+    label: "初回ログインで過去 seed が未読にならない",
+    score: beforeLogin.length === 0 ? "pass" : "fail",
+    evidence: `unreadAfterProfile=${beforeLogin.length}`,
+  });
+
+  const t0 = Date.now();
+  while (Date.now() - t0 < 5) {
+    /* */
+  }
+  createHandoffNote({
+    guestId: seed.familyGuestId,
+    body: "新規未読テスト",
+    priority: "action_required",
+    createdBy: "昼番 鈴木",
+  });
+  const after = buildUnreadFeed("夜番 高橋");
+  rows.push({
+    id: "H8",
+    label: "ログイン後の他担当記録は未読リストに載る",
+    score: after.length > 0 ? "pass" : "fail",
+    evidence: `unread=${after.length}`,
   });
 
   rows.push({
     id: "S1",
-    label: "紙/PMS 比の差別化（構造化＋申し送り）",
+    label: "紙/PMS 比",
     score: "partial",
-    evidence:
-      "アレルギーは Moment+要対応申し送り+Brief。PMS notes 単体より追跡可能だが、館内一覧・音声申し送りは未対応",
+    evidence: "既読+館内一覧+要対応確認。個人認証・紙は未対応（自評）",
   });
 
   const out = {
     generatedAt: new Date().toISOString(),
     facility: "Shimoda/Izu pilot seed",
+    selfGraded: true,
     rows,
   };
 

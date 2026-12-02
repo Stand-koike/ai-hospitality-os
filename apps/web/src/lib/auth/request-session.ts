@@ -8,7 +8,6 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
       v: "2",
       exp: Math.floor(Date.now() / 1000) + 3600,
       staffName: "検証用スタッフ",
-      shiftStartedAt: new Date(0).toISOString(),
     };
   }
   const jar = await cookies();

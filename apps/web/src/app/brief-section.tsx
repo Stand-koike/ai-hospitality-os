@@ -81,7 +81,13 @@ function BriefList({
   );
 }
 
-export function BriefSections({ brief }: { brief: TodaysBrief }) {
+export function BriefSections({
+  brief,
+  unreadCount = 0,
+}: {
+  brief: TodaysBrief;
+  unreadCount?: number;
+}) {
   return (
     <div className="flex flex-col gap-6">
       {brief.unresolvedCount > 0 && (
@@ -122,7 +128,18 @@ export function BriefSections({ brief }: { brief: TodaysBrief }) {
       )}
       {brief.inHouseCount > 0 && (
         <p className="text-sm text-zinc-600">
-          館内滞在（本日）: <strong>{brief.inHouseCount}</strong> 組
+          館内滞在: <strong>{brief.inHouseCount}</strong> 組 —{" "}
+          <Link href="/in-house" className="font-medium text-blue-800 underline">
+            館内一覧
+          </Link>
+          {unreadCount > 0 && (
+            <>
+              {" · "}
+              <Link href="/unread" className="font-medium text-blue-800 underline">
+                未読 {unreadCount}
+              </Link>
+            </>
+          )}
         </p>
       )}
       <BriefList
