@@ -1,3 +1,7 @@
+import {
+  getSessionFromCookies,
+  staffLabelFromSession,
+} from "@/lib/auth/request-session";
 import { getGuestById } from "@/lib/repositories/guests";
 import { createTimelineEntry } from "@/lib/repositories/timeline";
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
@@ -55,10 +59,12 @@ export async function POST(request: Request, { params }: Props) {
         null)
       : null;
 
+  const session = await getSessionFromCookies();
   const entry = createTimelineEntry({
     guestId: id,
     body: text,
     relatedReservationId,
+    createdBy: staffLabelFromSession(session),
   });
 
   return Response.json({ entry }, { status: 201 });

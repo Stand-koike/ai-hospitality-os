@@ -1,3 +1,7 @@
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("brief");
+
 import { closeDb } from "../src/db/client";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { getFacilityToday } from "../src/lib/brief/timezone";

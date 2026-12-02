@@ -1,4 +1,8 @@
 import type { MomentCategoryId } from "@/db/schema";
+import {
+  getSessionFromCookies,
+  staffLabelFromSession,
+} from "@/lib/auth/request-session";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { isValidCategoryId } from "@/lib/moments/categories";
 import { getGuestById } from "@/lib/repositories/guests";
@@ -57,6 +61,7 @@ export async function POST(request: Request, { params }: Props) {
   }
 
   try {
+    const session = await getSessionFromCookies();
     const moment = createGuestMoment({
       guestId: id,
       categoryId: categoryId as MomentCategoryId,
@@ -64,6 +69,7 @@ export async function POST(request: Request, { params }: Props) {
       detail: detail || null,
       presetKey: presetKey ?? null,
       relatedReservationId: relatedReservationId ?? null,
+      createdBy: staffLabelFromSession(session),
     });
 
     const today = getFacilityToday();

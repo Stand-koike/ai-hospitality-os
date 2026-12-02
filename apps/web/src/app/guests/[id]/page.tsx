@@ -16,7 +16,9 @@ import { CheckInCompleteButton } from "./check-in-complete-button";
 import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionForm } from "./party-composition-form";
 import { getPartyByReservationId } from "@/lib/repositories/party";
+import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+import { HandoffPanel } from "./handoff-panel";
 
 export { dynamic };
 
@@ -34,6 +36,8 @@ export default async function GuestDetailPage({ params }: Props) {
     categoryId,
     label: getCategoryDef(categoryId)?.label ?? categoryId,
     summary: m.summary,
+    createdBy: m.createdBy,
+    recordedAt: m.recordedAt,
   }));
 
   const merged = listMergedTimelineForGuest(id);
@@ -81,6 +85,20 @@ export default async function GuestDetailPage({ params }: Props) {
       {pendingPrompt && (
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
+
+      <HandoffPanel
+        guestId={id}
+        reservationId={current?.id ?? null}
+        initialNotes={listHandoffForGuest(id).map((n) => ({
+          id: n.id,
+          body: n.body,
+          priority: n.priority,
+          createdBy: n.createdBy,
+          recordedAt: n.recordedAt,
+          acknowledgedAt: n.acknowledgedAt,
+          acknowledgedBy: n.acknowledgedBy,
+        }))}
+      />
 
       <RepeatPrepSection
         guestId={id}
@@ -173,6 +191,11 @@ export default async function GuestDetailPage({ params }: Props) {
                 <time className="text-xs text-zinc-500">
                   {formatFacilityDateTime(e.occurredAt)}
                 </time>
+                {e.createdBy && (
+                  <span className="ml-2 text-xs text-zinc-500">
+                    · {e.createdBy}
+                  </span>
+                )}
                 {e.kind === "guest_moment" ? (
                   <p className="mt-0.5 text-zinc-800">
                     <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">

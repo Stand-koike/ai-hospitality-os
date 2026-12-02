@@ -311,6 +311,16 @@ gaps = targetCategories - recordedCategories
 - ルート `/guests/:id/capture`、Brief から「クイック記録」
 - `verify:gamma4`
 
+### 9.9 シフト申し送り（Handoff）
+
+| 項目 | 決定 |
+|------|------|
+| ログイン表示名 | PIN に加え **スタッフ表示名** をセッションに保持（Moment / Timeline / 申し送りの `created_by`） |
+| 申し送り | `handoff_notes` — **要対応** / **参考**、記録者・時刻、**確認しました**（`acknowledged_by` / `acknowledged_at`） |
+| Brief | 未確認の **要対応** 申し送りを一覧（館内滞在組数の表示） |
+| Guest Summary | 「シフト申し送り」パネル（作成・確認） |
+| Verify | `verify:handoff` · 下田パイロット seed（`scripts/lib/seed-shimoda-pilot.ts`） |
+
 ---
 
 ## 10. Acceptance Criteria
@@ -333,6 +343,7 @@ gaps = targetCategories - recordedCategories
 | スクリプト | 内容 |
 |------------|------|
 | `npm run verify:profiling` | 専用 DB で Guest 作成 → Moment CRUD → gaps 断言 → capture_prompt 遷移 → timeline マージ件数 |
+| `npm run verify:handoff` | 下田 seed → Brief 要対応申し送り → ack → リピート準備・記録者 |
 | CI | 実装 PR で `verify:all` に `verify:profiling` を追加 |
 
 **手動（パイロット前）**

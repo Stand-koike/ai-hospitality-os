@@ -169,6 +169,30 @@ export const capturePromptState = sqliteTable(
   ],
 );
 
+export const handoffPriorities = ["action_required", "info"] as const;
+export type HandoffPriority = (typeof handoffPriorities)[number];
+
+export const handoffNotes = sqliteTable(
+  "handoff_notes",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    reservationId: text("reservation_id").references(() => reservations.id),
+    body: text("body").notNull(),
+    priority: text("priority").notNull().$type<HandoffPriority>(),
+    createdBy: text("created_by").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    acknowledgedAt: text("acknowledged_at"),
+    acknowledgedBy: text("acknowledged_by"),
+  },
+  (t) => [
+    index("handoff_guest_idx").on(t.guestId),
+    index("handoff_pending_idx").on(t.priority, t.acknowledgedAt),
+  ],
+);
+
 export const timelineEntries = sqliteTable(
   "timeline_entries",
   {
