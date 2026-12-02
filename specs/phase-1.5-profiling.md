@@ -286,6 +286,12 @@ gaps = targetCategories - recordedCategories
 | B4 | Moment ≥ 3 で各提案に citation ≥1 |
 | B5 | `verify:beta` が B1–B4 をカバー |
 
+### 9.7 Batch γ-3 — 季節ルール（下田・伊豆）
+
+- `seasonal-rules.ts`（月ベース・決定論）
+- リピート準備・AI 提案で `seasonal_rule` 引用
+- `verify:gamma3`
+
 ---
 
 ## 9.5 Batch γ-1（確定 2026-12-02）

@@ -43,7 +43,11 @@ export async function AiSummarySection({ guestId }: Props) {
               {s.citations.map((c) => (
                 <li key={`${s.id}-${c.sourceId}`}>
                   <span className="font-mono text-indigo-800">
-                    {c.sourceKind === "guest_moment" ? "Moment" : "メモ"}
+                    {c.sourceKind === "guest_moment"
+                      ? "Moment"
+                      : c.sourceKind === "seasonal_rule"
+                        ? "季節ルール"
+                        : "メモ"}
                   </span>{" "}
                   {formatFacilityDate(c.occurredAt)} · {c.sourceId.slice(0, 8)}…
                   — 「{c.excerpt}」

@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import { MIN_MOMENTS_FOR_AI } from "@/lib/ai/constants";
 import type { AiSummarySource } from "@/lib/ai/guest-summary";
-import { seasonLabelForCheckIn } from "@/lib/profiling/season";
+import { getSeasonalContext } from "@/lib/profiling/seasonal-rules";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { getPartyByReservationId, listPastPartiesForGuest } from "@/lib/repositories/party";
 import { buildGuestSummary } from "@/lib/guests/summary";
 
 export type CitationRef = {
-  sourceKind: "guest_moment" | "staff_note";
+  sourceKind: "guest_moment" | "staff_note" | "seasonal_rule";
   sourceId: string;
   occurredAt: string;
   excerpt: string;
@@ -69,21 +69,21 @@ function buildStubSuggestions(
     });
   }
 
-  const companion =
-    byCategory.get("companions") ??
-    moments.find((m) => m.categoryId === "trip_purpose");
-  const season = checkInDate ? seasonLabelForCheckIn(checkInDate) : null;
-  if (companion && season) {
+  if (checkInDate && moments[0]) {
+    const seasonal = getSeasonalContext(checkInDate);
+    const rule = seasonal.rules[0];
     out.push({
       id: `s-${salt}-season`,
-      text: `今回の季節感は「${season}」。引用の記録を踏まえ、滞在スタイルに合わせた声かけの参考にしてください。`,
-      citations: [momentCitation(companion)],
-    });
-  } else if (moments[0] && season) {
-    out.push({
-      id: `s-${salt}-season2`,
-      text: `季節の目安: ${season}。以下の過去記録を参考にしてください。`,
-      citations: [momentCitation(moments[0])],
+      text: `${rule.excerpt} 過去のゲスト記録と合わせて声かけの参考にしてください。`,
+      citations: [
+        momentCitation(moments[0]),
+        {
+          sourceKind: "seasonal_rule",
+          sourceId: rule.ruleId,
+          occurredAt: `${checkInDate}T00:00:00.000Z`,
+          excerpt: rule.excerpt,
+        },
+      ],
     });
   }
 
@@ -175,7 +175,7 @@ async function callOpenAiCited(
 
   const payload = {
     checkIn,
-    season: checkIn ? seasonLabelForCheckIn(checkIn) : null,
+    season: checkIn ? getSeasonalContext(checkIn).rules : null,
     moments: moments.map((m) => ({
       id: m.id,
       category: m.categoryId,

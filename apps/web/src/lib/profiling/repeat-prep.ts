@@ -10,7 +10,7 @@ import {
   listPastPartiesForGuest,
 } from "@/lib/repositories/party";
 import { resolveLastVisitDates } from "@/lib/profiling/last-visit";
-import { seasonLabelForCheckIn } from "./season";
+import { getSeasonalContext } from "./seasonal-rules";
 
 const PRIORITY_CATEGORIES: MomentCategoryId[] = [
   "avoid_dislikes",
@@ -46,6 +46,7 @@ export type RepeatPrepBrief = {
   reservationId: string | null;
   checkInDate: string | null;
   seasonLabel: string | null;
+  seasonalRules: { ruleId: string; label: string; excerpt: string }[];
   lastCompletedCheckOut: string | null;
   lastCompletedCheckIn: string | null;
   lastVisitSource: "completed_stay" | "past_reservation" | null;
@@ -109,6 +110,7 @@ export function buildRepeatPrepBrief(
       reservationId: reservation?.id ?? null,
       checkInDate: reservation?.checkInDate ?? null,
       seasonLabel: null,
+      seasonalRules: [],
       lastCompletedCheckOut: summary?.lastCompletedCheckOut ?? null,
       lastCompletedCheckIn: null,
       lastVisitSource: null,
@@ -152,8 +154,11 @@ export function buildRepeatPrepBrief(
     reservationId: rid,
     checkInDate: reservation?.checkInDate ?? null,
     seasonLabel: reservation?.checkInDate
-      ? seasonLabelForCheckIn(reservation.checkInDate)
+      ? getSeasonalContext(reservation.checkInDate).seasonLabel
       : null,
+    seasonalRules: reservation?.checkInDate
+      ? getSeasonalContext(reservation.checkInDate).rules
+      : [],
     lastCompletedCheckOut:
       lastVisit.checkOutDate ?? summary.lastCompletedCheckOut,
     lastCompletedCheckIn: lastVisit.checkInDate,
