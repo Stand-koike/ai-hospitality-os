@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { findCandidates, reasonLabel } from "@/lib/resolution/candidates";
+import { matchReasonLabel } from "@/lib/recognition/match-reasons";
+import { getRepeatMatchForReservation, syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
+import { findRichCandidates } from "@/lib/resolution/candidates";
 import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
 import { ResolutionActions } from "./resolution-actions";
+import { RepeatMatchBanner } from "./repeat-match-banner";
 
 export { dynamic };
 
@@ -29,12 +32,14 @@ export default async function ResolutionDetailPage({ params }: Props) {
     );
   }
 
-  const candidates = findCandidates(reservation);
+  syncRepeatMatchSuggestion(id);
+  const stored = getRepeatMatchForReservation(id);
+  const candidates = findRichCandidates(reservation);
   const nameWarnings = findSimilarNameWarnings(
     reservation.bookerName,
     reservation.contactEmail,
     reservation.contactPhone,
-    candidates.map((c) => c.guestId),
+    candidates.map((c) => c.guestId) as string[],
     reservation.guestNameKana,
   );
 
@@ -79,6 +84,23 @@ export default async function ResolutionDetailPage({ params }: Props) {
           </div>
         </dl>
       </section>
+      {stored?.status === "pending" && (
+        <RepeatMatchBanner
+          reservationId={id}
+          bookerName={reservation.bookerName}
+          candidateGuestId={stored.candidateGuestId}
+          candidateName={
+            candidates.find((c) => c.guestId === stored.candidateGuestId)
+              ?.displayName ?? "Guest"
+          }
+          reasons={stored.reasons}
+        />
+      )}
+      {stored?.status === "confirmed_different" && (
+        <p className="mt-4 text-sm text-zinc-600">
+          別の方として記録済み（{stored.decidedBy} · {stored.decidedAt}）
+        </p>
+      )}
       {nameWarnings.length > 0 && (
         <section className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
           <h2 className="font-medium">同姓同名・表記ゆれの注意</h2>
@@ -110,7 +132,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
                   {c.lastStayCheckOut ? ` · 最終 ${c.lastStayCheckOut}` : ""}
                 </p>
                 <p className="mt-1 text-xs text-amber-800">
-                  {c.reasons.map(reasonLabel).join(" · ")}
+                  {c.reasons.map(matchReasonLabel).join(" · ")}
                 </p>
                 <ResolutionActions
                   reservationId={id}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { BriefRow, TodaysBrief } from "@/lib/brief/today";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+import { matchReasonLabel } from "@/lib/recognition/match-reasons";
 import { BriefNoteLine } from "./brief-note-line";
 
 function BriefList({
@@ -97,6 +98,52 @@ export function BriefSections({
             Guest Resolution
           </Link>
         </p>
+      )}
+      {(brief.recognitionMetrics.repeatTotal > 0 ||
+        brief.recognitionMetrics.prepTotal > 0) && (
+        <p className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          リピーター認識済み{" "}
+          <strong>
+            {brief.recognitionMetrics.repeatRecognized}/
+            {brief.recognitionMetrics.repeatTotal}
+          </strong>
+          {brief.recognitionMetrics.prepTotal > 0 && (
+            <>
+              {" "}
+              · 準備完了{" "}
+              <strong>
+                {brief.recognitionMetrics.prepDone}/
+                {brief.recognitionMetrics.prepTotal}
+              </strong>
+            </>
+          )}
+        </p>
+      )}
+      {brief.pendingRepeatMatches.length > 0 && (
+        <section className="rounded-xl border border-sky-200 bg-white">
+          <h2 className="border-b border-sky-100 px-4 py-3 text-sm font-medium">
+            リピート候補（要確認 {brief.pendingRepeatMatches.length}）
+          </h2>
+          <ul className="divide-y divide-sky-50">
+            {brief.pendingRepeatMatches.map((m) => (
+              <li key={m.reservationId} className="px-4 py-3 text-sm">
+                <Link
+                  href={`/resolution/${m.reservationId}`}
+                  className="font-medium text-blue-800 underline"
+                >
+                  {m.bookerName}
+                </Link>
+                <span className="text-xs text-zinc-500"> · 到着 {m.checkInDate}</span>
+                <p className="mt-1 text-zinc-800">
+                  前回いらした　{m.candidateName}様かもしれません
+                </p>
+                <p className="text-xs text-zinc-500">
+                  {m.reasons.map(matchReasonLabel).join(" · ")}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {brief.pendingHandoffs.length > 0 && (
         <section className="rounded-xl border border-red-200 bg-red-50/50">

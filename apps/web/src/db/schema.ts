@@ -12,9 +12,13 @@ export type StayStatus = (typeof stayStatuses)[number];
 export const timelineEntryTypes = ["staff_note"] as const;
 export type TimelineEntryType = (typeof timelineEntryTypes)[number];
 
+export const repeatMatchStatuses = ["pending", "confirmed_same", "confirmed_different"] as const;
+export type RepeatMatchStatus = (typeof repeatMatchStatuses)[number];
+
 export const guests = sqliteTable("guests", {
   id: text("id").primaryKey(),
   displayName: text("display_name").notNull(),
+  nameKana: text("name_kana"),
   contactEmail: text("contact_email"),
   contactPhone: text("contact_phone"),
   createdAt: text("created_at").notNull(),
@@ -50,6 +54,22 @@ export const reservations = sqliteTable(
     index("reservations_guest_id_idx").on(t.guestId),
   ],
 );
+
+export const repeatMatchSuggestions = sqliteTable("repeat_match_suggestions", {
+  reservationId: text("reservation_id")
+    .primaryKey()
+    .references(() => reservations.id),
+  candidateGuestId: text("candidate_guest_id")
+    .notNull()
+    .references(() => guests.id),
+  score: integer("score").notNull(),
+  reasonsJson: text("reasons_json").notNull(),
+  status: text("status").notNull().$type<RepeatMatchStatus>().default("pending"),
+  decidedBy: text("decided_by"),
+  decidedAt: text("decided_at"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
 
 export const stays = sqliteTable(
   "stays",
@@ -116,6 +136,29 @@ export const guestMoments = sqliteTable(
     index("guest_moments_guest_id_idx").on(t.guestId),
     index("guest_moments_category_idx").on(t.guestId, t.categoryId),
   ],
+);
+
+export const prepChecklistItems = sqliteTable(
+  "prep_checklist_items",
+  {
+    id: text("id").primaryKey(),
+    reservationId: text("reservation_id")
+      .notNull()
+      .references(() => reservations.id),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    label: text("label").notNull(),
+    sourceMomentId: text("source_moment_id")
+      .notNull()
+      .references(() => guestMoments.id),
+    sourceExcerpt: text("source_excerpt").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    checkedAt: text("checked_at"),
+    checkedBy: text("checked_by"),
+    createdAt: text("created_at").notNull(),
+  },
+  (t) => [index("prep_checklist_reservation_idx").on(t.reservationId)],
 );
 
 export const reservationParty = sqliteTable(

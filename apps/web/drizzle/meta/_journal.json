@@ -36,6 +36,13 @@
       "when": 1796174000000,
       "tag": "0004_staff_shift_state",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796175000000,
+      "tag": "0005_recognition_prep",
+      "breakpoints": true
     }
   ]
 }

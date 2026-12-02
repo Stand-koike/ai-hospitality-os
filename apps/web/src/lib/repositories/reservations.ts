@@ -4,6 +4,7 @@ import { reservations, type ImportSource, type ResolutionStatus } from "@/db/sch
 import type { ParsedReservationRow } from "@/lib/import/canonical";
 import type { ImportContext } from "@/lib/import/canonical";
 import { newId } from "@/lib/ids";
+import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { nowIso } from "@/lib/time";
 
 export type NewReservationInput = {
@@ -81,11 +82,13 @@ export function upsertReservationFromImport(
       })
       .where(eq(reservations.id, existing.id))
       .run();
+    syncRepeatMatchSuggestion(existing.id);
     return { action: "updated", id: existing.id };
   }
   const fields = toRowFields(input, ctx);
   const row = { id: newId(), ...fields };
   db.insert(reservations).values(row).run();
+  syncRepeatMatchSuggestion(row.id);
   return { action: "created", id: row.id };
 }
 

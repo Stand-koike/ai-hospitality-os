@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { reservations } from "@/db/schema";
-import { createGuest, getGuestById } from "@/lib/repositories/guests";
+import { createGuest, getGuestById, updateGuest } from "@/lib/repositories/guests";
+import { ensurePrepChecklistRows } from "@/lib/repositories/prep-checklist";
+import { recordRepeatMatchDecision } from "@/lib/repositories/repeat-match";
 import {
   getReservationById,
 } from "@/lib/repositories/reservations";
@@ -44,7 +46,19 @@ function markReservationLinked(reservationId: string, guestId: string) {
     .run();
 }
 
-export function resolveToExistingGuest(reservationId: string, guestId: string) {
+function persistKanaFromReservation(guestId: string, kana: string | null) {
+  if (!kana?.trim()) return;
+  const guest = getGuestById(guestId);
+  if (guest && !guest.nameKana?.trim()) {
+    updateGuest(guestId, { nameKana: kana.trim() });
+  }
+}
+
+export function resolveToExistingGuest(
+  reservationId: string,
+  guestId: string,
+  options?: { decidedBy?: string; recognition?: "confirmed_same" | "confirmed_different" },
+) {
   const reservation = getReservationById(reservationId);
   if (!reservation) {
     throw new ResolutionError("予約が見つかりません", "not_found");
@@ -58,17 +72,29 @@ export function resolveToExistingGuest(reservationId: string, guestId: string) {
   }
 
   markReservationLinked(reservationId, guestId);
+  persistKanaFromReservation(guestId, reservation.guestNameKana);
+  if (options?.decidedBy && options.recognition) {
+    recordRepeatMatchDecision({
+      reservationId,
+      status: options.recognition,
+      decidedBy: options.decidedBy,
+    });
+  }
   const stay = ensureStayForReservation(
     reservationId,
     guestId,
     reservation.checkInDate,
     reservation.checkOutDate,
   );
+  ensurePrepChecklistRows(guestId, reservationId);
 
   return { guestId, stayId: stay.id };
 }
 
-export function resolveWithNewGuest(reservationId: string) {
+export function resolveWithNewGuest(
+  reservationId: string,
+  options?: { decidedBy?: string },
+) {
   const reservation = getReservationById(reservationId);
   if (!reservation) {
     throw new ResolutionError("予約が見つかりません", "not_found");
@@ -79,9 +105,18 @@ export function resolveWithNewGuest(reservationId: string) {
 
   const guest = createGuest({
     displayName: reservation.bookerName,
+    nameKana: reservation.guestNameKana,
     contactEmail: reservation.contactEmail,
     contactPhone: reservation.contactPhone,
   });
+
+  if (options?.decidedBy) {
+    recordRepeatMatchDecision({
+      reservationId,
+      status: "confirmed_different",
+      decidedBy: options.decidedBy,
+    });
+  }
 
   markReservationLinked(reservationId, guest.id);
   const stay = ensureStayForReservation(

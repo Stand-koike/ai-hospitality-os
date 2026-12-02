@@ -5,6 +5,11 @@ import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { hasSafetyKeyword } from "./safety-notes";
+import {
+  buildRecognitionBriefMetrics,
+  type RecognitionBriefMetrics,
+} from "@/lib/recognition/brief-metrics";
+import { listPendingRepeatMatchesForBrief, type PendingRepeatMatchBriefRow } from "@/lib/repositories/repeat-match";
 import { buildHandoffAlerts, type HandoffAlertRow } from "./handoff-alerts";
 import { listInHouseReservations } from "./in-house";
 import { refreshCompletedStays } from "./stay-status";
@@ -36,6 +41,8 @@ export type TodaysBrief = {
   departures: BriefRow[];
   inHouseCount: number;
   pendingHandoffs: HandoffAlertRow[];
+  recognitionMetrics: RecognitionBriefMetrics;
+  pendingRepeatMatches: PendingRepeatMatchBriefRow[];
 };
 
 function toBriefRow(r: Reservation): BriefRow {
@@ -97,5 +104,7 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     departures,
     inHouseCount: inHouse.length,
     pendingHandoffs: buildHandoffAlerts(),
+    recognitionMetrics: buildRecognitionBriefMetrics(today),
+    pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),
   };
 }
