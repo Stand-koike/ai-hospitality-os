@@ -1,11 +1,19 @@
 export const AUTH_COOKIE_NAME = "lan_ai_session";
 
 /** CI / local verify HTTP checks: skip auth when unset in test env only. */
+export function wouldBypassAuth(
+  nodeEnv: string,
+  lanDisabled: string | undefined,
+): boolean {
+  if (nodeEnv === "production") return false;
+  return lanDisabled === "1";
+}
+
 export function isAuthBypassed(): boolean {
-  if (process.env.NODE_ENV === "production") {
-    return false;
-  }
-  return process.env.LAN_AI_AUTH_DISABLED === "1";
+  return wouldBypassAuth(
+    process.env.NODE_ENV ?? "development",
+    process.env.LAN_AI_AUTH_DISABLED,
+  );
 }
 
 /** Call at boot in production — throws if misconfigured. */

@@ -6,7 +6,7 @@ import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
 prepareIsolatedVerifyDb("recognition");
 
 import { closeDb } from "../src/db/client";
-import { isAuthBypassed } from "../src/lib/auth/config";
+import { wouldBypassAuth } from "../src/lib/auth/config";
 import { buildRepeatMatchFacts } from "../src/lib/recognition/match-facts";
 import { bestRepeatMatchCandidate } from "../src/lib/recognition/match-score";
 import { buildTodaysBrief } from "../src/lib/brief/today";
@@ -70,12 +70,10 @@ function expectGuard409(fn: () => void) {
 
 function main() {
   const today = getFacilityToday();
-  const prevNode = process.env.NODE_ENV;
-  process.env.NODE_ENV = "production";
-  process.env.LAN_AI_AUTH_DISABLED = "1";
-  assert(!isAuthBypassed(), "production auth bypass disabled");
-  process.env.NODE_ENV = prevNode;
-  delete process.env.LAN_AI_AUTH_DISABLED;
+  assert(
+    wouldBypassAuth("production", "1") === false,
+    "production auth bypass disabled",
+  );
 
   assert(
     normalizePersonName("ユーリ") !== normalizePersonName("ユリ"),
