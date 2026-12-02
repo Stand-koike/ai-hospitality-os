@@ -296,6 +296,12 @@ gaps = targetCategories - recordedCategories
 | 前回滞在 | 完了 Stay がなくても **過去の紐付け済み予約**（今回 CI より前）から日付を表示（`lastVisitSource: past_reservation`） |
 | 時刻表示 | Timeline / 引用日付は **FACILITY_TIMEZONE（既定 Asia/Tokyo）** で表示 |
 
+## 9.6 Batch γ-2 — 氏名・かな照合強化
+
+- 名前・かなの NFKC・空白除去・ひらがな→カタカナ正規化（`name-normalize.ts`）
+- Resolution / ウォークインで警告（かな一致・連絡先一致・編集距離）。**自動マージなし**
+- `GET /api/resolution/name-warnings` · `verify:gamma2`
+
 ---
 
 ## 10. Acceptance Criteria

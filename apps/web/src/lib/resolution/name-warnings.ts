@@ -1,14 +1,20 @@
 import { listGuests } from "@/lib/repositories/guests";
 import { levenshtein } from "./levenshtein";
-
-function normalizeName(value: string): string {
-  return value.trim().replace(/\s+/g, "");
-}
+import {
+  namesLikelySame,
+  normalizeEmail,
+  normalizePersonName,
+  normalizePhone,
+} from "./name-normalize";
 
 export type SimilarGuestWarning = {
   guestId: string;
   displayName: string;
-  reason: "name_exact_different_contact" | "name_similar_different_contact";
+  reason:
+    | "name_exact_different_contact"
+    | "name_similar_different_contact"
+    | "kana_name_match"
+    | "contact_match_different_name";
   detail: string;
 };
 
@@ -19,39 +25,69 @@ export function findSimilarNameWarnings(
   excludeGuestIds: string[] = [],
   guestNameKana: string | null = null,
 ): SimilarGuestWarning[] {
-  const resName = normalizeName(bookerName);
-  const resKana = normalizeName(guestNameKana ?? "");
-  const email = (contactEmail ?? "").trim().toLowerCase();
-  const phone = (contactPhone ?? "").replace(/\D/g, "");
+  const resName = normalizePersonName(bookerName);
+  const resKana = normalizePersonName(guestNameKana ?? "");
+  const email = normalizeEmail(contactEmail);
+  const phone = normalizePhone(contactPhone);
   const warnings: SimilarGuestWarning[] = [];
+  const seen = new Set<string>();
+
+  function push(w: SimilarGuestWarning) {
+    if (seen.has(w.guestId)) return;
+    seen.add(w.guestId);
+    warnings.push(w);
+  }
 
   for (const guest of listGuests()) {
     if (excludeGuestIds.includes(guest.id)) continue;
-    const gName = normalizeName(guest.displayName);
-    const gEmail = (guest.contactEmail ?? "").trim().toLowerCase();
-    const gPhone = (guest.contactPhone ?? "").replace(/\D/g, "");
+    const gName = normalizePersonName(guest.displayName);
+    const gEmail = normalizeEmail(guest.contactEmail);
+    const gPhone = normalizePhone(guest.contactPhone);
 
-    const emailDiff = email && gEmail ? email !== gEmail : false;
-    const phoneDiff = phone && gPhone ? phone !== gPhone : Boolean(phone || gPhone);
+    const emailMatch = Boolean(email && gEmail && email === gEmail);
+    const phoneMatch = Boolean(phone && gPhone && phone === gPhone);
+
+    if (
+      (emailMatch || phoneMatch) &&
+      resName !== gName &&
+      !namesLikelySame(bookerName, guest.displayName)
+    ) {
+      push({
+        guestId: guest.id,
+        displayName: guest.displayName,
+        reason: "contact_match_different_name",
+        detail: emailMatch
+          ? "同じメールの Guest がいますが氏名が異なります。同一人物か確認してください。"
+          : "同じ電話番号の Guest がいますが氏名が異なります。同一人物か確認してください。",
+      });
+    }
 
     if (
       resKana &&
-      gName &&
-      (resKana === gName || resKana === normalizeName(guest.displayName))
+      (resKana === gName || namesLikelySame(guestNameKana ?? "", guest.displayName))
     ) {
-      if (phoneDiff || emailDiff || (!phone && !gPhone)) {
-        warnings.push({
+      if (!emailMatch && !phoneMatch) {
+        push({
           guestId: guest.id,
           displayName: guest.displayName,
-          reason: "name_similar_different_contact",
-          detail: `予約かな「${guestNameKana}」が既存 Guest「${guest.displayName}」と一致する可能性があります。`,
+          reason: "kana_name_match",
+          detail: `予約かな「${guestNameKana}」が既存 Guest「${guest.displayName}」と読みが近いです。`,
         });
         continue;
       }
     }
 
-    if (resName && gName && resName === gName && (emailDiff || phoneDiff)) {
-      warnings.push({
+    if (
+      resName &&
+      gName &&
+      resName === gName &&
+      (email && gEmail
+        ? email !== gEmail
+        : phone && gPhone
+          ? phone !== gPhone
+          : Boolean(email || gEmail || phone || gPhone))
+    ) {
+      push({
         guestId: guest.id,
         displayName: guest.displayName,
         reason: "name_exact_different_contact",
@@ -60,14 +96,14 @@ export function findSimilarNameWarnings(
       continue;
     }
 
-    if (resName && gName && resName !== gName) {
+    if (resName && gName && resName !== gName && !namesLikelySame(bookerName, guest.displayName)) {
       const dist = levenshtein(resName, gName);
-      if (dist > 0 && dist <= 2 && resName.length >= 2 && (emailDiff || phoneDiff || (!email && !gEmail))) {
-        warnings.push({
+      if (dist > 0 && dist <= 2 && resName.length >= 2) {
+        push({
           guestId: guest.id,
           displayName: guest.displayName,
           reason: "name_similar_different_contact",
-          detail: `氏名が似ています（${guest.displayName}）。同姓同名・表記ゆれの可能性があります。`,
+          detail: `氏名が似ています（${guest.displayName}）。表記ゆれ・同姓同名の可能性があります。`,
         });
       }
     }
