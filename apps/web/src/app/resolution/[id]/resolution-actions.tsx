@@ -102,7 +102,7 @@ export function ResolutionActions(props: Props) {
             <label className="mt-2 flex min-h-11 items-center gap-2">
               <input
                 type="checkbox"
-                className="h-6 w-6"
+                className="size-11 shrink-0"
                 checked={riskAck}
                 onChange={(e) => setRiskAck(e.target.checked)}
               />

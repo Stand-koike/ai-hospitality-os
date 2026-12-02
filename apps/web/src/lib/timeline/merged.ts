@@ -12,7 +12,7 @@ export type MergedTimelineEntry =
       body: string;
       createdBy: string | null;
       relatedReservationId: string | null;
-      unlinkReview: false;
+      unlinkReview: boolean;
     }
   | {
       kind: "guest_moment";
@@ -39,7 +39,7 @@ export function listMergedTimelineForGuest(guestId: string): MergedTimelineEntry
       body: e.body,
       createdBy: e.createdBy,
       relatedReservationId: e.relatedReservationId,
-      unlinkReview: false,
+      unlinkReview: e.unlinkReview === 1,
     }),
   );
 

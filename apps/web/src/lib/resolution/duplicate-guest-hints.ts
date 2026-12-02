@@ -1,5 +1,6 @@
 import { listGuests } from "@/lib/repositories/guests";
 import { getGuestById } from "@/lib/repositories/guests";
+import { listSafetyMoments } from "@/lib/repositories/moments";
 import { listStaysForGuest } from "@/lib/repositories/stays";
 import {
   normalizeEmail,
@@ -9,41 +10,64 @@ import {
 
 function staySummary(guestId: string): { count: number; lastOut: string | null } {
   const stays = listStaysForGuest(guestId).filter((s) => s.status === "completed");
+  const byRes = new Set(stays.map((s) => s.reservationId));
   const lastOut = stays
     .map((s) => s.checkOutDate)
     .sort()
     .at(-1) ?? null;
-  return { count: stays.length, lastOut };
+  return { count: byRes.size, lastOut };
 }
 
 export function duplicatePeerGuests(guestId: string) {
   const guest = getGuestById(guestId);
   if (!guest) return { guest: null, dupes: [] as ReturnType<typeof listGuests> };
-  const email = normalizeEmail(guest.contactEmail);
-  const phone = normalizePhone(guest.contactPhone);
   const name = normalizePersonName(guest.displayName);
 
   const dupes = listGuests().filter((g) => {
     if (g.id === guestId) return false;
-    const sameName = name && normalizePersonName(g.displayName) === name;
-    const sameEmail = email && normalizeEmail(g.contactEmail) === email;
-    const samePhone = phone && normalizePhone(g.contactPhone) === phone;
-    return sameName || sameEmail || samePhone;
+    return name && normalizePersonName(g.displayName) === name;
   });
   return { guest, dupes };
+}
+
+export function resolutionSameNameWarningLine(
+  reservationBooker: string,
+  candidateIds: string[],
+): string | null {
+  const target = normalizePersonName(reservationBooker);
+  const sameNameIds = candidateIds.filter((id) => {
+    const g = getGuestById(id);
+    return g && normalizePersonName(g.displayName) === target;
+  });
+  if (sameNameIds.length < 2) return null;
+  const peerCount = sameNameIds.length - 1;
+  const peerId = sameNameIds.find((id) => id !== candidateIds[0]) ?? sameNameIds[1];
+  if (!peerId) return null;
+  const st = staySummary(peerId);
+  const last = st.lastOut ?? "前回滞在なし";
+  const g0 = getGuestById(sameNameIds[0]!);
+  const g1 = getGuestById(peerId);
+  const contactDiff =
+    g0 &&
+    g1 &&
+    ((g0.contactEmail &&
+      g1.contactEmail &&
+      normalizeEmail(g0.contactEmail) !== normalizeEmail(g1.contactEmail)) ||
+      (g0.contactPhone &&
+        g1.contactPhone &&
+        normalizePhone(g0.contactPhone) !== normalizePhone(g1.contactPhone)));
+  if (contactDiff) {
+    return `同じお名前の登録がもう${peerCount}件（相手は滞在${st.count}回・${last}・連絡先が異なる）`;
+  }
+  return `同じお名前の登録がもう${peerCount}件（相手は滞在${st.count}回・${last}）`;
 }
 
 export function duplicateGuestIdHint(guestId: string): string | null {
   const { guest, dupes } = duplicatePeerGuests(guestId);
   if (!guest || dupes.length === 0) return null;
-
   const peer = dupes[0]!;
-  const peerStay = staySummary(peer.id);
-  const name = normalizePersonName(guest.displayName);
-  const sameNamePeers = dupes.filter(
-    (g) => name && normalizePersonName(g.displayName) === name,
-  );
-
+  const st = staySummary(peer.id);
+  const last = st.lastOut ?? "前回滞在なし";
   const contactDiff =
     (guest.contactEmail &&
       peer.contactEmail &&
@@ -51,40 +75,62 @@ export function duplicateGuestIdHint(guestId: string): string | null {
     (guest.contactPhone &&
       peer.contactPhone &&
       normalizePhone(guest.contactPhone) !== normalizePhone(peer.contactPhone));
-
-  const last =
-    peerStay.lastOut != null ? peerStay.lastOut : "前回滞在: なし";
-
-  if (sameNamePeers.length >= 1 && contactDiff) {
-    return `同じお名前の登録がもう${dupes.length}件（相手は滞在${peerStay.count}回・最終 ${last}・連絡先が異なる）`;
+  if (contactDiff) {
+    return `同じお名前の登録がもう${dupes.length}件（相手は滞在${st.count}回・${last}・連絡先が異なる）`;
   }
-  if (sameNamePeers.length >= 1) {
-    return `同じお名前の登録がもう${dupes.length}件（相手は滞在${peerStay.count}回・最終 ${last}）`;
-  }
-
-  const st = staySummary(guestId);
-  const selfLast = st.lastOut != null ? st.lastOut : "前回滞在: なし";
-  return `同じお名前の登録がもう${dupes.length}件（滞在${st.count}回・最終 ${selfLast}）`;
+  return `同じお名前の登録がもう${dupes.length}件（相手は滞在${st.count}回・${last}）`;
 }
 
-/** 紐付け確認で既存（滞在が多い）方を優先 */
+export function candidateDistinguishLine(guestId: string): string | null {
+  const guest = getGuestById(guestId);
+  if (!guest) return null;
+  const st = staySummary(guestId);
+  const safety = listSafetyMoments(guestId).length;
+  const bits: string[] = [];
+  if (st.lastOut) bits.push(`前回 ${st.lastOut}`);
+  else bits.push("前回滞在なし");
+  if (guest.contactEmail) bits.push(`メール ${guest.contactEmail}`);
+  else if (guest.contactPhone) bits.push(`電話 ${guest.contactPhone}`);
+  if (safety > 0) bits.push("【安全】記録あり");
+  return bits.length ? `この登録: ${bits.join(" · ")}` : null;
+}
+
 export function preferPrimaryDuplicateGuestId(
   reservationBooker: string,
   candidateIds: string[],
 ): string | null {
   const target = normalizePersonName(reservationBooker);
-  let best: { id: string; stays: number; earliest: string } | null = null;
+  let best: {
+    id: string;
+    stays: number;
+    safety: number;
+    updated: string;
+    created: string;
+  } | null = null;
   for (const id of candidateIds) {
     const g = getGuestById(id);
     if (!g || normalizePersonName(g.displayName) !== target) continue;
     const st = staySummary(id);
+    const safety = listSafetyMoments(id).length;
+    const updated = g.updatedAt;
     const created = g.createdAt;
-    if (
-      !best ||
-      st.count > best.stays ||
-      (st.count === best.stays && created < best.earliest)
-    ) {
-      best = { id, stays: st.count, earliest: created };
+    const score = {
+      id,
+      stays: st.count,
+      safety,
+      updated,
+      created,
+    };
+    if (!best) {
+      best = score;
+      continue;
+    }
+    if (score.safety > best.safety) best = score;
+    else if (score.safety === best.safety) {
+      if (score.updated > best.updated) best = score;
+      else if (score.updated === best.updated && score.created < best.created) {
+        best = score;
+      }
     }
   }
   return best?.id ?? null;

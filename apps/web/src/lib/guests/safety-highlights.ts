@@ -1,7 +1,8 @@
 import {
   allergySuspectLine,
   isSafetyMoment,
-  unlinkReviewSafetyLine,
+  safetyLineForFreeMemo,
+  unlinkReviewLineForMoment,
 } from "@/lib/moments/safety";
 import type { guestMoments } from "@/db/schema";
 
@@ -10,6 +11,8 @@ import {
   formatSafetyLabel,
   listMomentsForGuest,
 } from "@/lib/repositories/moments";
+import { listTimelineForGuest } from "@/lib/repositories/timeline";
+import { unlinkReviewLineForTimeline } from "@/lib/moments/safety";
 
 /** 安全ボックス用の行（【安全】・要確認・紐付け解除後） */
 function linePriority(line: string): number {
@@ -25,7 +28,7 @@ export function safetyHighlightLines(guestId: string | null | undefined): string
   for (const m of listMomentsForGuest(guestId)) {
     if (m.visibility !== "normal") continue;
     if (m.unlinkReview === 1) {
-      const lr = unlinkReviewSafetyLine(m);
+      const lr = unlinkReviewLineForMoment(m);
       if (lr) lines.push(lr);
       continue;
     }
@@ -35,6 +38,14 @@ export function safetyHighlightLines(guestId: string | null | undefined): string
     }
     const suspect = allergySuspectLine(m);
     if (suspect) lines.push(suspect);
+  }
+  for (const t of listTimelineForGuest(guestId)) {
+    if (t.unlinkReview === 1) {
+      lines.push(unlinkReviewLineForTimeline(t.body));
+    } else {
+      const memo = safetyLineForFreeMemo(t.body);
+      if (memo) lines.push(memo);
+    }
   }
   return [...lines].sort((a, b) => linePriority(a) - linePriority(b));
 }

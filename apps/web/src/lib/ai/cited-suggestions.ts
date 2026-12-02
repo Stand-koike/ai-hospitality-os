@@ -115,7 +115,10 @@ export const THIN_AI_MESSAGE =
 export async function generateCitedSuggestions(
   guestId: string,
 ): Promise<CitedSuggestionsResult> {
-  const moments = listMomentsForGuest(guestId).filter((m) => m.unlinkReview === 0);
+  const moments = listMomentsForGuest(guestId).filter(
+    (m) => m.unlinkReview === 0,
+  );
+  void listTimelineForGuest(guestId).filter((t) => t.unlinkReview === 0);
   const momentCount = moments.length;
   const summary = buildGuestSummary(guestId);
 
@@ -169,6 +172,7 @@ async function callOpenAiCited(
   if (!apiKey) throw new Error("missing key");
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
   const notes = listTimelineForGuest(guestId)
+    .filter((e) => e.unlinkReview === 0)
     .slice(0, 5)
     .map((e) => ({ id: e.id, body: e.body, at: e.occurredAt }));
     const party = summaryPartyContext(guestId);

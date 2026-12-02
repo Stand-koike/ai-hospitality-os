@@ -40,6 +40,7 @@ export function buildGuestProfileDisplay(guestId: string) {
         categoryLabel: "タイムライン",
         recordedAt: t.recordedAt,
         createdBy: t.createdBy,
+        timeline: true as const,
       })),
   ];
 

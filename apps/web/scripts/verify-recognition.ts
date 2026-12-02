@@ -17,9 +17,26 @@ import {
 import { issueLinkRiskToken } from "../src/lib/resolution/risk-token";
 import {
   allergySuspectLine,
+  hasSevereSafetyMarkers,
+  isFoodPreferenceOnly,
   isSafetyMoment,
   normalizeSubjectWho,
+  saveHintAllergyCategory,
+  safetyLineForFreeMemo,
+  unlinkReviewLineForMoment,
 } from "../src/lib/moments/safety";
+import { relatedReservationIdForCapture } from "../src/lib/guests/capture-related-reservation";
+import {
+  candidateDistinguishLine,
+  preferPrimaryDuplicateGuestId,
+  resolutionSameNameWarningLine,
+} from "../src/lib/resolution/duplicate-guest-hints";
+import { assertCanUnlinkReservation } from "../src/lib/resolution/unlink-auth";
+import { ResolutionError } from "../src/lib/resolution/errors";
+import { createTimelineEntry } from "../src/lib/repositories/timeline";
+import { getDb } from "../src/db/client";
+import { reservations } from "../src/db/schema";
+import { eq } from "drizzle-orm";
 import { formatSafetyLabel } from "../src/lib/repositories/moments";
 import { linkerLabelForReservation } from "../src/lib/resolution/unlink-auth";
 import { buildRepeatMatchFacts } from "../src/lib/recognition/match-facts";
@@ -846,8 +863,6 @@ async function main() {
   );
   const rX = getReservationByExternalId("REC-R8-RX")!;
   const rW = getReservationByExternalId("REC-R8-RW")!;
-  verifyStaffLink(rX.id, unlinkGuest.id, "テスト担当");
-  verifyStaffLink(rW.id, unlinkGuest.id, "テスト担当");
   const walnut = createGuestMoment({
     guestId: unlinkGuest.id,
     categoryId: "health_allergy",
@@ -855,6 +870,8 @@ async function main() {
     createdBy: "テスト",
     relatedReservationId: null,
   });
+  verifyStaffLink(rX.id, unlinkGuest.id, "テスト担当");
+  verifyStaffLink(rW.id, unlinkGuest.id, "テスト担当");
   assert(
     listSafetyMoments(unlinkGuest.id).some((m) => m.id === walnut.id),
     "r8-a4 no-rel safety on rx prep",
@@ -918,6 +935,167 @@ async function main() {
   process.env.LAN_AI_AUTH_DISABLED = "1";
   assert(isUsableStaffDisplayName("検証用スタッフ"), "r8-c12 dev default name");
   process.env.LAN_AI_AUTH_DISABLED = prev;
+
+  assert(!hasSevereSafetyMarkers("重度の難聴"), "r9-6 not severe hearing");
+  assert(hasSevereSafetyMarkers("甲殻類はエピペン必携"), "r9-6 epi severe");
+  assert(!hasSevereSafetyMarkers("エピペンは不要"), "r9-6 epi negation");
+  assert(
+    Boolean(
+      allergySuspectLine(
+        safetyGuest("R9-7", "food_drink", "チーズでおなかを壊す"),
+      ),
+    ),
+    "r9-7 food symptom",
+  );
+  assert(
+    isFoodPreferenceOnly("カニは食べられない（本人の好み）"),
+    "r9-8 preference not safety",
+  );
+  assert(
+    Boolean(safetyLineForFreeMemo("卵で気持ち悪くなる")?.includes("要確認")),
+    "r9-9 memo suspect",
+  );
+  assert(
+    saveHintAllergyCategory({
+      categoryId: "food_drink",
+      summary: "小麦で腹痛",
+    })?.includes("アレルギー・安全"),
+    "r9-10 save hint label",
+  );
+
+  const priA = createGuest({ displayName: "優先 同名" });
+  const priB = createGuest({ displayName: "優先 同名" });
+  createGuestMoment({
+    guestId: priB.id,
+    categoryId: "health_allergy",
+    summary: "そばアレルギー",
+    createdBy: "テスト",
+  });
+  const primary = preferPrimaryDuplicateGuestId("優先 同名", [priA.id, priB.id]);
+  assert(primary === priB.id, "r9-11 prefer safety guest");
+
+  const warn = resolutionSameNameWarningLine("重複 A", [
+    hintGuest.id,
+    duplicatePeerGuests(hintGuest.id).dupes[0]!.id,
+  ]);
+  assert(Boolean(warn?.includes("もう1件")), "r9-12 same name once");
+  const distA = candidateDistinguishLine(hintGuest.id);
+  const distB = candidateDistinguishLine(duplicatePeerGuests(hintGuest.id).dupes[0]!.id);
+  assert(distA !== distB, "r9-12 distinguish lines differ");
+
+  const unlinkRes = getReservationByExternalId("REC-R8-RX")!;
+  let unlink403 = false;
+  try {
+    assertCanUnlinkReservation(unlinkRes.id, "他人スタッフ");
+  } catch (e) {
+    unlink403 =
+      e instanceof ResolutionError && e.code === "forbidden";
+  }
+  assert(unlink403, "r9-13 unlink forbidden non-linker");
+  assert(isSessionSidRevoked("test-sid-revoke"), "r9-14 revoke persisted");
+  assert(!isUsableStaffDisplayName("（未入力）"), "r9-15 banned display nfkc");
+  try {
+    assertStrongSecret("ProdSecret9-with-verify-test-extra", "AUTH_SESSION_SECRET");
+    assert(false, "r9-15 weak secret should throw");
+  } catch {
+    assert(true, "r9-15 weak secret rejected");
+  }
+
+  const capGuest = createGuest({ displayName: "捕捉 太郎" });
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-R9-CAP",
+        guest_name: "捕捉 太郎",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "cap@example.com",
+        phone: "090-1111-2222",
+        guest_count: "1",
+      },
+    ],
+    "manual",
+  );
+  const capRes = getReservationByExternalId("REC-R9-CAP")!;
+  verifyStaffLink(capRes.id, capGuest.id, "捕捉担当");
+  getDb()
+    .update(reservations)
+    .set({ guestResolutionStatus: "reconfirm" })
+    .where(eq(reservations.id, capRes.id))
+    .run();
+  assert(
+    relatedReservationIdForCapture(capGuest.id, capRes.id) === null,
+    "r9-2 no rel on reconfirm",
+  );
+
+  const inWinGuest = createGuest({ displayName: "窓内 花" });
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-R9-WIN",
+        guest_name: "窓内 花",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "win@example.com",
+        phone: "090-2222-3333",
+        guest_count: "1",
+      },
+    ],
+    "manual",
+  );
+  const winRes = getReservationByExternalId("REC-R9-WIN")!;
+  verifyStaffLink(winRes.id, inWinGuest.id, "窓内担当");
+  const inWinMom = createGuestMoment({
+    guestId: inWinGuest.id,
+    categoryId: "food_drink",
+    summary: "リンク中の好みメモ",
+    createdBy: "窓内担当",
+    relatedReservationId: null,
+  });
+  unlinkReservationFromGuest(winRes.id, "窓内担当");
+  assert(
+    listMomentsForGuest(inWinGuest.id).find((m) => m.id === inWinMom.id)
+      ?.unlinkReview === 1,
+    "r9-1 in-window flagged regardless of rel",
+  );
+  const reviewLine = unlinkReviewLineForMoment({
+    ...inWinMom,
+    unlinkReview: 1,
+  });
+  assert(Boolean(reviewLine?.includes("要確認（紐付け解除後）")), "r9-3 review line");
+  const prep = draftPrepRules(inWinGuest.id, winRes.id);
+  assert(
+    prep.some((p) => p.label.includes("要確認（紐付け解除後）")),
+    "r9-3 prep shows unlink review",
+  );
+
+  const e16Guest = createGuest({ displayName: "記念 一郎" });
+  createGuestMoment({
+    guestId: e16Guest.id,
+    categoryId: "trip_purpose",
+    summary: "結婚記念日のお祝い",
+    createdBy: "テスト",
+  });
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-R9-E16",
+        guest_name: "記念 一郎",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "e16@example.com",
+        phone: "090-3333-4444",
+        guest_count: "2",
+        notes: "結婚記念日のお祝いディナー",
+      },
+    ],
+    "manual",
+  );
+  const e16Res = getReservationByExternalId("REC-R9-E16")!;
+  verifyStaffLink(e16Res.id, e16Guest.id, "記念担当");
+  const e16Prep = draftPrepRules(e16Guest.id, e16Res.id);
+  const annLabels = e16Prep.filter((p) => p.label.includes("記念日"));
+  assert(annLabels.length === 1, "r9-16 anniversary once");
 
   console.log("verify-recognition: ok");
 }

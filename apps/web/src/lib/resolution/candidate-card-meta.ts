@@ -1,19 +1,25 @@
 import type { reservations } from "@/db/schema";
-import { getGuestById } from "@/lib/repositories/guests";
 import { listStaysForGuest } from "@/lib/repositories/stays";
-import { duplicateGuestIdHint, duplicatePeerGuests } from "./duplicate-guest-hints";
-import { normalizeEmail, normalizePhone } from "./name-normalize";
+import { candidateDistinguishLine } from "./duplicate-guest-hints";
+import {
+  normalizeEmail,
+  normalizePhone,
+} from "./name-normalize";
+import { getGuestById } from "@/lib/repositories/guests";
 
 type Reservation = typeof reservations.$inferSelect;
 
 export function candidateStayLine(guestId: string): string {
   const stays = listStaysForGuest(guestId).filter((s) => s.status === "completed");
+  const byRes = new Set(stays.map((s) => s.reservationId));
   const last =
     stays
       .map((s) => s.checkOutDate)
       .sort()
       .at(-1) ?? null;
-  return last ? `滞在${stays.length}回 · 最終 ${last}` : `滞在${stays.length}回 · 前回滞在: なし`;
+  return last
+    ? `滞在${byRes.size}回 · 最終 ${last}`
+    : `滞在${byRes.size}回 · 前回滞在なし`;
 }
 
 export function candidateContactDiffLine(
@@ -33,11 +39,7 @@ export function candidateContactDiffLine(
   return `予約と比べ ${diffs.join("・")}が異なります`;
 }
 
-/** バナー重複は候補カード側に集約（二重表示しない） */
-export function resolutionDuplicateBannerLine(
-  _reservation: Reservation,
-  _candidateGuestId: string,
-): string | null {
+export function resolutionDuplicateBannerLine(): string | null {
   return null;
 }
 
@@ -50,23 +52,10 @@ export function candidateCardExtras(
   duplicateLine: string | null;
   distinguishLine: string | null;
 } {
-  const { dupes } = duplicatePeerGuests(guestId);
-  const peer = dupes[0];
-  let distinguishLine: string | null = null;
-  if (peer) {
-    const email = getGuestById(guestId)?.contactEmail?.trim();
-    const peerEmail = peer.contactEmail?.trim();
-    const bits: string[] = [];
-    if (email && peerEmail && email !== peerEmail) bits.push(`メール ${email}`);
-    if (peer.contactPhone && getGuestById(guestId)?.contactPhone) {
-      bits.push(`電話 ${getGuestById(guestId)!.contactPhone}`);
-    }
-    if (bits.length) distinguishLine = `この登録: ${bits.join(" · ")}`;
-  }
   return {
     stayLine: candidateStayLine(guestId),
     contactLine: candidateContactDiffLine(reservation, guestId),
-    duplicateLine: duplicateGuestIdHint(guestId),
-    distinguishLine,
+    duplicateLine: null,
+    distinguishLine: candidateDistinguishLine(guestId),
   };
 }

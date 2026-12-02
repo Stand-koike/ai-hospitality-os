@@ -11,7 +11,10 @@ import {
   partitionNameWarnings,
 } from "@/lib/resolution/warning-display";
 import { isProxyReservation } from "@/lib/guests/display-name";
-import { duplicatePeerGuests } from "@/lib/resolution/duplicate-guest-hints";
+import {
+  preferPrimaryDuplicateGuestId,
+  resolutionSameNameWarningLine,
+} from "@/lib/resolution/duplicate-guest-hints";
 import { candidateCardExtras } from "@/lib/resolution/candidate-card-meta";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { getReservationById } from "@/lib/repositories/reservations";
@@ -48,6 +51,14 @@ export default async function ResolutionDetailPage({ params }: Props) {
   syncRepeatMatchSuggestion(id);
   const stored = getRepeatMatchForReservation(id);
   const candidates = findRichCandidates(reservation);
+  const primaryGuestId = preferPrimaryDuplicateGuestId(
+    reservation.bookerName,
+    candidates.map((c) => c.guestId),
+  );
+  const sameNameWarn = resolutionSameNameWarningLine(
+    reservation.bookerName,
+    candidates.map((c) => c.guestId),
+  );
   const nameWarnings = findSimilarNameWarnings(
     reservation.bookerName,
     reservation.contactEmail,
@@ -115,9 +126,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
             riskLine={top.riskLine}
             facts={buildRepeatMatchFacts(stored.candidateGuestId, id)}
             isProxy={isProxyReservation(reservation)}
-            sameNameDuplicate={
-              duplicatePeerGuests(stored.candidateGuestId).dupes.length > 0
-            }
+            sameNameDuplicate={Boolean(sameNameWarn)}
           />
         );
       })()}
@@ -176,6 +185,11 @@ export default async function ResolutionDetailPage({ params }: Props) {
             </>
           );
         })()}
+      {sameNameWarn && (
+        <p className="mt-4 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-950">
+          {sameNameWarn}
+        </p>
+      )}
       <section className="mt-6">
         <h2 className="font-medium">候補のお客様（{candidates.length} 件）</h2>
         {candidates.length === 0 ? (
@@ -205,14 +219,14 @@ export default async function ResolutionDetailPage({ params }: Props) {
                           {extra.distinguishLine}
                         </p>
                       )}
-                      {extra.duplicateLine && (
-                        <p className="mt-1 text-xs text-red-800">
-                          {extra.duplicateLine}
-                        </p>
-                      )}
                     </>
                   );
                 })()}
+                {primaryGuestId === c.guestId && candidates.length > 1 && (
+                  <p className="mt-1 text-xs text-emerald-900">
+                    紐付け先の候補（記録・更新が手厚い方）
+                  </p>
+                )}
                 <p className="mt-1 text-xs text-amber-800">
                   {c.reasons.map(matchReasonLabel).join(" · ")}
                 </p>

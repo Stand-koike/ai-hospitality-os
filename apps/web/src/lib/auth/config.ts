@@ -56,10 +56,17 @@ function isSequentialPin(pin: string): boolean {
   return asc || desc;
 }
 
+const FORBIDDEN_SECRET_SUBSTRINGS = [
+  "verify-test",
+  "change-me",
+  "password",
+  "dev-only-insecure",
+];
+
 function secretForbidden(secret: string): boolean {
   const lower = secret.toLowerCase();
   if (FORBIDDEN_SECRETS_LIST.some((s) => s.toLowerCase() === lower)) return true;
-  if (lower.includes("dev-only-insecure")) return true;
+  if (FORBIDDEN_SECRET_SUBSTRINGS.some((s) => lower.includes(s))) return true;
   return false;
 }
 

@@ -25,6 +25,7 @@ export function QuickCapture({
   const [companionName, setCompanionName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveHint, setSaveHint] = useState<string | null>(null);
 
   const active = categories.find((c) => c.id === categoryId);
 
@@ -32,6 +33,7 @@ export function QuickCapture({
     if (!categoryId) return;
     setLoading(true);
     setError(null);
+    setSaveHint(null);
     const res = await fetch(`/api/guests/${guestId}/moments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -48,12 +50,13 @@ export function QuickCapture({
             : undefined,
       }),
     });
-    const data = await res.json();
+    const data = (await res.json()) as { error?: string; saveHint?: string | null };
     setLoading(false);
     if (!res.ok) {
       setError(data.error ?? "保存に失敗しました");
       return;
     }
+    if (data.saveHint) setSaveHint(data.saveHint);
     setCategoryId(null);
     router.refresh();
   }
@@ -116,6 +119,9 @@ export function QuickCapture({
             </button>
           ))}
         </div>
+      )}
+      {saveHint && (
+        <p className="mt-2 text-sm text-amber-900">{saveHint}</p>
       )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>

@@ -15,10 +15,22 @@ import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById, listReservations } from "@/lib/repositories/reservations";
 import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { listStaysForGuest } from "@/lib/repositories/stays";
+import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
 import { parseLinkSnapshot } from "./link-snapshot";
 import { ResolutionError } from "./errors";
 import { revertGuestFieldsAfterUnlink } from "./guest-restore";
 import { assertCanUnlinkReservation } from "./unlink-auth";
+
+function linkActiveSince(reservationId: string): string | null {
+  const snap = parseLinkSnapshot(
+    getReservationById(reservationId)?.identitySnapshotAtLink ?? null,
+  );
+  if (snap?.linkedAt) return snap.linkedAt;
+  const row = listDecisionLogForReservation(reservationId).find(
+    (r) => r.action === "confirmed_same" || r.action === "created_new",
+  );
+  return row?.decidedAt ?? null;
+}
 
 function deleteOrphanGuestIfNeeded(guestId: string) {
   const linked = listReservations().filter(
@@ -58,6 +70,8 @@ export function unlinkReservationFromGuest(
   const guestId = reservation.guestId;
   const guest = getGuestById(guestId);
   const linkSnap = parseLinkSnapshot(reservation.identitySnapshotAtLink);
+  const linkedSince = linkActiveSince(reservationId);
+  const unlinkedAt = new Date().toISOString();
   withTransaction(() => {
     const db = getDb();
 
@@ -87,22 +101,44 @@ export function unlinkReservationFromGuest(
         .run();
     }
 
-    const reviewWhere = and(
-      eq(guestMoments.guestId, guestId),
-      eq(guestMoments.createdOrigin, "staff"),
-      eq(guestMoments.relatedReservationId, reservationId),
-    );
-    db.update(guestMoments).set({ unlinkReview: 1 }).where(reviewWhere).run();
-    db.update(timelineEntries)
-      .set({ unlinkReview: 1 })
+    const staffMoments = db
+      .select()
+      .from(guestMoments)
       .where(
         and(
-          eq(timelineEntries.guestId, guestId),
-          eq(timelineEntries.relatedReservationId, reservationId),
+          eq(guestMoments.guestId, guestId),
+          eq(guestMoments.createdOrigin, "staff"),
         ),
       )
-      .run();
+      .all();
+    for (const m of staffMoments) {
+      const inWindow =
+        linkedSince && m.recordedAt >= linkedSince && m.recordedAt <= unlinkedAt;
+      const flag = Boolean(inWindow) || m.relatedReservationId === reservationId;
+      if (flag) {
+        db.update(guestMoments)
+          .set({ unlinkReview: 1 })
+          .where(eq(guestMoments.id, m.id))
+          .run();
+      }
+    }
 
+    const timelines = db
+      .select()
+      .from(timelineEntries)
+      .where(eq(timelineEntries.guestId, guestId))
+      .all();
+    for (const t of timelines) {
+      const inWindow =
+        linkedSince && t.recordedAt >= linkedSince && t.recordedAt <= unlinkedAt;
+      const flag = Boolean(inWindow) || t.relatedReservationId === reservationId;
+      if (flag) {
+        db.update(timelineEntries)
+          .set({ unlinkReview: 1 })
+          .where(eq(timelineEntries.id, t.id))
+          .run();
+      }
+    }
     db.delete(reservationParty)
       .where(eq(reservationParty.reservationId, reservationId))
       .run();

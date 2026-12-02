@@ -26,6 +26,7 @@ import {
   proxyBookerLine,
 } from "@/lib/guests/display-name";
 import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
+import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
 import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 
 export { dynamic };
@@ -145,7 +146,10 @@ export default async function GuestDetailPage({ params }: Props) {
             profileGapCount: gaps.profileGapCount,
             gaps: gaps.gaps,
           }}
-          relatedReservationId={current?.id ?? null}
+          relatedReservationId={relatedReservationIdForCapture(
+            id,
+            current?.id ?? null,
+          )}
           safetyLines={profileDisplay.safetyLines}
           unlinkReviewLines={profileDisplay.unlinkReviewLines}
           hiddenMoments={profileDisplay.hiddenMoments}

@@ -20,6 +20,7 @@ type UnlinkReviewLine = {
   categoryLabel: string;
   recordedAt: string;
   createdBy: string | null;
+  timeline?: boolean;
 };
 
 type HiddenLine = UnlinkReviewLine;
@@ -98,8 +99,9 @@ export function ProfileGapsPanel({
               {formatUnlinkReviewLine(m)}
               <UnlinkReviewActions
                 guestId={guestId}
-                momentId={m.id}
+                recordId={m.id}
                 summary={m.summary}
+                kind={m.timeline ? "timeline" : "moment"}
               />
             </li>
           ))}

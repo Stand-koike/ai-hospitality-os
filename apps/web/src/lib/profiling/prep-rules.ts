@@ -12,6 +12,9 @@ import {
   allergySuspectLine,
   extractAvoidFoodLabel,
   isSafetyMoment,
+  safetyLineForFreeMemo,
+  unlinkReviewLineForMoment,
+  unlinkReviewLineForTimeline,
 } from "@/lib/moments/safety";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
@@ -78,10 +81,23 @@ export function draftPrepRules(
   reservationId: string,
   reservation?: typeof reservations.$inferSelect | null,
 ): PrepRuleDraft[] {
-  const all = listMomentsForGuest(guestId).filter((m) => m.unlinkReview === 0);
+  const allMoments = listMomentsForGuest(guestId);
+  const all = allMoments.filter((m) => m.unlinkReview === 0);
   const noteText = reservation?.notes ?? "";
   const items: PrepRuleDraft[] = [];
   let order = 0;
+
+  for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
+    const line = unlinkReviewLineForMoment(m);
+    if (!line) continue;
+    items.push({
+      label: `${line} — 厨房・客室に必ず伝える`,
+      sourceMomentId: m.id,
+      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
 
   for (const m of listSafetyMoments(guestId)) {
     items.push({
@@ -147,6 +163,27 @@ export function draftPrepRules(
   for (const t of listTimelineForGuest(guestId)) {
     const body = t.body.trim();
     if (body.length < 4) continue;
+    if (t.unlinkReview === 1) {
+      items.push({
+        label: `${unlinkReviewLineForTimeline(body)} — 厨房・客室に必ず伝える`,
+        sourceMomentId: t.id,
+        sourceExcerpt: attribution(t.createdBy, t.occurredAt),
+        sortOrder: order++,
+        tier: "safety",
+      });
+      continue;
+    }
+    const memoSafety = safetyLineForFreeMemo(body);
+    if (memoSafety) {
+      items.push({
+        label: `${memoSafety} — 厨房・客室に必ず伝える`,
+        sourceMomentId: t.id,
+        sourceExcerpt: attribution(t.createdBy, t.occurredAt),
+        sortOrder: order++,
+        tier: "safety",
+      });
+      continue;
+    }
     items.push({
       label: `メモより: ${body.slice(0, 100)}`,
       sourceMomentId: TIMELINE_NOTE_SOURCE,
@@ -251,11 +288,14 @@ export function draftPrepRules(
   const party = getPartyByReservationId(reservationId);
   if (party && party.childrenCount > 0) {
     const dated = formatFacilityDateTime(new Date().toISOString());
-    items.push({
-      label: `今回の同行構成を確認（子ども${party.childrenCount}名）`,
-      sourceMomentId:
-        all.find((m) => m.categoryId === "companions")?.id ??
-        RESERVATION_NOTE_SOURCE,
+    const cribNote = all.find((m) =>
+      /ベビーベッド|子ども|取り分け|同行/.test(m.summary),
+    );
+    const bits = [`子ども${party.childrenCount}名`];
+    if (cribNote) bits.push(cribNote.summary.slice(0, 32));
+  items.push({
+      label: `今回の同行構成を確認（${bits.join(" · ")}）`,
+      sourceMomentId: cribNote?.id ?? RESERVATION_NOTE_SOURCE,
       sourceExcerpt: dated,
       sortOrder: order++,
       tier: "primary",

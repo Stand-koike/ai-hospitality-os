@@ -19,10 +19,10 @@ export function UnlinkReservationButton({ reservationId }: Props) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "unlink" }),
     });
-    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    const data = (await res.json()) as { error?: string };
     setLoading(false);
     if (!res.ok) {
-      setError(data.error ?? "解除できませんでした");
+      setError(data.error ?? "紐付けを外せませんでした");
       return;
     }
     router.push(`/?notice=unlinked`);
@@ -30,20 +30,18 @@ export function UnlinkReservationButton({ reservationId }: Props) {
   }
 
   return (
-    <div className="mt-2">
+    <p className="mt-2">
       <button
         type="button"
         disabled={loading}
+        className="text-sm text-amber-900 underline disabled:opacity-50"
         onClick={() => void unlink()}
-        className="min-h-11 rounded-lg border border-amber-400 px-4 py-2 text-sm text-amber-950 disabled:opacity-50"
       >
         {loading ? "処理中…" : "紐付けを外す"}
       </button>
       {error && (
-        <p className="mt-2 text-sm text-red-700" role="alert">
-          {error}
-        </p>
+        <span className="mt-1 block text-xs text-red-700">{error}</span>
       )}
-    </div>
+    </p>
   );
 }

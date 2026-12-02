@@ -1,12 +1,11 @@
-/** プロセス再起動でバケットはリセットされます（README 参照）。 */
+/** プロセス再起動でバケットは DB により維持 */
+
+import { getSqlite } from "@/db/client";
 
 const LOCKOUT_MS = 90_000;
 const MAX_FAILURES = 8;
 const WINDOW_MS = 60_000;
 const PIN_BUCKET = "_pin_global_";
-
-type Bucket = { failures: number; lockedUntil: number; windowStart: number };
-const buckets = new Map<string, Bucket>();
 
 function trustForwardedFor(): boolean {
   return process.env.TRUSTED_PROXY === "1";
@@ -28,13 +27,45 @@ function bucketKey(ip: string, staffName: string | null): string {
   return `${ip}::${name}`;
 }
 
+type Bucket = { failures: number; lockedUntil: number; windowStart: number };
+
+function readBucket(key: string): Bucket | null {
+  const row = getSqlite()
+    .prepare(
+      "SELECT failures, locked_until, window_start FROM login_rate_buckets WHERE bucket_key = ?",
+    )
+    .get(key) as
+    | { failures: number; locked_until: number; window_start: number }
+    | undefined;
+  if (!row) return null;
+  return {
+    failures: row.failures,
+    lockedUntil: row.locked_until,
+    windowStart: row.window_start,
+  };
+}
+
+function writeBucket(key: string, b: Bucket) {
+  getSqlite()
+    .prepare(
+      "INSERT OR REPLACE INTO login_rate_buckets (bucket_key, failures, locked_until, window_start) VALUES (?, ?, ?, ?)",
+    )
+    .run(key, b.failures, b.lockedUntil, b.windowStart);
+}
+
+function deleteBucket(key: string) {
+  getSqlite()
+    .prepare("DELETE FROM login_rate_buckets WHERE bucket_key = ?")
+    .run(key);
+}
+
 function bucketLocked(key: string, now: number): boolean {
-  const cur = buckets.get(key);
+  const cur = readBucket(key);
   return Boolean(cur && cur.lockedUntil > now);
 }
 
 function bumpBucket(key: string, now: number) {
-  let cur = buckets.get(key);
+  let cur = readBucket(key);
   if (!cur || now - cur.windowStart > WINDOW_MS) {
     cur = { failures: 0, lockedUntil: 0, windowStart: now };
   }
@@ -42,7 +73,7 @@ function bumpBucket(key: string, now: number) {
   if (cur.failures >= MAX_FAILURES) {
     cur.lockedUntil = now + LOCKOUT_MS;
   }
-  buckets.set(key, cur);
+  writeBucket(key, cur);
 }
 
 export function checkLoginAllowed(
@@ -53,43 +84,31 @@ export function checkLoginAllowed(
   const now = Date.now();
   const ipKey = bucketKey(clientAddressFromRequest(request), staffName);
   if (bucketLocked(ipKey, now)) return false;
-  if (pin?.trim()) {
-    const pinKey = `${PIN_BUCKET}::${pin.trim()}`;
-    if (bucketLocked(pinKey, now)) return false;
-  }
+  const pinKey = `${PIN_BUCKET}::shared`;
+  if (bucketLocked(pinKey, now)) return false;
+  void pin;
   return true;
 }
 
 export function recordLoginFailure(
   request: Request,
   staffName: string | null,
-  pin?: string | null,
+  _pin?: string | null,
 ) {
   const now = Date.now();
   bumpBucket(bucketKey(clientAddressFromRequest(request), staffName), now);
-  if (pin?.trim()) {
-    bumpBucket(`${PIN_BUCKET}::${pin.trim()}`, now);
-  }
+  bumpBucket(`${PIN_BUCKET}::shared`, now);
 }
 
 export function recordLoginSuccess(
   request: Request,
   staffName: string | null,
-  pin?: string | null,
+  _pin?: string | null,
 ) {
-  buckets.delete(bucketKey(clientAddressFromRequest(request), staffName));
-  if (pin?.trim()) {
-    buckets.delete(`${PIN_BUCKET}::${pin.trim()}`);
-  }
+  deleteBucket(bucketKey(clientAddressFromRequest(request), staffName));
+  deleteBucket(`${PIN_BUCKET}::shared`);
 }
 
-/** @deprecated use checkLoginAllowed */
-export function checkLoginRateLimit(key: string): boolean {
-  void key;
-  return true;
-}
-
-/** @deprecated use clientAddressFromRequest */
 export function clientKeyFromRequest(request: Request): string {
   return clientAddressFromRequest(request);
 }

@@ -1,5 +1,4 @@
 import { AUTH_COOKIE_NAME, getAuthSecret } from "./config";
-import { isSessionSidRevoked } from "./session-revoke";
 
 export { AUTH_COOKIE_NAME };
 
@@ -92,7 +91,6 @@ export async function parseSessionToken(
     if (payload.v !== "1" && payload.v !== "2") return null;
     const now = Math.floor(Date.now() / 1000);
     if (payload.exp <= now) return null;
-    if (payload.sid && isSessionSidRevoked(payload.sid)) return null;
     return payload;
   } catch {
     return null;
