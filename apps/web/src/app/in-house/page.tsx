@@ -15,10 +15,6 @@ export default function InHousePage() {
           <Link href="/" className="underline">
             Brief
           </Link>
-          {" · "}
-          <Link href="/shift" className="underline">
-            シフト未読
-          </Link>
         </p>
         <h1 className="mt-2 text-2xl font-semibold">館内のお客様</h1>
         <p className="mt-1 text-sm text-zinc-500">

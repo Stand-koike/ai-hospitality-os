@@ -56,7 +56,7 @@ export async function createSessionToken(
     v: "2",
     exp: now + MAX_AGE_SECONDS,
     staffName: options?.staffName?.trim() || undefined,
-    shiftStartedAt: options?.shiftStartedAt ?? new Date().toISOString(),
+    shiftStartedAt: options?.shiftStartedAt,
   };
   const body = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
   const mac = await signPayload(body);

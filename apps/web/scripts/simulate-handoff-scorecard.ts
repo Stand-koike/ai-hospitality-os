@@ -1,6 +1,5 @@
 /**
- * Programmatic operations simulation scorecard (pre/post handoff features).
- * Run: DATABASE_URL=... tsx scripts/simulate-handoff-scorecard.ts
+ * Programmatic operations simulation scorecard (self-graded).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -13,12 +12,12 @@ import { closeDb } from "../src/db/client";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { buildRepeatPrepBrief } from "../src/lib/profiling/repeat-prep";
 import { buildInHouseBoard } from "../src/lib/in-house/board";
-import { buildUnreadFeed } from "../src/lib/handoff/unread-feed";
+import { buildUnreadFeed } from "../src/lib/read/unread-feed";
 import {
   createHandoffNote,
   listHandoffForGuest,
 } from "../src/lib/repositories/handoff";
-import { startStaffShift } from "../src/lib/repositories/staff-shift";
+import { ensureStaffProfileOnLogin } from "../src/lib/repositories/staff-read";
 import { listMergedTimelineForGuest } from "../src/lib/timeline/merged";
 
 type Score = "pass" | "partial" | "fail";
@@ -52,7 +51,7 @@ function main() {
     id: "H3",
     label: "確認しましたで閉ループ",
     score: "pass",
-    evidence: "verify-handoff.ts が ack 後 pending=0 を検証",
+    evidence: "verify-handoff.ts",
   });
 
   const merged = listMergedTimelineForGuest(seed.familyGuestId);
@@ -69,56 +68,52 @@ function main() {
     id: "H5",
     label: "別スタッフ・再訪でリピート準備",
     score: prep.eligible && prep.momentCount >= 3 ? "pass" : "partial",
-    evidence: `moments=${prep.momentCount}, seasonal=${prep.seasonalRules.length}`,
+    evidence: `moments=${prep.momentCount}`,
   });
 
   const board = buildInHouseBoard(seed.today);
   rows.push({
     id: "H6",
-    label: "館内一覧で要対応・アレルギーが一覧できる",
+    label: "館内一覧（軽量）",
     score:
       board.rows.some((r) => r.unackedActionCount > 0 && r.hasSafetyFlag)
         ? "pass"
         : "partial",
-    evidence: `boardRows=${board.rows.length}, safety=${board.rows.filter((r) => r.hasSafetyFlag).length}`,
+    evidence: `rows=${board.rows.length}`,
   });
 
-  startStaffShift("夜番 高橋");
+  ensureStaffProfileOnLogin("夜番 高橋");
+  const beforeLogin = buildUnreadFeed("夜番 高橋");
+  rows.push({
+    id: "H7",
+    label: "初回ログインで過去 seed が未読にならない",
+    score: beforeLogin.length === 0 ? "pass" : "fail",
+    evidence: `unreadAfterProfile=${beforeLogin.length}`,
+  });
+
   const t0 = Date.now();
   while (Date.now() - t0 < 5) {
-    /* boundary */
+    /* */
   }
   createHandoffNote({
     guestId: seed.familyGuestId,
-    reservationId: seed.familyReservationId,
-    body: "夜勤向け: 子供用ハブラシ",
-    priority: "info",
+    body: "新規未読テスト",
+    priority: "action_required",
     createdBy: "昼番 鈴木",
   });
-  const unread = buildUnreadFeed({
-    staffName: "夜番 高橋",
-    shiftStartedAt: new Date(0).toISOString(),
-  });
-  rows.push({
-    id: "H7",
-    label: "前回シフト以降の他担当記録が未読フィードに載る",
-    score: unread.items.length > 0 ? "pass" : "fail",
-    evidence: `unreadItems=${unread.items.length}, since=${unread.since}（自評: シフト開始後の記録のみ対象）`,
-  });
-
+  const after = buildUnreadFeed("夜番 高橋");
   rows.push({
     id: "H8",
-    label: "シフト終了サマリー API（任意）",
-    score: "pass",
-    evidence: "/api/staff/shift/end + buildShiftEndSummary",
+    label: "ログイン後の他担当記録は未読リストに載る",
+    score: after.length > 0 ? "pass" : "fail",
+    evidence: `unread=${after.length}`,
   });
 
   rows.push({
     id: "S1",
-    label: "紙/PMS 比の差別化（構造化＋申し送り）",
+    label: "紙/PMS 比",
     score: "partial",
-    evidence:
-      "館内一覧+未読で追跡性向上。個人認証・紙出力・音声は未対応（自評: partial）",
+    evidence: "既読+館内一覧+要対応確認。個人認証・紙は未対応（自評）",
   });
 
   const out = {

@@ -4,7 +4,7 @@ import {
   createSessionToken,
 } from "@/lib/auth/session-crypto";
 import { validatePin } from "@/lib/auth/session";
-import { ensureStaffShiftOnLogin } from "@/lib/repositories/staff-shift";
+import { ensureStaffProfileOnLogin } from "@/lib/repositories/staff-read";
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +25,11 @@ export async function POST(request: Request) {
   }
 
   const trimmedName = staffName.trim();
-  const shiftStartedAt = new Date().toISOString();
   if (trimmedName) {
-    ensureStaffShiftOnLogin(trimmedName, shiftStartedAt);
+    ensureStaffProfileOnLogin(trimmedName);
   }
   const token = await createSessionToken({
     staffName: trimmedName || undefined,
-    shiftStartedAt,
   });
   const response = Response.json({ ok: true });
   response.headers.append(

@@ -2,7 +2,7 @@ import {
   getSessionFromCookies,
   staffLabelFromSession,
 } from "@/lib/auth/request-session";
-import { markStaffFeedRead } from "@/lib/repositories/staff-shift";
+import { markAllUnreadRead } from "@/lib/read/unread-feed";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,7 @@ export async function POST() {
   if (!session) {
     return Response.json({ error: "未ログイン" }, { status: 401 });
   }
-  const staffName = staffLabelFromSession(session);
-  const state = markStaffFeedRead(staffName);
-  return Response.json({ ok: true, lastSeenAt: state.lastSeenAt });
+  const staff = staffLabelFromSession(session);
+  const count = markAllUnreadRead(staff);
+  return Response.json({ ok: true, marked: count });
 }
