@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
+import { MIN_MOMENTS_FOR_AI } from "@/lib/ai/constants";
+import { THIN_AI_MESSAGE } from "@/lib/ai/cited-suggestions";
 import { buildGuestSummary } from "@/lib/guests/summary";
+import { totalMomentCount } from "@/lib/repositories/moments";
 import { listReservations } from "@/lib/repositories/reservations";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 
@@ -8,6 +11,8 @@ export type AiSummarySource = "openai" | "stub" | "fallback";
 export type AiSummaryResult = {
   text: string;
   source: AiSummarySource;
+  /** F10: thin facts — no verbose stub */
+  thinFacts?: boolean;
 };
 
 type AiContext = {
@@ -144,6 +149,15 @@ export async function generateGuestAiSummary(
   const ctx = collectContext(guestId);
   if (!ctx) {
     return { text: "ゲスト情報を読み込めませんでした。", source: "fallback" };
+  }
+
+  const momentCount = totalMomentCount(guestId);
+  if (momentCount < MIN_MOMENTS_FOR_AI) {
+    return {
+      text: THIN_AI_MESSAGE,
+      source: "stub",
+      thinFacts: true,
+    };
   }
 
   const stubText = buildStubSummary(ctx, guestId);

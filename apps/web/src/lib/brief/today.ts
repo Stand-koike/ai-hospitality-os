@@ -3,6 +3,7 @@ import { getGuestById } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
 import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
+import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { hasSafetyKeyword } from "./safety-notes";
 import { refreshCompletedStays } from "./stay-status";
 import { getFacilityToday } from "./timezone";
@@ -22,6 +23,7 @@ export type BriefRow = {
   isRepeatGuest: boolean;
   guestId: string | null;
   profileGapCount: number;
+  repeatPrepAvailable: boolean;
   primaryHref: string;
 };
 
@@ -40,6 +42,8 @@ function toBriefRow(r: Reservation): BriefRow {
   const isRepeat = guestId ? isReturningGuest(guestId) : false;
   const profileGapCount =
     guestId ? buildProfileGaps(guestId).profileGapCount : 0;
+  const repeatPrepAvailable =
+    guestId ? repeatPrepBriefAvailable(guestId) : false;
   const notes = r.notes?.trim() || null;
 
   return {
@@ -55,6 +59,7 @@ function toBriefRow(r: Reservation): BriefRow {
     isRepeatGuest: isRepeat,
     guestId,
     profileGapCount,
+    repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
   };
 }

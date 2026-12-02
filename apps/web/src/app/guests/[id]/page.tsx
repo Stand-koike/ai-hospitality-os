@@ -13,6 +13,9 @@ import { TimelineNoteForm } from "./timeline-note-form";
 import { ProfileGapsPanel } from "./profile-gaps-panel";
 import { CapturePromptBanner } from "./capture-prompt-banner";
 import { CheckInCompleteButton } from "./check-in-complete-button";
+import { RepeatPrepSection } from "./repeat-prep-section";
+import { PartyCompositionForm } from "./party-composition-form";
+import { getPartyByReservationId } from "@/lib/repositories/party";
 
 export { dynamic };
 
@@ -76,7 +79,12 @@ export default async function GuestDetailPage({ params }: Props) {
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
 
-      <section className="mt-4" id={`profile-capture-${id}`}>
+      <RepeatPrepSection
+        guestId={id}
+        reservationId={current?.id ?? null}
+      />
+
+      <section className="mt-4" id="profile-capture">
         <ProfileGapsPanel
           guestId={id}
           gaps={{
@@ -123,6 +131,12 @@ export default async function GuestDetailPage({ params }: Props) {
         )}
         {showCheckInButton && current && (
           <CheckInCompleteButton reservationId={current.id} />
+        )}
+        {current && (
+          <PartyCompositionForm
+            reservationId={current.id}
+            initial={getPartyByReservationId(current.id) ?? null}
+          />
         )}
       </section>
 

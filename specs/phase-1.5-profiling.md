@@ -252,14 +252,39 @@ gaps = targetCategories - recordedCategories
 
 ---
 
-## 9. Batch β へのデータ供給（仕様のみ・未実装）
+## 9. Batch β — Repeat Prep・同行・出典付き AI（v0.1）
 
-| Batch β 機能 | Batch α が供給するもの |
-|--------------|------------------------|
-| リピート準備ブリーフ | `guest_moments` 最新 per category + Stay 履歴 |
-| 同行・人数 | `companions` Moment + 予約 `guest_count`（β で比較 UI） |
-| 出典付き AI | 各文に `moment_id` / `timeline entry id` を引用。**表示ゲート**: 有効 Moment **≥ 3 件**（閾値は ADR / PO で確定可） |
-| 季節文脈 | AI プロンプトに `check_in_date` + 施設地域（下田）— β |
+**目的**: リピーター向け **到着前準備**と、蓄積 **≥3 Moment** のときだけの **出典付き AI 提案**。
+
+### 9.1 リピート準備ブリーフ
+
+- **対象**: `isReturningGuest` かつ、紐付け済みの **今回（または次回）予約** がある Guest。
+- **データ**: カテゴリ別最新 Moment（`avoid_dislikes`・`food_drink` を最上段）、直近 **完了 Stay** の CI/CO、季節ラベル（今回 CI 月）、過去 `reservation_party` 一覧、プロフィールギャップ（7 カテゴリ + 今回同行未記録）。
+- **UI**: Guest Summary の「リピート準備」セクション。Today's Brief 到着行に **リピート準備** バッジ（リピートかつ Moment ≥1）。
+- **API**: `GET /api/guests/:id/repeat-prep?reservationId=`（省略時は current reservation）。
+
+### 9.2 同行（予約単位）
+
+- **テーブル**: `reservation_party`（1 予約 1 行）。`adults_count`, `children_count`, `relationship_label`, `member_names`（任意短文）, `guest_id`, `reservation_id`。
+- **API**: `GET/PUT /api/reservations/:id/party`。
+- **UI**: Guest Summary で今回予約向け編集フォーム。準備ブリーフに **過去の同行** をリスト表示。
+
+### 9.3 出典付き AI 提案（F10 含む）
+
+- **ゲート**: `guest_moments` 件数 **≥ 3** のときのみ `suggestions[]` を返す。
+- **各提案**: 本文 + `citations[]`（`sourceKind`, `sourceId`, `occurredAt`, `excerpt`）。**スタブも同一形状**。
+- **薄いとき**: 長いスタブ要約は出さず、固定の短い案内のみ（F10）。
+- **季節**: 下田・CI 月からルールベースラベル（提案文は必ず少なくとも 1 Moment を引用）。
+
+### 9.4 Acceptance（β）
+
+| ID | 条件 |
+|----|------|
+| B1 | リピート Guest の `repeat-prep` に優先カテゴリ Moment と直前滞在日が含まれる |
+| B2 | `PUT party` 後、準備ブリーフの「過去同行」に反映 |
+| B3 | Moment &lt; 3 で citations 付き提案なし・薄い案内あり |
+| B4 | Moment ≥ 3 で各提案に citation ≥1 |
+| B5 | `verify:beta` が B1–B4 をカバー |
 
 ---
 
