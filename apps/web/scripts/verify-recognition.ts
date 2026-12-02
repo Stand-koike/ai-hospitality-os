@@ -61,6 +61,8 @@ import {
   listAvoidDislikeMoments,
   listMomentsForGuest,
   listSafetyMoments,
+  setMomentHidden,
+  setMomentUnlinkReview,
 } from "../src/lib/repositories/moments";
 import {
   getReservationByExternalId,
@@ -1067,6 +1069,15 @@ async function main() {
   assert(
     prep.some((p) => p.label.includes("要確認（紐付け解除後）")),
     "r9-3 prep shows unlink review",
+  );
+  setMomentHidden(inWinMom.id, true);
+  setMomentUnlinkReview(inWinMom.id, false);
+  setMomentHidden(inWinMom.id, false);
+  setMomentUnlinkReview(inWinMom.id, true);
+  assert(
+    listMomentsForGuest(inWinGuest.id).find((m) => m.id === inWinMom.id)
+      ?.unlinkReview === 1,
+    "r9-4 restore returns to review",
   );
 
   const e16Guest = createGuest({ displayName: "記念 一郎" });
