@@ -18,7 +18,19 @@ export async function POST(request: Request, { params }: Props) {
   } catch {
     return Response.json({ error: "JSON が不正です" }, { status: 400 });
   }
-  const checked = (body as { checked?: boolean }).checked === true;
-  togglePrepChecklistItem(itemId, staff, checked);
+  const parsed = body as { checked?: boolean; reservationId?: string };
+  const checked = parsed.checked === true;
+  const { id: guestId } = await params;
+  if (!parsed.reservationId) {
+    return Response.json({ error: "reservationId が必要です" }, { status: 400 });
+  }
+  try {
+    togglePrepChecklistItem(itemId, staff, checked, {
+      guestId,
+      reservationId: parsed.reservationId,
+    });
+  } catch {
+    return Response.json({ error: "項目が見つからないか、別の予約の項目です" }, { status: 403 });
+  }
   return Response.json({ ok: true });
 }

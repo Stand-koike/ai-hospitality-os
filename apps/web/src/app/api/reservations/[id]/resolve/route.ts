@@ -8,6 +8,7 @@ import {
   resolveToExistingGuest,
   resolveWithNewGuest,
 } from "@/lib/resolution/resolve";
+import { unlinkReservationFromGuest } from "@/lib/resolution/unlink";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const body = (await request.json()) as {
-    action?: "link" | "create" | "different";
+    action?: "link" | "create" | "different" | "unlink";
     guestId?: string;
     recognition?: "confirmed_same" | "confirmed_different";
   };
@@ -24,6 +25,10 @@ export async function POST(request: Request, { params }: Params) {
   const staff = staffLabelFromSession(session);
 
   try {
+    if (body.action === "unlink") {
+      unlinkReservationFromGuest(id, staff);
+      return Response.json({ ok: true });
+    }
     if (body.action === "different") {
       markDifferentGuestOnly(id, staff);
       return Response.json({ ok: true });

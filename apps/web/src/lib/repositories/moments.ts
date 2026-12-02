@@ -5,6 +5,8 @@ import { getDb } from "@/db/client";
 import { newId } from "@/lib/ids";
 import { nowIso } from "@/lib/time";
 import { isValidCategoryId } from "@/lib/moments/categories";
+import { syncPrepChecklistRows } from "@/lib/repositories/prep-checklist";
+import { listReservations } from "@/lib/repositories/reservations";
 
 const DEFAULT_STAFF_LABEL = "スタッフ";
 const MAX_SUMMARY = 500;
@@ -53,6 +55,11 @@ export function createGuestMoment(input: NewMomentInput) {
     visibility: "normal",
   };
   db.insert(guestMoments).values(row).run();
+  for (const r of listReservations().filter(
+    (res) => res.guestId === input.guestId && res.guestResolutionStatus === "linked",
+  )) {
+    syncPrepChecklistRows(input.guestId, r.id);
+  }
   return row;
 }
 
@@ -64,6 +71,25 @@ export function listMomentsForGuest(guestId: string) {
     .where(eq(guestMoments.guestId, guestId))
     .orderBy(desc(guestMoments.occurredAt))
     .all();
+}
+
+const ALLERGY_KEYWORDS = /アレルギー|アナフィラキシー|禁止|重度/;
+
+/** All allergy/safety moments — never drop older entries. */
+export function listSafetyMoments(guestId: string) {
+  return listMomentsForGuest(guestId).filter(
+    (m) =>
+      m.categoryId === "health_allergy" ||
+      (m.categoryId === "avoid_dislikes" && ALLERGY_KEYWORDS.test(m.summary)),
+  );
+}
+
+export function listAvoidDislikeMoments(guestId: string) {
+  return listMomentsForGuest(guestId).filter(
+    (m) =>
+      m.categoryId === "avoid_dislikes" &&
+      !ALLERGY_KEYWORDS.test(m.summary),
+  );
 }
 
 /** Latest moment per category (by occurred_at). */

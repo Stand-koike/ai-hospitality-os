@@ -1,0 +1,43 @@
+import { desc, eq } from "drizzle-orm";
+import { repeatMatchDecisionLog } from "@/db/schema";
+import { getDb } from "@/db/client";
+import { newId } from "@/lib/ids";
+import { nowIso } from "@/lib/time";
+
+export type DecisionAction =
+  | "suggested"
+  | "confirmed_same"
+  | "confirmed_different"
+  | "unlinked"
+  | "undone"
+  | "reconfirm_required";
+
+export function appendRepeatMatchDecisionLog(input: {
+  reservationId: string;
+  candidateGuestId?: string | null;
+  action: DecisionAction;
+  decidedBy: string;
+  detail?: Record<string, unknown>;
+}) {
+  getDb()
+    .insert(repeatMatchDecisionLog)
+    .values({
+      id: newId(),
+      reservationId: input.reservationId,
+      candidateGuestId: input.candidateGuestId ?? null,
+      action: input.action,
+      decidedBy: input.decidedBy,
+      decidedAt: nowIso(),
+      detailJson: input.detail ? JSON.stringify(input.detail) : null,
+    })
+    .run();
+}
+
+export function listDecisionLogForReservation(reservationId: string) {
+  return getDb()
+    .select()
+    .from(repeatMatchDecisionLog)
+    .where(eq(repeatMatchDecisionLog.reservationId, reservationId))
+    .orderBy(desc(repeatMatchDecisionLog.decidedAt))
+    .all();
+}

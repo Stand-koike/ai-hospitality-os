@@ -64,7 +64,7 @@ function main() {
 
   const gaps0 = buildProfileGaps(guestId);
   assert(gaps0.isNewGuest, "new guest");
-  assert(gaps0.profileGapCount === 7, `gap count ${gaps0.profileGapCount}`);
+  assert(gaps0.profileGapCount === 8, `gap count ${gaps0.profileGapCount}`);
 
   const categories = [
     "food_drink",
@@ -86,7 +86,7 @@ function main() {
   assert(elapsed < 30_000, `3 moments too slow: ${elapsed}ms`);
 
   const gaps1 = buildProfileGaps(guestId);
-  assert(gaps1.profileGapCount === 4, `gaps after record ${gaps1.profileGapCount}`);
+  assert(gaps1.profileGapCount === 5, `gaps after record ${gaps1.profileGapCount}`);
 
   createGuestMoment({
     guestId,

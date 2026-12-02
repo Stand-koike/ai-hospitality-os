@@ -2,14 +2,18 @@ import type { reservations } from "@/db/schema";
 import { listGuests } from "@/lib/repositories/guests";
 import { listPastPartiesForGuest } from "@/lib/repositories/party";
 import { listStaysForGuest } from "@/lib/repositories/stays";
-import { levenshtein } from "@/lib/resolution/levenshtein";
 import {
   namesLikelySame,
+  namesMatchNormalized,
   normalizeEmail,
   normalizePersonName,
   normalizePhone,
 } from "@/lib/resolution/name-normalize";
 import type { RepeatMatchReason } from "./match-reasons";
+import {
+  assessMatchRisk,
+  type MatchRiskKind,
+} from "./match-risk";
 
 type Reservation = typeof reservations.$inferSelect;
 
@@ -23,9 +27,13 @@ export type RepeatMatchCandidate = {
   lastStayCheckOut: string | null;
   score: number;
   reasons: RepeatMatchReason[];
+  hasPastStays: boolean;
+  requireDeliberateConfirm: boolean;
+  riskKind: MatchRiskKind;
+  riskLine: string | null;
 };
 
-const MIN_SCORE_TO_SUGGEST = 40;
+const MIN_SCORE_TO_SUGGEST = 50;
 
 function partyNameHit(reservation: Reservation, guestId: string): boolean {
   const resNames = [
@@ -34,7 +42,7 @@ function partyNameHit(reservation: Reservation, guestId: string): boolean {
   ].filter(Boolean);
   const parties = listPastPartiesForGuest(guestId);
   for (const p of parties) {
-  const members = p.memberNames ?? "";
+    const members = p.memberNames ?? "";
     for (const resName of resNames) {
       if (namesLikelySame(resName, members)) return true;
       for (const token of members.split(/[・、,\s]+/)) {
@@ -45,14 +53,22 @@ function partyNameHit(reservation: Reservation, guestId: string): boolean {
   return false;
 }
 
+function addStrongReason(
+  reasons: RepeatMatchReason[],
+  reason: RepeatMatchReason,
+  score: number,
+  delta: number,
+) {
+  if (!reasons.includes(reason)) reasons.push(reason);
+  return score + delta;
+}
+
 export function scoreRepeatMatchCandidates(
   reservation: Reservation,
   limit = 5,
 ): RepeatMatchCandidate[] {
   const resEmail = normalizeEmail(reservation.contactEmail);
   const resPhone = normalizePhone(reservation.contactPhone);
-  const resNameNorm = normalizePersonName(reservation.bookerName);
-  const resKanaNorm = normalizePersonName(reservation.guestNameKana ?? "");
 
   const scored: RepeatMatchCandidate[] = [];
 
@@ -62,78 +78,74 @@ export function scoreRepeatMatchCandidates(
 
     const gEmail = normalizeEmail(guest.contactEmail);
     const gPhone = normalizePhone(guest.contactPhone);
-    const gNameNorm = normalizePersonName(guest.displayName);
-    const gKanaNorm = normalizePersonName(guest.nameKana ?? "");
 
     if (resEmail && gEmail && resEmail === gEmail) {
-      reasons.push("email_match");
-      score += 100;
+      score = addStrongReason(reasons, "email_match", score, 100);
     }
     if (resPhone && gPhone && resPhone === gPhone) {
-      reasons.push("phone_match");
-      score += 90;
-    } else if (resPhone && gPhone && resPhone.slice(-4) === gPhone.slice(-4) && resPhone.length >= 4) {
-      reasons.push("phone_match");
-      score += 25;
+      score = addStrongReason(reasons, "phone_match", score, 90);
     }
 
     if (reservation.bookerName.trim() === guest.displayName.trim()) {
-      reasons.push("name_exact");
-      score += 50;
-    }
-    if (reservation.guestNameKana && guest.nameKana && reservation.guestNameKana.trim() === guest.nameKana.trim()) {
-      reasons.push("kana_exact");
-      score += 45;
+      score = addStrongReason(reasons, "name_exact", score, 50);
     }
 
-    if (resNameNorm && gNameNorm && resNameNorm === gNameNorm) {
+    if (
+      reservation.guestNameKana &&
+      guest.nameKana &&
+      reservation.guestNameKana.trim() === guest.nameKana.trim()
+    ) {
+      score = addStrongReason(reasons, "kana_exact", score, 45);
+    }
+
+    if (namesMatchNormalized(reservation.bookerName, guest.displayName)) {
       if (!reasons.includes("name_exact")) {
-        reasons.push("name_normalized");
-        score += 45;
-      }
-    }
-    if (resKanaNorm && gKanaNorm && resKanaNorm === gKanaNorm) {
-      reasons.push("kana_normalized");
-      score += 40;
-    }
-    if (resKanaNorm && gNameNorm && resKanaNorm === gNameNorm) {
-      reasons.push("kana_normalized");
-      score += 35;
-    }
-
-    if (namesLikelySame(reservation.bookerName, guest.displayName)) {
-      if (!reasons.some((r) => r.startsWith("name"))) {
-        reasons.push("name_normalized");
-        score += 35;
+        score = addStrongReason(reasons, "name_normalized", score, 45);
       }
     }
 
-    if (resNameNorm && gNameNorm && resNameNorm !== gNameNorm) {
-      const dist = levenshtein(resNameNorm, gNameNorm);
-      if (dist > 0 && dist <= 2 && resNameNorm.length >= 2) {
-        reasons.push("name_similar");
-        score += 20 - dist * 5;
-      }
+    const resKana = normalizePersonName(reservation.guestNameKana ?? "");
+    const gKana = normalizePersonName(guest.nameKana ?? "");
+    const gName = normalizePersonName(guest.displayName);
+    if (resKana && gKana && resKana === gKana) {
+      score = addStrongReason(reasons, "kana_normalized", score, 40);
+    }
+    if (resKana && gName && resKana === gName) {
+      score = addStrongReason(reasons, "kana_normalized", score, 35);
     }
 
     if (partyNameHit(reservation, guest.id)) {
-      reasons.push("party_member");
-      score += 30;
+      score = addStrongReason(reasons, "party_member", score, 55);
     }
 
     const stays = listStaysForGuest(guest.id);
     const completed = stays.filter((s) => s.status === "completed");
-    if (completed.length > 0 && score > 0) {
-      reasons.push("past_stay");
-      score += 15;
-    }
+    const hasPastStays = completed.length > 0;
 
-    if (score <= 0) continue;
+    const hasStrongIdentity = reasons.some((r) =>
+      [
+        "email_match",
+        "phone_match",
+        "name_exact",
+        "name_normalized",
+        "kana_exact",
+        "kana_normalized",
+        "party_member",
+      ].includes(r),
+    );
+
+    if (!hasStrongIdentity || score < MIN_SCORE_TO_SUGGEST) continue;
+
+    if (hasPastStays) {
+      reasons.push("past_stay");
+    }
 
     const lastCompleted = completed
       .map((s) => s.checkOutDate)
       .sort()
       .at(-1);
+
+    const risk = assessMatchRisk(reservation, guest);
 
     scored.push({
       guestId: guest.id,
@@ -145,6 +157,10 @@ export function scoreRepeatMatchCandidates(
       lastStayCheckOut: lastCompleted ?? null,
       score,
       reasons,
+      hasPastStays,
+      requireDeliberateConfirm: risk.requireDeliberateConfirm,
+      riskKind: risk.kind,
+      riskLine: risk.line,
     });
   }
 

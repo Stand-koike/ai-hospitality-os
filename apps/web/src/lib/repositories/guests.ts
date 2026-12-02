@@ -7,6 +7,8 @@ import { nowIso } from "@/lib/time";
 export type NewGuestInput = {
   displayName: string;
   nameKana?: string | null;
+  nameAliases?: string | null;
+  preferredCallName?: string | null;
   contactEmail?: string | null;
   contactPhone?: string | null;
 };
@@ -18,6 +20,8 @@ export function createGuest(input: NewGuestInput) {
     id: newId(),
     displayName: input.displayName,
     nameKana: input.nameKana?.trim() || null,
+    nameAliases: input.nameAliases ?? null,
+    preferredCallName: input.preferredCallName?.trim() || null,
     contactEmail: input.contactEmail ?? null,
     contactPhone: input.contactPhone ?? null,
     createdAt: ts,
@@ -39,7 +43,17 @@ export function listGuests() {
 
 export function updateGuest(
   id: string,
-  patch: Partial<Pick<NewGuestInput, "displayName" | "nameKana" | "contactEmail" | "contactPhone">>,
+  patch: Partial<
+    Pick<
+      NewGuestInput,
+      | "displayName"
+      | "nameKana"
+      | "nameAliases"
+      | "preferredCallName"
+      | "contactEmail"
+      | "contactPhone"
+    >
+  >,
 ) {
   const db = getDb();
   db.update(guests)

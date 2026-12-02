@@ -4,7 +4,16 @@ import { reservations, type ImportSource, type ResolutionStatus } from "@/db/sch
 import type { ParsedReservationRow } from "@/lib/import/canonical";
 import type { ImportContext } from "@/lib/import/canonical";
 import { newId } from "@/lib/ids";
-import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
+import {
+  markReservationReconfirmRequired,
+  syncRepeatMatchSuggestion,
+} from "@/lib/repositories/repeat-match";
+import { deletePrepChecklistForReservation } from "@/lib/repositories/prep-checklist";
+import {
+  buildIdentitySnapshot,
+  identityChanged,
+  parseIdentitySnapshot,
+} from "@/lib/resolution/identity-snapshot";
 import { nowIso } from "@/lib/time";
 
 export type NewReservationInput = {
@@ -82,6 +91,23 @@ export function upsertReservationFromImport(
       })
       .where(eq(reservations.id, existing.id))
       .run();
+    if (
+      existing.guestResolutionStatus === "linked" &&
+      existing.guestId &&
+      existing.identitySnapshotAtLink
+    ) {
+      const atLink = parseIdentitySnapshot(existing.identitySnapshotAtLink);
+      const current = buildIdentitySnapshot({
+        bookerName: fields.bookerName,
+        guestNameKana: fields.guestNameKana,
+        contactEmail: fields.contactEmail,
+        contactPhone: fields.contactPhone,
+      });
+      if (identityChanged(atLink, current)) {
+        markReservationReconfirmRequired(existing.id, "import");
+        deletePrepChecklistForReservation(existing.id);
+      }
+    }
     syncRepeatMatchSuggestion(existing.id);
     return { action: "updated", id: existing.id };
   }

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { matchReasonLabel } from "@/lib/recognition/match-reasons";
+import { buildRepeatMatchFacts } from "@/lib/recognition/match-facts";
+import { bestRepeatMatchCandidate } from "@/lib/recognition/match-score";
 import { getRepeatMatchForReservation, syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { findRichCandidates } from "@/lib/resolution/candidates";
 import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
@@ -39,7 +41,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
     reservation.bookerName,
     reservation.contactEmail,
     reservation.contactPhone,
-    candidates.map((c) => c.guestId) as string[],
+    [],
     reservation.guestNameKana,
   );
 
@@ -84,18 +86,24 @@ export default async function ResolutionDetailPage({ params }: Props) {
           </div>
         </dl>
       </section>
-      {stored?.status === "pending" && (
-        <RepeatMatchBanner
-          reservationId={id}
-          bookerName={reservation.bookerName}
-          candidateGuestId={stored.candidateGuestId}
-          candidateName={
-            candidates.find((c) => c.guestId === stored.candidateGuestId)
-              ?.displayName ?? "Guest"
-          }
-          reasons={stored.reasons}
-        />
-      )}
+      {stored?.status === "pending" && (() => {
+        const top =
+          candidates.find((c) => c.guestId === stored.candidateGuestId) ??
+          bestRepeatMatchCandidate(reservation);
+        if (!top) return null;
+        return (
+          <RepeatMatchBanner
+            reservationId={id}
+            bookerName={reservation.bookerName}
+            candidateGuestId={stored.candidateGuestId}
+            candidateName={top.displayName}
+            reasons={stored.reasons}
+            requireDeliberateConfirm={top.requireDeliberateConfirm}
+            riskLine={top.riskLine}
+            facts={buildRepeatMatchFacts(stored.candidateGuestId, id)}
+          />
+        );
+      })()}
       {stored?.status === "confirmed_different" && (
         <p className="mt-4 text-sm text-zinc-600">
           別の方として記録済み（{stored.decidedBy} · {stored.decidedAt}）

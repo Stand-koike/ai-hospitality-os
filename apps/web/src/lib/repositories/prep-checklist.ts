@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { draftPrepRules } from "@/lib/profiling/prep-rules";
 import { newId } from "@/lib/ids";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
+import { getReservationById } from "@/lib/repositories/reservations";
 import { nowIso } from "@/lib/time";
 
 export type PrepChecklistRow = {
@@ -16,7 +17,6 @@ export type PrepChecklistRow = {
   sortOrder: number;
   checkedAt: string | null;
   checkedBy: string | null;
-  categoryId?: string;
 };
 
 export function listPrepChecklistForReservation(
@@ -41,44 +41,84 @@ export function listPrepChecklistForReservation(
     }));
 }
 
-export function ensurePrepChecklistRows(
+function getPrepItemById(itemId: string) {
+  return getDb()
+    .select()
+    .from(prepChecklistItems)
+    .where(eq(prepChecklistItems.id, itemId))
+    .get();
+}
+
+export function syncPrepChecklistRows(
   guestId: string,
   reservationId: string,
 ): void {
-  const existing = listPrepChecklistForReservation(reservationId);
-  const drafts = draftPrepRules(guestId, reservationId);
+  const reservation = getReservationById(reservationId);
+  const drafts = draftPrepRules(guestId, reservationId, reservation);
   if (drafts.length === 0) return;
   const momentIds = new Set(listMomentsForGuest(guestId).map((m) => m.id));
   const validDrafts = drafts.filter((d) => momentIds.has(d.sourceMomentId));
   if (validDrafts.length === 0) return;
 
-  if (existing.length > 0) return;
-
+  const existing = listPrepChecklistForReservation(reservationId);
+  const bySource = new Map(existing.map((e) => [e.sourceMomentId, e]));
   const now = nowIso();
+
   for (const d of validDrafts) {
-    getDb()
-      .insert(prepChecklistItems)
-      .values({
-        id: newId(),
-        reservationId,
-        guestId,
-        label: d.label,
-        sourceMomentId: d.sourceMomentId,
-        sourceExcerpt: d.sourceExcerpt,
-        sortOrder: d.sortOrder,
-        checkedAt: null,
-        checkedBy: null,
-        createdAt: now,
-      })
-      .run();
+    const prev = bySource.get(d.sourceMomentId);
+    if (!prev) {
+      getDb()
+        .insert(prepChecklistItems)
+        .values({
+          id: newId(),
+          reservationId,
+          guestId,
+          label: d.label,
+          sourceMomentId: d.sourceMomentId,
+          sourceExcerpt: d.sourceExcerpt,
+          sortOrder: d.sortOrder,
+          checkedAt: null,
+          checkedBy: null,
+          createdAt: now,
+        })
+        .run();
+      continue;
+    }
+    if (!prev.checkedAt && prev.label !== d.label) {
+      getDb()
+        .update(prepChecklistItems)
+        .set({
+          label: d.label,
+          sourceExcerpt: d.sourceExcerpt,
+          sortOrder: d.sortOrder,
+        })
+        .where(eq(prepChecklistItems.id, prev.id))
+        .run();
+    }
   }
+}
+
+export function ensurePrepChecklistRows(
+  guestId: string,
+  reservationId: string,
+): void {
+  syncPrepChecklistRows(guestId, reservationId);
 }
 
 export function togglePrepChecklistItem(
   itemId: string,
   staffName: string,
   checked: boolean,
+  scope?: { guestId: string; reservationId: string },
 ) {
+  const row = getPrepItemById(itemId);
+  if (!row) throw new Error("item not found");
+  if (
+    scope &&
+    (row.guestId !== scope.guestId || row.reservationId !== scope.reservationId)
+  ) {
+    throw new Error("scope mismatch");
+  }
   const now = nowIso();
   getDb()
     .update(prepChecklistItems)
@@ -87,5 +127,12 @@ export function togglePrepChecklistItem(
       checkedBy: checked ? staffName : null,
     })
     .where(eq(prepChecklistItems.id, itemId))
+    .run();
+}
+
+export function deletePrepChecklistForReservation(reservationId: string) {
+  getDb()
+    .delete(prepChecklistItems)
+    .where(eq(prepChecklistItems.reservationId, reservationId))
     .run();
 }

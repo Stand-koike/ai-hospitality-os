@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { matchReasonLabel, type RepeatMatchReason } from "@/lib/recognition/match-reasons";
+import type { RepeatMatchFacts } from "@/lib/recognition/match-facts";
 
 type Props = {
   reservationId: string;
@@ -10,13 +11,24 @@ type Props = {
   candidateGuestId: string;
   candidateName: string;
   reasons: RepeatMatchReason[];
+  requireDeliberateConfirm: boolean;
+  riskLine: string | null;
+  facts: RepeatMatchFacts;
 };
 
 export function RepeatMatchBanner(props: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [ackRisk, setAckRisk] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
+  const headline =
+    props.facts.headline === "repeat_return"
+      ? `前回いらした　${props.candidateName}様かもしれません`
+      : `同じお名前の登録があります（${props.candidateName}様）`;
 
   async function sameGuest() {
+    if (props.requireDeliberateConfirm && !ackRisk) return;
     setLoading(true);
     const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
@@ -30,49 +42,106 @@ export function RepeatMatchBanner(props: Props) {
     setLoading(false);
     if (!res.ok) return;
     const data = (await res.json()) as { guestId: string };
-    router.push(`/guests/${data.guestId}`);
+    router.push(`/guests/${data.guestId}?linked=1`);
     router.refresh();
   }
 
   async function differentGuest() {
     setLoading(true);
-    const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
+    await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "different" }),
     });
     setLoading(false);
-    if (!res.ok) return;
     router.refresh();
   }
 
   return (
     <section className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
-      <p className="font-medium">
-        前回いらした　<strong>{props.candidateName}</strong>様かもしれません
-      </p>
+      <p className="text-base font-medium">{headline}</p>
       <p className="mt-1 text-xs">
-        予約名「{props.bookerName}」との一致理由:{" "}
-        {props.reasons.map(matchReasonLabel).join(" · ")}
+        予約名「{props.bookerName}」· {props.reasons.map(matchReasonLabel).join(" · ")}
       </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={loading}
-          onClick={sameGuest}
-          className="rounded-lg bg-sky-900 px-4 py-2 text-xs text-white disabled:opacity-50"
-        >
-          同じ方
-        </button>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={differentGuest}
-          className="rounded-lg border border-sky-700 px-4 py-2 text-xs text-sky-900 disabled:opacity-50"
-        >
-          別の方
-        </button>
-      </div>
+      {props.riskLine && (
+        <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          {props.riskLine}
+        </p>
+      )}
+      <ul className="mt-2 space-y-1 text-xs text-zinc-700">
+        {props.facts.lastStayCheckOut && (
+          <li>前回のご退館: {props.facts.lastStayCheckOut}</li>
+        )}
+        {props.facts.lastRoomLabel && <li>前回のお部屋: {props.facts.lastRoomLabel}</li>}
+        {props.facts.partySize && <li>今回の人数: {props.facts.partySize}</li>}
+        {props.facts.keyAllergy && (
+          <li>アレルギー: {props.facts.keyAllergy}</li>
+        )}
+        {props.facts.keyDislike && <li>苦手: {props.facts.keyDislike}</li>}
+      </ul>
+
+      {!showConfirm ? (
+        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() =>
+              props.requireDeliberateConfirm ? setShowConfirm(true) : void sameGuest()
+            }
+            className="min-h-11 rounded-lg bg-sky-900 px-5 py-2 text-sm text-white disabled:opacity-50"
+          >
+            同じ方
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={differentGuest}
+            className="min-h-11 rounded-lg border-2 border-sky-800 bg-white px-5 py-2 text-sm text-sky-900 disabled:opacity-50"
+          >
+            別の方
+          </button>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => router.push("/")}
+            className="min-h-11 rounded-lg border border-zinc-300 px-5 py-2 text-sm"
+          >
+            あとで（先輩に確認）
+          </button>
+        </div>
+      ) : (
+        <div className="mt-4 rounded-lg border border-amber-300 bg-white p-3 text-xs">
+          <p className="font-medium">慎重確認</p>
+          <p className="mt-1">
+            連絡先や名前が食い違っています。同一人物と判断する根拠を確認したうえで紐付けてください。
+          </p>
+          <label className="mt-2 flex gap-2">
+            <input
+              type="checkbox"
+              checked={ackRisk}
+              onChange={(e) => setAckRisk(e.target.checked)}
+            />
+            同一人物であると確認した
+          </label>
+          <h3 className="mt-3 flex flex-wrap gap-2 text-sm">
+            <button
+              type="button"
+              disabled={loading || !ackRisk}
+              onClick={sameGuest}
+              className="min-h-11 rounded-lg bg-sky-900 px-5 py-2 text-white disabled:opacity-40"
+            >
+              この内容で紐付ける
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowConfirm(false)}
+              className="min-h-11 rounded-lg border px-4 py-2"
+            >
+              戻る
+            </button>
+          </h3>
+        </div>
+      )}
     </section>
   );
 }

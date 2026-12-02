@@ -70,6 +70,16 @@ export const MOMENT_CATEGORIES: MomentCategoryDef[] = [
     ],
   },
   {
+    id: "health_allergy",
+    label: "アレルギー・安全",
+    includeInGapNudges: true,
+    presets: [
+      { key: "al_soba_severe", summary: "そばアレルギー（重度・接触注意）" },
+      { key: "al_shellfish", summary: "甲殻類アレルギー" },
+      { key: "al_egg", summary: "卵アレルギー" },
+    ],
+  },
+  {
     id: "service_style",
     label: "接客の好み",
     includeInGapNudges: true,

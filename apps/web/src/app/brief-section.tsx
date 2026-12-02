@@ -64,7 +64,7 @@ function BriefList({
                     href={`/guests/${row.guestId}`}
                     className="text-blue-700 underline"
                   >
-                    Guest Summary
+                    お客様情報
                   </Link>
                   <Link
                     href={`/guests/${row.guestId}/capture`}
@@ -91,60 +91,6 @@ export function BriefSections({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      {brief.unresolvedCount > 0 && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          未 Resolution の予約: <strong>{brief.unresolvedCount}</strong> 件 —{" "}
-          <Link href="/resolution" className="font-medium underline">
-            Guest Resolution
-          </Link>
-        </p>
-      )}
-      {(brief.recognitionMetrics.repeatTotal > 0 ||
-        brief.recognitionMetrics.prepTotal > 0) && (
-        <p className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          リピーター認識済み{" "}
-          <strong>
-            {brief.recognitionMetrics.repeatRecognized}/
-            {brief.recognitionMetrics.repeatTotal}
-          </strong>
-          {brief.recognitionMetrics.prepTotal > 0 && (
-            <>
-              {" "}
-              · 準備完了{" "}
-              <strong>
-                {brief.recognitionMetrics.prepDone}/
-                {brief.recognitionMetrics.prepTotal}
-              </strong>
-            </>
-          )}
-        </p>
-      )}
-      {brief.pendingRepeatMatches.length > 0 && (
-        <section className="rounded-xl border border-sky-200 bg-white">
-          <h2 className="border-b border-sky-100 px-4 py-3 text-sm font-medium">
-            リピート候補（要確認 {brief.pendingRepeatMatches.length}）
-          </h2>
-          <ul className="divide-y divide-sky-50">
-            {brief.pendingRepeatMatches.map((m) => (
-              <li key={m.reservationId} className="px-4 py-3 text-sm">
-                <Link
-                  href={`/resolution/${m.reservationId}`}
-                  className="font-medium text-blue-800 underline"
-                >
-                  {m.bookerName}
-                </Link>
-                <span className="text-xs text-zinc-500"> · 到着 {m.checkInDate}</span>
-                <p className="mt-1 text-zinc-800">
-                  前回いらした　{m.candidateName}様かもしれません
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {m.reasons.map(matchReasonLabel).join(" · ")}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
       {brief.pendingHandoffs.length > 0 && (
         <section className="rounded-xl border border-red-200 bg-red-50/50">
           <h2 className="border-b border-red-100 px-4 py-3 font-medium text-red-950">
@@ -167,6 +113,78 @@ export function BriefSections({
                 <p className="mt-1 text-zinc-800">{h.body}</p>
                 <p className="mt-1 text-xs text-zinc-500">
                   {formatFacilityDateTime(h.recordedAt)} · {h.createdBy}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {brief.unresolvedCount > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          お客様の紐付け待ち: <strong>{brief.unresolvedCount}</strong> 件 —{" "}
+          <Link href="/resolution" className="font-medium underline">
+            同一人物の確認
+          </Link>
+        </p>
+      )}
+      {(brief.recognitionMetrics.repeatTotal > 0 ||
+        brief.recognitionMetrics.prepTotal > 0) && (
+        <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+          <p>
+            リピーター認識済み{" "}
+            <strong>
+              {brief.recognitionMetrics.repeatRecognized}/
+              {brief.recognitionMetrics.repeatTotal}
+            </strong>
+            {brief.recognitionMetrics.prepTotal > 0 && (
+              <>
+                {" "}
+                · 準備完了{" "}
+                <strong>
+                  {brief.recognitionMetrics.prepDone}/
+                  {brief.recognitionMetrics.prepTotal}
+                </strong>
+              </>
+            )}
+          </p>
+          {brief.recognitionMetrics.confirmPendingNames.length > 0 && (
+            <p className="mt-1 text-xs">
+              確認待ち: {brief.recognitionMetrics.confirmPendingNames.join("、")}
+            </p>
+          )}
+          {brief.recognitionMetrics.prepRemainingNames.length > 0 && (
+            <p className="mt-1 text-xs">
+              準備残り: {brief.recognitionMetrics.prepRemainingNames.join("、")}
+            </p>
+          )}
+          {brief.recognitionMetrics.differentMarkedNames.length > 0 && (
+            <p className="mt-1 text-xs text-zinc-600">
+              別の方として記録:{" "}
+              {brief.recognitionMetrics.differentMarkedNames.join("、")}
+            </p>
+          )}
+        </div>
+      )}
+      {brief.pendingRepeatMatches.length > 0 && (
+        <section className="rounded-xl border border-sky-200 bg-white">
+          <h2 className="border-b border-sky-100 px-4 py-3 text-sm font-medium">
+            リピート候補（要確認 {brief.pendingRepeatMatches.length}）
+          </h2>
+          <ul className="divide-y divide-sky-50">
+            {brief.pendingRepeatMatches.map((m) => (
+              <li key={m.reservationId} className="px-4 py-3 text-sm">
+                <Link
+                  href={`/resolution/${m.reservationId}`}
+                  className="font-medium text-blue-800 underline"
+                >
+                  {m.bookerName}
+                </Link>
+                <span className="text-xs text-zinc-500"> · 到着 {m.checkInDate}</span>
+                <p className="mt-1 text-zinc-800">
+                  前回いらした　{m.candidateName}様かもしれません
+                </p>
+                <p className="text-xs text-zinc-500">
+                  {m.reasons.map(matchReasonLabel).join(" · ")}
                 </p>
               </li>
             ))}

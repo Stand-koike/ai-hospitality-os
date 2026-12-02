@@ -62,8 +62,14 @@ function main() {
     selfGraded: true,
     rows,
   };
-  const dest = "/opt/cursor/artifacts/recognition-scorecard.json";
-  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  let dest = path.join(process.cwd(), "recognition-scorecard.json");
+  const artifact = "/opt/cursor/artifacts/recognition-scorecard.json";
+  try {
+    fs.mkdirSync(path.dirname(artifact), { recursive: true });
+    dest = artifact;
+  } catch {
+    /* use cwd fallback */
+  }
   fs.writeFileSync(dest, JSON.stringify(out, null, 2));
   console.log(JSON.stringify(out, null, 2));
 }

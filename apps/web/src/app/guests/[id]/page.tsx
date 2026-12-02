@@ -17,6 +17,7 @@ import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionForm } from "./party-composition-form";
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { listHandoffForGuest } from "@/lib/repositories/handoff";
+import { getGuestById } from "@/lib/repositories/guests";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { HandoffPanel } from "./handoff-panel";
 
@@ -28,6 +29,7 @@ export default async function GuestDetailPage({ params }: Props) {
   const { id } = await params;
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
+  const guestRow = getGuestById(id);
 
   const today = getFacilityToday();
   const gaps = buildProfileGaps(id);
@@ -71,6 +73,12 @@ export default async function GuestDetailPage({ params }: Props) {
       <header className="mt-3">
         <p className="text-sm font-medium text-zinc-500">Guest Summary</p>
         <h1 className="text-2xl font-semibold">{summary.displayName}</h1>
+        {guestRow?.displayName &&
+          guestRow.displayName.trim() !== summary.displayName.trim() && (
+            <p className="mt-1 text-sm text-zinc-600">
+              登録名: {guestRow.displayName}
+            </p>
+          )}
         <Link
           href={`/guests/${id}/capture`}
           className="mt-2 inline-block rounded-lg border border-zinc-400 px-4 py-2 text-sm touch-manipulation"

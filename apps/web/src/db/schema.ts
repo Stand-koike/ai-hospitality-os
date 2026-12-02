@@ -3,7 +3,7 @@ import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqli
 export const importSources = ["manual", "csv_import", "table_import"] as const;
 export type ImportSource = (typeof importSources)[number];
 
-export const resolutionStatuses = ["unresolved", "linked"] as const;
+export const resolutionStatuses = ["unresolved", "linked", "reconfirm"] as const;
 export type ResolutionStatus = (typeof resolutionStatuses)[number];
 
 export const stayStatuses = ["planned", "completed", "cancelled"] as const;
@@ -19,6 +19,8 @@ export const guests = sqliteTable("guests", {
   id: text("id").primaryKey(),
   displayName: text("display_name").notNull(),
   nameKana: text("name_kana"),
+  nameAliases: text("name_aliases"),
+  preferredCallName: text("preferred_call_name"),
   contactEmail: text("contact_email"),
   contactPhone: text("contact_phone"),
   createdAt: text("created_at").notNull(),
@@ -48,11 +50,28 @@ export const reservations = sqliteTable(
       .notNull()
       .$type<ResolutionStatus>(),
     guestId: text("guest_id").references(() => guests.id),
+    identitySnapshotAtLink: text("identity_snapshot_at_link"),
   },
   (t) => [
     uniqueIndex("reservations_external_id_unique").on(t.externalReservationId),
     index("reservations_guest_id_idx").on(t.guestId),
   ],
+);
+
+export const repeatMatchDecisionLog = sqliteTable(
+  "repeat_match_decision_log",
+  {
+    id: text("id").primaryKey(),
+    reservationId: text("reservation_id")
+      .notNull()
+      .references(() => reservations.id),
+    candidateGuestId: text("candidate_guest_id"),
+    action: text("action").notNull(),
+    decidedBy: text("decided_by").notNull(),
+    decidedAt: text("decided_at").notNull(),
+    detailJson: text("detail_json"),
+  },
+  (t) => [index("repeat_match_decision_reservation_idx").on(t.reservationId)],
 );
 
 export const repeatMatchSuggestions = sqliteTable("repeat_match_suggestions", {
@@ -100,6 +119,7 @@ export const momentCategories = [
   "trip_purpose",
   "conversation_interests",
   "avoid_dislikes",
+  "health_allergy",
   "service_style",
   "other_notable",
 ] as const;
