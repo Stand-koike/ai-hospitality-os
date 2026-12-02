@@ -23,7 +23,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10">
       <header>
-        <p className="text-sm font-medium text-zinc-500">藍 ai · 第1フェーズ</p>
+        <p className="text-sm font-medium text-zinc-500">藍 ai</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           今日のブリーフ
         </h1>

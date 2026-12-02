@@ -94,6 +94,7 @@ export function buildUnreadFeed(staffName: string): UnreadFeedItem[] {
   }
 
   for (const m of moments) {
+    if (m.visibility !== "normal") continue;
     if (
       !isContentUnread({
         staffName: staff,

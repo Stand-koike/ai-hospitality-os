@@ -39,6 +39,15 @@ export function assessMatchRisk(
   const emailMatch = Boolean(resEmail && gEmail && resEmail === gEmail);
   const phoneMatch = Boolean(resPhone && gPhone && resPhone === gPhone);
 
+  const kanaExact =
+    Boolean(reservation.guestNameKana?.trim()) &&
+    Boolean(guest.nameKana?.trim()) &&
+    reservation.guestNameKana!.trim() === guest.nameKana!.trim();
+
+  if (emailMatch && kanaExact) {
+    return { kind: "none", requireDeliberateConfirm: false, line: null };
+  }
+
   if (emailMatch && samePersonByIdentity) {
     return { kind: "none", requireDeliberateConfirm: false, line: null };
   }

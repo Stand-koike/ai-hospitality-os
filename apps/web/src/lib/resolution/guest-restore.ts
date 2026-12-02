@@ -1,4 +1,5 @@
 import type { guests, reservations } from "@/db/schema";
+import { namesMatchNormalized } from "./name-normalize";
 import type { GuestStateSnapshot } from "./link-snapshot";
 
 type Guest = typeof guests.$inferSelect;
@@ -24,6 +25,10 @@ export function revertGuestFieldsAfterUnlink(
 
   const booker = reservation.bookerName.trim();
   const written = afterLink ?? null;
+  const ownGuestReservation =
+    namesMatchNormalized(booker, snap.displayName) ||
+    namesMatchNormalized(booker, snap.preferredCallName ?? "");
+  const mislinkReservation = !ownGuestReservation;
 
   const fieldEq = (
     key: keyof GuestStateSnapshot,
@@ -33,10 +38,20 @@ export function revertGuestFieldsAfterUnlink(
     return cur === written[key as keyof GuestStateSnapshot];
   };
 
-  if (written && fieldEq("displayName", current.displayName)) {
-    patch.displayName = snap.displayName;
-  } else if (!written && snap.displayName !== booker && current.displayName === booker) {
-    patch.displayName = snap.displayName;
+  if (mislinkReservation) {
+    if (written && fieldEq("displayName", current.displayName)) {
+      patch.displayName = snap.displayName;
+    } else if (
+      !written &&
+      snap.displayName !== booker &&
+      current.displayName === booker
+    ) {
+      patch.displayName = snap.displayName;
+    }
+  } else if (written && written.displayName !== snap.displayName) {
+    if (current.displayName === written.displayName) {
+      patch.displayName = snap.displayName;
+    }
   }
 
   if (written) {

@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { AUTH_COOKIE_NAME, isAuthBypassed } from "./config";
+import { isSessionSidRevoked } from "./session-revoke";
 import { parseSessionToken, type SessionPayload } from "./session-crypto";
 
 const isProd = () => (process.env.NODE_ENV ?? "development") === "production";
@@ -31,7 +32,9 @@ export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   }
   const jar = await cookies();
   const token = jar.get(AUTH_COOKIE_NAME)?.value;
-  return parseSessionToken(token);
+  const payload = await parseSessionToken(token);
+  if (payload?.sid && isSessionSidRevoked(payload.sid)) return null;
+  return payload;
 }
 
 export function sessionSidFromSession(

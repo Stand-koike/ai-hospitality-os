@@ -8,7 +8,11 @@ import {
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
-import { extractAvoidFoodLabel } from "@/lib/moments/safety";
+import {
+  allergySuspectLine,
+  extractAvoidFoodLabel,
+  isSafetyMoment,
+} from "@/lib/moments/safety";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export const RESERVATION_NOTE_SOURCE = "reservation-note";
@@ -88,6 +92,17 @@ export function draftPrepRules(
       tier: "safety",
     });
   }
+  for (const m of all) {
+    const suspect = allergySuspectLine(m);
+    if (!suspect) continue;
+    items.push({
+      label: `${suspect} — 厨房・客室に必ず伝える`,
+      sourceMomentId: m.id,
+      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
 
   const tripMoments = all.filter(
     (m) => m.categoryId === "trip_purpose" && /記念日|お祝い/.test(m.summary),
@@ -158,6 +173,7 @@ export function draftPrepRules(
   }
 
   for (const m of all) {
+    if (isSafetyMoment(m) || allergySuspectLine(m)) continue;
     if (
       m.categoryId === "food_drink" ||
       m.categoryId === "room_bedding" ||

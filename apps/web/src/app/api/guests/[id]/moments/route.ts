@@ -83,7 +83,12 @@ export async function POST(request: Request, { params }: Props) {
       updateCapturePromptStatus(p.id, "completed");
     }
 
-    return Response.json({ moment }, { status: 201 });
+    const { saveHintAllergyCategory } = await import("@/lib/moments/safety");
+    const saveHint = saveHintAllergyCategory({
+      categoryId: moment.categoryId,
+      summary: moment.summary,
+    } as typeof moment);
+    return Response.json({ moment, saveHint }, { status: 201 });
   } catch (e) {
     const msg = e instanceof Error ? e.message : "保存に失敗しました";
     return Response.json({ error: msg }, { status: 400 });

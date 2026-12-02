@@ -10,6 +10,7 @@ import {
 import { getDb } from "@/db/client";
 import { guestMoments } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { isStaffAdmin } from "@/lib/auth/staff-admin";
 import { setMomentHidden, setMomentUnlinkReview } from "@/lib/repositories/moments";
 import { listReservations } from "@/lib/repositories/reservations";
 
@@ -43,14 +44,25 @@ export async function POST(request: Request, { params }: Params) {
   }
   const body = (await request.json()) as {
     action?: "keep" | "discard" | "restore";
+    reservationId?: string;
   };
 
   const reservationId =
-    moment.relatedReservationId ??
+    body.reservationId?.trim() ||
+    moment.relatedReservationId ||
     listReservations().find(
       (r) => r.guestId === id && r.guestResolutionStatus === "linked",
-    )?.id ??
-    listReservations().find((r) => r.guestId === id)?.id;
+    )?.id ||
+    undefined;
+  if (
+    body.action === "discard" &&
+    moment.unlinkReview !== 1
+  ) {
+    return Response.json(
+      { error: "解除レビュー中の記録のみ「外す」できます" },
+      { status: 400 },
+    );
+  }
 
   if (body.action === "keep") {
     setMomentUnlinkReview(momentId, false);
@@ -82,6 +94,13 @@ export async function POST(request: Request, { params }: Params) {
   if (body.action === "restore") {
     if (moment.visibility !== "hidden") {
       return Response.json({ error: "非表示の記録のみ復元できます" }, { status: 400 });
+    }
+  const actor = moment.createdBy?.trim() || "";
+    if (actor && actor !== staff && !isStaffAdmin(staff)) {
+      return Response.json(
+        { error: "元に戻すのは記録した本人か管理者のみです" },
+        { status: 403 },
+      );
     }
     setMomentHidden(momentId, false);
     if (reservationId) {

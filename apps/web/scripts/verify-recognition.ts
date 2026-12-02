@@ -23,7 +23,16 @@ import {
 import { formatSafetyLabel } from "../src/lib/repositories/moments";
 import { linkerLabelForReservation } from "../src/lib/resolution/unlink-auth";
 import { buildRepeatMatchFacts } from "../src/lib/recognition/match-facts";
-import { bestRepeatMatchCandidate } from "../src/lib/recognition/match-score";
+import {
+  bestRepeatMatchCandidate,
+  scoreRepeatMatchCandidates,
+} from "../src/lib/recognition/match-score";
+import {
+  duplicateGuestIdHint,
+  duplicatePeerGuests,
+} from "../src/lib/resolution/duplicate-guest-hints";
+import { revokeSessionSid, isSessionSidRevoked } from "../src/lib/auth/session-revoke";
+import { isUsableStaffDisplayName } from "../src/lib/auth/staff-display-name";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { safetyHighlightLines } from "../src/lib/guests/safety-highlights";
 import { getFacilityToday } from "../src/lib/brief/timezone";
@@ -422,8 +431,8 @@ async function main() {
     createdBy: "テスト",
   });
   assert(
-    safetyHighlightLines(allergyGuest.id).some((l) => l.includes("要確認")),
-    "avoid symptom suspect in safety box",
+    safetyHighlightLines(allergyGuest.id).some((l) => l.startsWith("【安全】")),
+    "r8 severe cross-category in safety box",
   );
 
   const allergyNone = createGuest({
@@ -685,8 +694,8 @@ async function main() {
     "r7 mixed still health safety",
   );
   assert(
-    Boolean(allergySuspectLine(safetyGuest("S7", "avoid_dislikes", "そばは一切食べられない"))),
-    "r7 sob cannot suspect",
+    isSafetyMoment(safetyGuest("S7", "avoid_dislikes", "そばは一切食べられない")),
+    "r8 sob cannot severe safety",
   );
   assert(
     isSafetyMoment(
@@ -695,12 +704,12 @@ async function main() {
     "r7 relapse health",
   );
   assert(
-    Boolean(allergySuspectLine(safetyGuest("S9", "avoid_dislikes", "ナッツ類は一切だめ"))),
-    "r7 nuts suspect",
+    isSafetyMoment(safetyGuest("S9", "avoid_dislikes", "ナッツ類は一切だめ")),
+    "r8 nuts severe",
   );
   assert(
-    Boolean(allergySuspectLine(safetyGuest("S10", "avoid_dislikes", "卵が食べられない"))),
-    "r7 egg cannot suspect",
+    isSafetyMoment(safetyGuest("S10", "avoid_dislikes", "卵が食べられない")),
+    "r8 egg severe",
   );
   const subjMoment = safetyGuest("S11", "health_allergy", "卵アレルギー");
   subjMoment.subjectWho = "娘（ひなた）";
@@ -768,6 +777,147 @@ async function main() {
     getGuestById(mori.id)?.preferredCallName === "森 花子",
     "b3 mori call name restored after unlink r2",
   );
+  assert(
+    getGuestById(mori.id)?.displayName === "森 花子",
+    "b3 n9 display name not wrong revert",
+  );
+
+  const severeCross = createGuest({ displayName: "重度 太郎" });
+  createGuestMoment({
+    guestId: severeCross.id,
+    categoryId: "other_notable",
+    summary: "甲殻類はエピペン必携",
+    createdBy: "テスト",
+  });
+  assert(isSafetyMoment(listMomentsForGuest(severeCross.id)[0]!), "r8-a1 severe");
+
+  const mild = createGuest({ displayName: "軽症 花子" });
+  const mildM = createGuestMoment({
+    guestId: mild.id,
+    categoryId: "food_drink",
+    summary: "牛乳でおなかを壊す",
+    createdBy: "テスト",
+  });
+  assert(
+    Boolean(allergySuspectLine(mildM)?.includes("要確認: アレルギーの可能性 —")),
+    "r8-a2 separator",
+  );
+
+  const neg = createGuest({ displayName: "否定 次郎" });
+  const negM = createGuestMoment({
+    guestId: neg.id,
+    categoryId: "food_drink",
+    summary: "乳アレルギーではないが牛乳を飲むと腹痛",
+    createdBy: "テスト",
+  });
+  assert(!allergySuspectLine(negM)?.includes("乳アレルギーではない"), "r8-a3 no dup neg");
+  assert(
+    Boolean(allergySuspectLine(negM)?.includes("腹痛")),
+    "r8-a3 symptom kept",
+  );
+
+  const unlinkGuest = createGuest({
+    displayName: "解除 太",
+    preferredCallName: "解除 太",
+    contactEmail: "unlink@example.com",
+  });
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-R8-RX",
+        guest_name: "解除 太",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "unlink@example.com",
+        phone: "090-8000-0001",
+        guest_count: "2",
+      },
+      {
+        external_reservation_id: "REC-R8-RW",
+        guest_name: "別名 誤",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "wrong@example.com",
+        phone: "090-8000-9999",
+        guest_count: "2",
+      },
+    ],
+    "manual",
+  );
+  const rX = getReservationByExternalId("REC-R8-RX")!;
+  const rW = getReservationByExternalId("REC-R8-RW")!;
+  verifyStaffLink(rX.id, unlinkGuest.id, "テスト担当");
+  verifyStaffLink(rW.id, unlinkGuest.id, "テスト担当");
+  const walnut = createGuestMoment({
+    guestId: unlinkGuest.id,
+    categoryId: "health_allergy",
+    summary: "くるみアレルギー",
+    createdBy: "テスト",
+    relatedReservationId: null,
+  });
+  assert(
+    listSafetyMoments(unlinkGuest.id).some((m) => m.id === walnut.id),
+    "r8-a4 no-rel safety on rx prep",
+  );
+  unlinkReservationFromGuest(rW.id, "テスト担当");
+  assert(
+    listSafetyMoments(unlinkGuest.id).some((m) => m.id === walnut.id),
+    "r8-a4 walnut stays after misunlink",
+  );
+  assert(
+    listMomentsForGuest(unlinkGuest.id).filter((m) => m.unlinkReview === 1).length === 0,
+    "r8-a4 no-rel not in review",
+  );
+
+  const kanaEmail = createGuest({
+    displayName: "カナ 一致",
+    nameKana: "カナ イッチ",
+    contactEmail: "kana-e@example.com",
+  });
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-KANA-E",
+        guest_name: "カナ 一致",
+        guest_name_kana: "カナ イッチ",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "kana-e@example.com",
+        phone: "080-3000-0001",
+        guest_count: "1",
+      },
+    ],
+    "manual",
+  );
+  const kRes = getReservationByExternalId("REC-KANA-E")!;
+  const kCand = scoreRepeatMatchCandidates(kRes, 3)[0]!;
+  assert(!kCand.requireDeliberateConfirm, "r8-b6 kana email no deliberate");
+
+  const hintGuest = createGuest({
+    displayName: "重複 A",
+    contactEmail: "da@example.com",
+    contactPhone: "080-0000-0001",
+  });
+  createGuest({
+    displayName: "重複 A",
+    contactEmail: "db@example.com",
+    contactPhone: "080-0000-0002",
+  });
+  const hint = duplicateGuestIdHint(hintGuest.id);
+  assert(Boolean(hint?.includes("連絡先が異なる")), "r8-b7 contact diff");
+  assert(Boolean(hint?.includes("相手は滞在")), "r8-b7 peer stays");
+  assert(duplicatePeerGuests(hintGuest.id).dupes.length === 1, "r8-b7 peers");
+
+  revokeSessionSid("test-sid-revoke");
+  assert(isSessionSidRevoked("test-sid-revoke"), "r8-c9 revoke sid");
+
+  assertStrongSecret("Testament-9#LongSecretValue", "AUTH_SESSION_SECRET");
+  assertStrongSecret("1234Zq8!ComplexEnough", "AUTH_SESSION_SECRET");
+
+  const prev = process.env.LAN_AI_AUTH_DISABLED;
+  process.env.LAN_AI_AUTH_DISABLED = "1";
+  assert(isUsableStaffDisplayName("検証用スタッフ"), "r8-c12 dev default name");
+  process.env.LAN_AI_AUTH_DISABLED = prev;
 
   console.log("verify-recognition: ok");
 }

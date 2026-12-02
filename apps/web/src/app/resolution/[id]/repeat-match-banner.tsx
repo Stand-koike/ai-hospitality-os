@@ -16,7 +16,7 @@ type Props = {
   riskLine: string | null;
   facts: RepeatMatchFacts;
   isProxy: boolean;
-  duplicateWarningLine?: string | null;
+  sameNameDuplicate?: boolean;
 };
 
 export function RepeatMatchBanner(props: Props) {
@@ -33,8 +33,11 @@ export function RepeatMatchBanner(props: Props) {
     proxyStayGuestName: props.isProxy ? props.candidateName : null,
   });
 
+  const needsConfirm =
+    props.requireDeliberateConfirm || Boolean(props.sameNameDuplicate);
+
   async function sameGuest() {
-    if (props.requireDeliberateConfirm && !ackRisk) return;
+    if (needsConfirm && !ackRisk) return;
     setLoading(true);
     const riskRes = await fetch(
       `/api/reservations/${props.reservationId}/link-risk?guestId=${props.candidateGuestId}`,
@@ -80,11 +83,6 @@ export function RepeatMatchBanner(props: Props) {
       <p className="mt-1 text-xs">
         予約名「{props.bookerName}」· {props.reasons.map(matchReasonLabel).join(" · ")}
       </p>
-      {props.duplicateWarningLine && (
-        <p className="mt-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-950">
-          {props.duplicateWarningLine}
-        </p>
-      )}
       {props.riskLine && (
         <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
           {props.riskLine}
@@ -103,7 +101,9 @@ export function RepeatMatchBanner(props: Props) {
           <button
             type="button"
             disabled={loading}
-            onClick={() => setShowConfirm(true)}
+            onClick={() =>
+              needsConfirm ? setShowConfirm(true) : void sameGuest()
+            }
             className="min-h-11 rounded-lg bg-sky-900 px-5 py-2 text-sm text-white disabled:opacity-50"
           >
             同じ方
@@ -136,7 +136,9 @@ export function RepeatMatchBanner(props: Props) {
         <div className="mt-4 rounded-lg border border-amber-300 bg-white p-3 text-xs">
           <p className="font-medium">慎重確認</p>
           <p className="mt-1">
-            連絡先や名前が食い違っています。同一人物と判断する根拠を確認したうえで紐付けてください。
+            {props.sameNameDuplicate
+              ? "同じお名前の登録が複数あります。候補カードの滞在・連絡先を見比べてから紐付けてください。"
+              : "連絡先や名前が食い違っています。同一人物と判断する根拠を確認したうえで紐付けてください。"}
           </p>
           <label className="mt-2 flex gap-2">
             <input

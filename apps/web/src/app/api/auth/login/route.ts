@@ -5,6 +5,7 @@ import {
   recordLoginFailure,
   recordLoginSuccess,
 } from "@/lib/auth/login-rate-limit";
+import { normalizeStaffDisplayName } from "@/lib/auth/staff-name-normalize";
 import { isUsableStaffDisplayName } from "@/lib/auth/staff-display-name";
 import {
   MAX_AGE_SECONDS,
@@ -25,7 +26,8 @@ export async function POST(request: Request) {
 
   const o = body as { pin?: unknown; staffName?: unknown };
   const pin = typeof o.pin === "string" ? o.pin : "";
-  const staffName = typeof o.staffName === "string" ? o.staffName.trim() : "";
+  const staffName =
+    typeof o.staffName === "string" ? normalizeStaffDisplayName(o.staffName) : "";
 
   if (!isUsableStaffDisplayName(staffName)) {
     return Response.json(
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!checkLoginAllowed(request, staffName)) {
+  if (!checkLoginAllowed(request, staffName, pin)) {
     return Response.json(
       {
         error:
@@ -45,11 +47,11 @@ export async function POST(request: Request) {
   }
 
   if (!validatePin(pin)) {
-    recordLoginFailure(request, staffName);
+    recordLoginFailure(request, staffName, pin);
     return Response.json({ error: "PIN が正しくありません" }, { status: 401 });
   }
 
-  recordLoginSuccess(request, staffName);
+  recordLoginSuccess(request, staffName, pin);
   ensureStaffProfileOnLogin(staffName);
   const token = await createSessionToken({ staffName });
   const response = Response.json({ ok: true });

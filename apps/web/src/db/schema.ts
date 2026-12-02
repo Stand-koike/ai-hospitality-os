@@ -294,6 +294,7 @@ export const timelineEntries = sqliteTable(
     relatedReservationId: text("related_reservation_id").references(
       () => reservations.id,
     ),
+    unlinkReview: integer("unlink_review").notNull().default(0),
   },
   (t) => [index("timeline_guest_id_idx").on(t.guestId)],
 );

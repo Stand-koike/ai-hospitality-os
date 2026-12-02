@@ -5,6 +5,7 @@ import {
   listHiddenMomentsForGuest,
   listMomentsForGuest,
 } from "@/lib/repositories/moments";
+import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { safetyHighlightLines } from "./safety-highlights";
 import type { ProfileCareMomentLine } from "./profile-display-format";
 
@@ -21,15 +22,26 @@ const CARE_MEAL_CATEGORIES = new Set([
 export function buildGuestProfileDisplay(guestId: string) {
   const moments = listMomentsForGuest(guestId);
   const safetyLines = safetyHighlightLines(guestId);
-  const unlinkReviewLines = moments
-    .filter((m) => m.unlinkReview === 1)
-    .map((m) => ({
-      id: m.id,
-      summary: m.summary,
-      categoryLabel: getCategoryDef(m.categoryId)?.label ?? m.categoryId,
-      recordedAt: m.recordedAt,
-      createdBy: m.createdBy,
-    }));
+  const unlinkReviewLines = [
+    ...moments
+      .filter((m) => m.unlinkReview === 1)
+      .map((m) => ({
+        id: m.id,
+        summary: m.summary,
+        categoryLabel: getCategoryDef(m.categoryId)?.label ?? m.categoryId,
+        recordedAt: m.recordedAt,
+        createdBy: m.createdBy,
+      })),
+    ...listTimelineForGuest(guestId)
+      .filter((t) => t.unlinkReview === 1)
+      .map((t) => ({
+        id: t.id,
+        summary: t.body,
+        categoryLabel: "タイムライン",
+        recordedAt: t.recordedAt,
+        createdBy: t.createdBy,
+      })),
+  ];
 
   const careMealMoments: ProfileCareMomentLine[] = moments
     .filter((m) => m.unlinkReview === 0)

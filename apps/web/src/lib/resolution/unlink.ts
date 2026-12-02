@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   guestMoments,
   guests,
@@ -7,6 +7,7 @@ import {
   reservationParty,
   reservations,
   stays,
+  timelineEntries,
 } from "@/db/schema";
 import { getDb, withTransaction } from "@/db/client";
 import { getGuestById, updateGuest } from "@/lib/repositories/guests";
@@ -14,7 +15,6 @@ import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById, listReservations } from "@/lib/repositories/reservations";
 import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { listStaysForGuest } from "@/lib/repositories/stays";
-import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
 import { parseLinkSnapshot } from "./link-snapshot";
 import { ResolutionError } from "./errors";
 import { revertGuestFieldsAfterUnlink } from "./guest-restore";
@@ -41,17 +41,6 @@ function deleteOrphanGuestIfNeeded(guestId: string) {
   db.delete(guests).where(eq(guests.id, guestId)).run();
 }
 
-function linkActiveSince(reservationId: string): string | null {
-  const snap = parseLinkSnapshot(
-    getReservationById(reservationId)?.identitySnapshotAtLink ?? null,
-  );
-  if (snap?.linkedAt) return snap.linkedAt;
-  const row = listDecisionLogForReservation(reservationId).find(
-    (r) => r.action === "confirmed_same" || r.action === "created_new",
-  );
-  return row?.decidedAt ?? null;
-}
-
 export function unlinkReservationFromGuest(
   reservationId: string,
   decidedBy: string,
@@ -69,8 +58,6 @@ export function unlinkReservationFromGuest(
   const guestId = reservation.guestId;
   const guest = getGuestById(guestId);
   const linkSnap = parseLinkSnapshot(reservation.identitySnapshotAtLink);
-  const linkedSince = linkActiveSince(reservationId);
-
   withTransaction(() => {
     const db = getDb();
 
@@ -100,24 +87,21 @@ export function unlinkReservationFromGuest(
         .run();
     }
 
-    const reviewWhere = linkedSince
-      ? and(
-          eq(guestMoments.guestId, guestId),
-          eq(guestMoments.createdOrigin, "staff"),
-          or(
-            eq(guestMoments.relatedReservationId, reservationId),
-            and(
-              isNull(guestMoments.relatedReservationId),
-              gte(guestMoments.recordedAt, linkedSince),
-            ),
-          ),
-        )
-      : and(
-          eq(guestMoments.guestId, guestId),
-          eq(guestMoments.createdOrigin, "staff"),
-          eq(guestMoments.relatedReservationId, reservationId),
-        );
+    const reviewWhere = and(
+      eq(guestMoments.guestId, guestId),
+      eq(guestMoments.createdOrigin, "staff"),
+      eq(guestMoments.relatedReservationId, reservationId),
+    );
     db.update(guestMoments).set({ unlinkReview: 1 }).where(reviewWhere).run();
+    db.update(timelineEntries)
+      .set({ unlinkReview: 1 })
+      .where(
+        and(
+          eq(timelineEntries.guestId, guestId),
+          eq(timelineEntries.relatedReservationId, reservationId),
+        ),
+      )
+      .run();
 
     db.delete(reservationParty)
       .where(eq(reservationParty.reservationId, reservationId))

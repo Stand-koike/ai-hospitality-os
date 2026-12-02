@@ -1,0 +1,1 @@
+ALTER TABLE `timeline_entries` ADD COLUMN `unlink_review` integer DEFAULT 0 NOT NULL;

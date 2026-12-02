@@ -10,6 +10,7 @@ import {
   normalizePhone,
 } from "@/lib/resolution/name-normalize";
 import type { RepeatMatchReason } from "./match-reasons";
+import { duplicatePeerGuests } from "@/lib/resolution/duplicate-guest-hints";
 import {
   assessMatchRisk,
   type MatchRiskKind,
@@ -151,11 +152,22 @@ export function scoreRepeatMatchCandidates(
     const hasKana = reasons.some((r) =>
       ["kana_exact", "kana_normalized"].includes(r),
     );
-    const requireDeliberateConfirm = !(
-      hasEmail &&
-      hasKana &&
-      score >= MIN_SCORE_TO_SUGGEST
-    );
+    const { dupes } = duplicatePeerGuests(guest.id);
+    const sameNameDupe =
+      dupes.some(
+        (d) =>
+          normalizePersonName(d.displayName) ===
+          normalizePersonName(guest.displayName),
+      ) && dupes.length > 0;
+
+    const requireDeliberateConfirm =
+      sameNameDupe ||
+      !(
+        hasEmail &&
+        hasKana &&
+        score >= MIN_SCORE_TO_SUGGEST
+      ) ||
+      risk.requireDeliberateConfirm;
 
     scored.push({
       guestId: guest.id,

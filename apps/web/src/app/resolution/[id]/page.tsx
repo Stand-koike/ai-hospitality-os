@@ -11,10 +11,8 @@ import {
   partitionNameWarnings,
 } from "@/lib/resolution/warning-display";
 import { isProxyReservation } from "@/lib/guests/display-name";
-import {
-  candidateCardExtras,
-  resolutionDuplicateBannerLine,
-} from "@/lib/resolution/candidate-card-meta";
+import { duplicatePeerGuests } from "@/lib/resolution/duplicate-guest-hints";
+import { candidateCardExtras } from "@/lib/resolution/candidate-card-meta";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
@@ -117,10 +115,9 @@ export default async function ResolutionDetailPage({ params }: Props) {
             riskLine={top.riskLine}
             facts={buildRepeatMatchFacts(stored.candidateGuestId, id)}
             isProxy={isProxyReservation(reservation)}
-            duplicateWarningLine={resolutionDuplicateBannerLine(
-              reservation,
-              stored.candidateGuestId,
-            )}
+            sameNameDuplicate={
+              duplicatePeerGuests(stored.candidateGuestId).dupes.length > 0
+            }
           />
         );
       })()}
@@ -201,6 +198,11 @@ export default async function ResolutionDetailPage({ params }: Props) {
                       {extra.contactLine && (
                         <p className="mt-1 text-xs text-red-800">
                           {extra.contactLine}
+                        </p>
+                      )}
+                      {extra.distinguishLine && (
+                        <p className="mt-1 text-xs text-violet-900">
+                          {extra.distinguishLine}
                         </p>
                       )}
                       {extra.duplicateLine && (

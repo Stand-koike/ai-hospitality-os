@@ -17,12 +17,13 @@ export function isAuthBypassed(): boolean {
 }
 
 /** Call at boot in production — throws if misconfigured. */
-const WEAK_SECRET = /^(change-me|aaaa|test|password|1234)/i;
-
 const FORBIDDEN_SECRETS_LIST = [
   "dev-only-insecure-auth-secret",
   "change-me-minimum-16-characters",
   "verify-test-secret-key-32chars",
+  "change-me",
+  "password",
+  "1234",
 ];
 
 const FORBIDDEN_PINS = new Set([
@@ -82,9 +83,6 @@ export function assertStrongSecret(secret: string, name: string) {
   const unique = new Set(secret);
   if (unique.size < 6) {
     throw new Error(`${name} の文字種が少なすぎます。`);
-  }
-  if (WEAK_SECRET.test(secret)) {
-    throw new Error(`${name} は .env.example のままでは使えません。`);
   }
 }
 

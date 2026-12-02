@@ -1,13 +1,16 @@
+import { isAuthBypassed } from "./config";
+import { normalizeStaffDisplayName } from "./staff-name-normalize";
+
 const FORBIDDEN_LABELS = new Set([
   "スタッフ",
   "（未入力）",
   "未入力",
-  "検証用スタッフ",
 ]);
 
 export function isUsableStaffDisplayName(name: string | undefined | null): boolean {
-  const s = name?.trim() ?? "";
+  const s = normalizeStaffDisplayName(name ?? "");
   if (s.length < 1) return false;
+  if (isAuthBypassed() && s === "検証用スタッフ") return true;
   if (FORBIDDEN_LABELS.has(s)) return false;
   if (/^（未入力）$/.test(s)) return false;
   return true;
