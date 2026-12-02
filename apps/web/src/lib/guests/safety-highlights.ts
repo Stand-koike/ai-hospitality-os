@@ -2,7 +2,8 @@ import {
   allergySuspectLine,
   isSafetyMoment,
   safetyLineForFreeMemo,
-  unlinkReviewLineForMoment,
+  unlinkReviewDisplay,
+  unlinkReviewLineForTimeline,
 } from "@/lib/moments/safety";
 import type { guestMoments } from "@/db/schema";
 
@@ -12,7 +13,6 @@ import {
   listMomentsForGuest,
 } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
-import { unlinkReviewLineForTimeline } from "@/lib/moments/safety";
 
 /** 安全ボックス用の行（【安全】・要確認・紐付け解除後） */
 function linePriority(line: string): number {
@@ -28,8 +28,8 @@ export function safetyHighlightLines(guestId: string | null | undefined): string
   for (const m of listMomentsForGuest(guestId)) {
     if (m.visibility !== "normal") continue;
     if (m.unlinkReview === 1) {
-      const lr = unlinkReviewLineForMoment(m);
-      if (lr) lines.push(lr);
+      const d = unlinkReviewDisplay(m);
+      if (d?.safetyBoxLine) lines.push(d.safetyBoxLine);
       continue;
     }
     if (isSafetyMoment(m)) {
@@ -59,8 +59,15 @@ export function safetyBriefLabel(guestId: string | null | undefined): string | n
 
 export function sortSafetyPinnedMoments(moments: Moment[]): Moment[] {
   return [...moments].sort((a, b) => {
-    const sa = isSafetyMoment(a) ? 0 : allergySuspectLine(a) ? 1 : 2;
-    const sb = isSafetyMoment(b) ? 0 : allergySuspectLine(b) ? 1 : 2;
-    return sa - sb;
+    const tier = (m: Moment) => {
+      if (m.unlinkReview === 1) {
+        const d = unlinkReviewDisplay(m);
+        if (d?.tier === "severe_safety") return 0;
+        if (d?.tier === "suspect") return 1;
+        return 3;
+      }
+      return isSafetyMoment(m) ? 0 : allergySuspectLine(m) ? 1 : 2;
+    };
+    return tier(a) - tier(b);
   });
 }

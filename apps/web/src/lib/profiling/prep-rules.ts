@@ -13,7 +13,7 @@ import {
   extractAvoidFoodLabel,
   isSafetyMoment,
   safetyLineForFreeMemo,
-  unlinkReviewLineForMoment,
+  unlinkReviewDisplay,
   unlinkReviewLineForTimeline,
 } from "@/lib/moments/safety";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
@@ -88,14 +88,15 @@ export function draftPrepRules(
   let order = 0;
 
   for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
-    const line = unlinkReviewLineForMoment(m);
-    if (!line) continue;
+    const d = unlinkReviewDisplay(m);
+    if (!d) continue;
+    const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
     items.push({
-      label: `${line} — 厨房・客室に必ず伝える`,
+      label: `${d.prepLabel}${kitchen}`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: order++,
-      tier: "safety",
+      tier: d.tier === "neutral" ? "memo" : "safety",
     });
   }
 
