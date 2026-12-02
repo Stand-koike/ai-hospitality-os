@@ -46,10 +46,12 @@ for (const shot of shots) {
   await page.goto(shot.url, { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForTimeout(1500);
   if (shot.name === "wave10-prep-list") {
-    await page.evaluate(() => {
-      document.getElementById("repeat-prep")?.scrollIntoView();
-    });
-    await page.waitForTimeout(400);
+    const prep = page.locator("#repeat-prep");
+    await prep.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await prep.screenshot({ path: `${outDir}/${shot.name}.png` });
+    console.log("saved", shot.name);
+    continue;
   }
   await page.screenshot({
     path: `${outDir}/${shot.name}.png`,
