@@ -95,11 +95,29 @@ export function candidateDistinguishLine(guestId: string): string | null {
   return bits.length ? `この登録: ${bits.join(" · ")}` : null;
 }
 
+function guestMatchesBooker(
+  guest: NonNullable<ReturnType<typeof getGuestById>>,
+  booker: string,
+  bookerKana?: string | null,
+): boolean {
+  if (normalizePersonName(guest.displayName) === normalizePersonName(booker)) {
+    return true;
+  }
+  if (
+    bookerKana?.trim() &&
+    guest.nameKana?.trim() &&
+    normalizePersonName(guest.nameKana) === normalizePersonName(bookerKana)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function preferPrimaryDuplicateGuestId(
   reservationBooker: string,
   candidateIds: string[],
+  bookerKana?: string | null,
 ): string | null {
-  const target = normalizePersonName(reservationBooker);
   let best: {
     id: string;
     stays: number;
@@ -109,7 +127,7 @@ export function preferPrimaryDuplicateGuestId(
   } | null = null;
   for (const id of candidateIds) {
     const g = getGuestById(id);
-    if (!g || normalizePersonName(g.displayName) !== target) continue;
+    if (!g || !guestMatchesBooker(g, reservationBooker, bookerKana)) continue;
     const st = staySummary(id);
     const safety = listSafetyMoments(id).length;
     const updated = g.updatedAt;

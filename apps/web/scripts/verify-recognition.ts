@@ -22,9 +22,14 @@ import {
   isSafetyMoment,
   normalizeSubjectWho,
   saveHintAllergyCategory,
+  saveHintForText,
   safetyLineForFreeMemo,
+  unlinkReviewDisplay,
   unlinkReviewLineForMoment,
+  wouldBeSafetyMoment,
+  recordHasSevereCooccurrence,
 } from "../src/lib/moments/safety";
+import { normalizeSafetyText } from "../src/lib/moments/safety-text";
 import { relatedReservationIdForCapture } from "../src/lib/guests/capture-related-reservation";
 import {
   candidateDistinguishLine,
@@ -50,6 +55,11 @@ import {
 } from "../src/lib/resolution/duplicate-guest-hints";
 import { revokeSessionSid, isSessionSidRevoked } from "../src/lib/auth/session-revoke";
 import { isUsableStaffDisplayName } from "../src/lib/auth/staff-display-name";
+import {
+  checkLoginAllowed,
+  recordLoginFailure,
+  recordLoginSuccess,
+} from "../src/lib/auth/login-rate-limit";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { safetyHighlightLines } from "../src/lib/guests/safety-highlights";
 import { getFacilityToday } from "../src/lib/brief/timezone";
@@ -64,6 +74,7 @@ import {
   setMomentHidden,
   setMomentUnlinkReview,
 } from "../src/lib/repositories/moments";
+import { countUnlinkReviewItems } from "../src/lib/guests/unlink-review-count";
 import {
   getReservationByExternalId,
   listReservations,
@@ -800,6 +811,17 @@ async function main() {
     getGuestById(mori.id)?.displayName === "森 花子",
     "b3 n9 display name not wrong revert",
   );
+  createGuestMoment({
+    guestId: mori.id,
+    categoryId: "food_drink",
+    summary: "紅茶が好き",
+    createdBy: "テスト",
+  });
+  unlinkReservationFromGuest(r1.id, "テスト担当");
+  assert(
+    getGuestById(mori.id)?.preferredCallName === "森 花子",
+    "r10-a5 own unlink keeps call name",
+  );
 
   const severeCross = createGuest({ displayName: "重度 太郎" });
   createGuestMoment({
@@ -958,10 +980,12 @@ async function main() {
     "r9-9 memo suspect",
   );
   assert(
-    saveHintAllergyCategory({
-      categoryId: "food_drink",
-      summary: "小麦で腹痛",
-    })?.includes("アレルギー・安全"),
+    Boolean(
+      saveHintAllergyCategory({
+        categoryId: "food_drink",
+        summary: "小麦で腹痛",
+      })?.includes("アレルギー・安全"),
+    ),
     "r9-10 save hint label",
   );
 
@@ -1064,10 +1088,10 @@ async function main() {
     ...inWinMom,
     unlinkReview: 1,
   });
-  assert(Boolean(reviewLine?.includes("要確認（紐付け解除後）")), "r9-3 review line");
+  assert(Boolean(reviewLine?.includes("紐付け解除後")), "r9-3 review line");
   const prep = draftPrepRules(inWinGuest.id, winRes.id);
   assert(
-    prep.some((p) => p.label.includes("要確認（紐付け解除後）")),
+    prep.some((p) => p.label.includes("紐付け解除後")),
     "r9-3 prep shows unlink review",
   );
   setMomentHidden(inWinMom.id, true);
@@ -1107,6 +1131,132 @@ async function main() {
   const e16Prep = draftPrepRules(e16Guest.id, e16Res.id);
   const annLabels = e16Prep.filter((p) => p.label.includes("記念日"));
   assert(annLabels.length === 1, "r9-16 anniversary once");
+
+  const sevUnlink = createGuestMoment({
+    guestId: inWinGuest.id,
+    categoryId: "health_allergy",
+    summary: "エビ。食べると重症になる",
+    createdBy: "テスト",
+    relatedReservationId: null,
+  });
+  setMomentUnlinkReview(sevUnlink.id, true);
+  const flaggedSev = listMomentsForGuest(inWinGuest.id).find(
+    (m) => m.id === sevUnlink.id,
+  )!;
+  const sevDisp = unlinkReviewDisplay(flaggedSev!);
+  assert(sevDisp?.tier === "severe_safety", "r10-a1 severe unlink tier");
+  assert(
+    Boolean(sevDisp?.prepLabel.includes("エビ。食べると重症になる")),
+    "r10-7 original text in prep",
+  );
+
+  const prefUnlink = createGuestMoment({
+    guestId: inWinGuest.id,
+    categoryId: "food_drink",
+    summary: "日本酒が好き",
+    createdBy: "テスト",
+  });
+  setMomentUnlinkReview(prefUnlink.id, true);
+  const prefDisp = unlinkReviewDisplay({
+    ...listMomentsForGuest(inWinGuest.id).find((m) => m.id === prefUnlink.id)!,
+    unlinkReview: 1,
+  });
+  assert(prefDisp?.tier === "neutral", "r10-a1 neutral unlink tier");
+  assert(prefDisp?.safetyBoxLine === null, "r10-a1 neutral not in safety box");
+
+  assert(
+    wouldBeSafetyMoment(
+      safetyGuest("R10-6", "avoid_dislikes", "カニは苦手（以前救急搬送）"),
+    ),
+    "r10-6 kai severe cross-sentence",
+  );
+  assert(
+    recordHasSevereCooccurrence(
+      normalizeSafetyText("そば抜きを希望（命に関わる）"),
+    ),
+    "r10-6 soba life",
+  );
+  assert(
+    !wouldBeSafetyMoment(
+      safetyGuest("R10-6b", "other_notable", "救急箱の場所を聞かれた"),
+    ),
+    "r10-6 no first-aid kit",
+  );
+  assert(safetyLineForFreeMemo("アレルギーなし") === null, "r10-6 memo negation");
+  assert(
+  !Boolean(allergySuspectLine(safetyGuest("R10-6c", "avoid_dislikes", "生ものは食べられない"))),
+  "r10-6 raw avoid not suspect",
+  );
+
+  const kanaPriA = createGuest({
+    displayName: "キナミ",
+    nameKana: "キナミ",
+    contactEmail: "ka@example.com",
+  });
+  const kanaPriB = createGuest({
+    displayName: "紀奈美",
+    nameKana: "キナミ",
+    contactEmail: "kb@example.com",
+  });
+  createGuestMoment({
+    guestId: kanaPriB.id,
+    categoryId: "health_allergy",
+    summary: "そばアレルギー",
+    createdBy: "テスト",
+  });
+  assert(
+    preferPrimaryDuplicateGuestId("キナミ", [kanaPriA.id, kanaPriB.id], "キナミ") ===
+      kanaPriB.id,
+    "r10-9 kana primary safety",
+  );
+
+  assert(
+    Boolean(saveHintForText("さばを食べると気持ち悪くなる")?.includes("アレルギー・安全")),
+    "r10-8 memo save hint",
+  );
+  assert(!isUsableStaffDisplayName("（未 入力）"), "r10-13 banned spaced");
+  assert(!isUsableStaffDisplayName("ＳＴＡＦＦ"), "r10-13 banned staff");
+
+  assert(countUnlinkReviewItems(inWinGuest.id) >= 1, "r10-a4 review count on guest");
+  assert(
+    !draftPrepRules(inWinGuest.id, winRes.id).some(
+      (p) =>
+        p.tier === "primary" &&
+        prefDisp?.prepLabel &&
+        p.label.includes("日本酒が好き"),
+    ),
+    "r10-a1 neutral not in priority prep",
+  );
+
+  const sameContactA = createGuest({
+    displayName: "同名 太郎",
+    contactEmail: "same@example.com",
+  });
+  const sameContactB = createGuest({
+    displayName: "同名 太郎",
+    contactEmail: "same@example.com",
+  });
+  const sameLine = resolutionSameNameWarningLine("同名 太郎", [
+    sameContactA.id,
+    sameContactB.id,
+  ]);
+  assert(
+    Boolean(sameLine) && !sameLine!.includes("連絡先が異なる"),
+    "r10-c10 same name contact once",
+  );
+
+  const loginReq = new Request("http://verify.local/api/auth/login", {
+    headers: { "x-forwarded-for": "10.99.0.1" },
+  });
+  for (let i = 0; i < 6; i++) {
+    recordLoginFailure(loginReq, "ロックテスト");
+  }
+  assert(!checkLoginAllowed(loginReq, "ロックテスト"), "r10-d11 progressive delay");
+  recordLoginSuccess(loginReq, "別ユーザー");
+  assert(
+    !checkLoginAllowed(loginReq, "ロックテスト"),
+    "r10-d11 success other name does not clear victim bucket",
+  );
 
   console.log("verify-recognition: ok");
 }

@@ -19,13 +19,22 @@ export function UnlinkReservationButton({ reservationId }: Props) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "unlink" }),
     });
-    const data = (await res.json()) as { error?: string };
+    const data = (await res.json()) as {
+      error?: string;
+      guestId?: string;
+      reviewCount?: number;
+    };
     setLoading(false);
     if (!res.ok) {
       setError(data.error ?? "紐付けを外せませんでした");
       return;
     }
-    router.push(`/?notice=unlinked`);
+    const q = new URLSearchParams({ notice: "unlinked" });
+    if (data.guestId) q.set("guestId", data.guestId);
+    if (data.reviewCount != null && data.reviewCount > 0) {
+      q.set("review", String(data.reviewCount));
+    }
+    router.push(`/?${q.toString()}`);
     router.refresh();
   }
 

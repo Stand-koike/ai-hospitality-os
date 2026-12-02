@@ -37,21 +37,30 @@ export function UnlinkReviewActions({ guestId, recordId, summary, kind }: Props)
   }
 
   return (
-    <hgroup className="mt-1">
-      <button
-        type="button"
-        disabled={loading}
-        className="text-xs text-amber-900 underline disabled:opacity-50"
-        onClick={() => {
-          const keep = confirm(
-            `「${summary.slice(0, 40)}」\nこの方の記録として残しますか？\n「OK」=残す（管理者のみ） /「キャンセル」=外す`,
-          );
-          void act(keep ? "keep" : "discard");
-        }}
-      >
-        この方の記録として残す / 外す
-      </button>
-      {error && <p className="mt-1 text-xs text-red-700">{error}</p>}
+    <hgroup className="mt-1 space-y-1">
+      <p className="text-xs text-amber-950">
+        「{summary.slice(0, 48)}
+        {summary.length > 48 ? "…" : ""}」
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={loading}
+          className="min-h-10 rounded-lg border border-amber-600 bg-white px-3 py-1 text-xs text-amber-950 underline disabled:opacity-50"
+          onClick={() => void act("keep")}
+        >
+          この方の記録として残す
+        </button>
+        <button
+          type="button"
+          disabled={loading}
+          className="min-h-10 rounded-lg border border-zinc-400 bg-zinc-50 px-3 py-1 text-xs text-zinc-800 disabled:opacity-50"
+          onClick={() => void act("discard")}
+        >
+          外す
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-700">{error}</p>}
     </hgroup>
   );
 }

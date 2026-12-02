@@ -1,12 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthBypassed } from "@/lib/auth/config";
-import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session-crypto";
+import { AUTH_COOKIE_NAME } from "@/lib/auth/session-crypto";
 
 const PUBLIC_PATHS = new Set([
   "/login",
   "/api/auth/login",
   "/api/auth/logout",
+  "/api/auth/session",
 ]);
+
+const AUTH_PROBE = "x-auth-probe";
 
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
@@ -15,8 +18,29 @@ function isPublicPath(pathname: string): boolean {
   return false;
 }
 
+async function sessionOk(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  if (!token) return false;
+  const url = new URL("/api/auth/session", request.url);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        cookie: request.headers.get("cookie") ?? "",
+        [AUTH_PROBE]: "1",
+      },
+      cache: "no-store",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (request.headers.get(AUTH_PROBE) === "1") {
+    return NextResponse.next();
+  }
   if (isAuthBypassed()) {
     return NextResponse.next();
   }
@@ -24,8 +48,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  const ok = await verifySessionToken(token);
+  const ok = await sessionOk(request);
 
   if (ok) {
     return NextResponse.next();

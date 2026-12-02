@@ -92,6 +92,13 @@
       "when": 1796182000000,
       "tag": "0012_session_rate_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796183000000,
+      "tag": "0013_timeline_visibility",
+      "breakpoints": true
     }
   ]
 }

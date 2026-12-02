@@ -10,7 +10,7 @@ export default function ResolutionListPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link href="/" className="text-sm text-blue-700 underline">
-        ← Today&apos;s Brief
+        ← 今日のブリーフ
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">同一人物の確認</h1>
       <p className="mt-2 text-sm text-zinc-600">

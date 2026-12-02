@@ -54,6 +54,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
   const primaryGuestId = preferPrimaryDuplicateGuestId(
     reservation.bookerName,
     candidates.map((c) => c.guestId),
+    reservation.guestNameKana,
   );
   const sameNameWarn = resolutionSameNameWarningLine(
     reservation.bookerName,
@@ -111,15 +112,17 @@ export default async function ResolutionDetailPage({ params }: Props) {
         </dl>
       </section>
       {stored?.status === "pending" && (() => {
+        const linkGuestId =
+          primaryGuestId ?? stored.candidateGuestId;
         const top =
-          candidates.find((c) => c.guestId === stored.candidateGuestId) ??
+          candidates.find((c) => c.guestId === linkGuestId) ??
           bestRepeatMatchCandidate(reservation);
         if (!top) return null;
         return (
           <RepeatMatchBanner
             reservationId={id}
             bookerName={reservation.bookerName}
-            candidateGuestId={stored.candidateGuestId}
+            candidateGuestId={linkGuestId}
             candidateName={top.displayName}
             reasons={stored.reasons}
             requireDeliberateConfirm={top.requireDeliberateConfirm}

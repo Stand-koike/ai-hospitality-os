@@ -1,5 +1,6 @@
 import type { guests, reservations } from "@/db/schema";
 import type { GuestStateSnapshot } from "./link-snapshot";
+import { normalizePersonName } from "./name-normalize";
 
 type Guest = typeof guests.$inferSelect;
 type Reservation = typeof reservations.$inferSelect;
@@ -22,8 +23,10 @@ export function revertGuestFieldsAfterUnlink(
     preferredCallName: string | null;
   }> = {};
 
-  const booker = reservation.bookerName.trim();
   const written = afterLink ?? null;
+  const booker = reservation.bookerName.trim();
+  const ownReservation =
+    normalizePersonName(booker) === normalizePersonName(snap.displayName);
 
   if (written?.displayName && current.displayName === written.displayName) {
     if (written.displayName !== snap.displayName) {
@@ -31,23 +34,14 @@ export function revertGuestFieldsAfterUnlink(
     }
   }
 
-  if (written?.preferredCallName) {
+  if (!ownReservation && written?.preferredCallName) {
     const wroteCall = written.preferredCallName.trim();
-    if (
-      current.preferredCallName === wroteCall ||
-      current.preferredCallName === booker
-    ) {
+    if (current.preferredCallName === wroteCall) {
       if (wroteCall !== (snap.preferredCallName?.trim() || snap.displayName)) {
         patch.preferredCallName =
           snap.preferredCallName?.trim() || snap.displayName;
       }
     }
-  } else if (
-    snap.preferredCallName &&
-    current.preferredCallName === booker &&
-    booker !== (snap.preferredCallName?.trim() || snap.displayName)
-  ) {
-    patch.preferredCallName = snap.preferredCallName;
   }
 
   if (written?.nameKana && current.nameKana === written.nameKana && snap.nameKana) {

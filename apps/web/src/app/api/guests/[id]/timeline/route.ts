@@ -11,6 +11,10 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Props) {
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return Response.json({ error: "認証が必要です" }, { status: 401 });
+  }
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
@@ -60,6 +64,10 @@ export async function POST(request: Request, { params }: Props) {
       : null;
 
   const session = await getSessionFromCookies();
+  if (!session) {
+    return Response.json({ error: "認証が必要です" }, { status: 401 });
+  }
+  const { saveHintForText } = await import("@/lib/moments/safety");
   const entry = createTimelineEntry({
     guestId: id,
     body: text,
@@ -67,5 +75,6 @@ export async function POST(request: Request, { params }: Props) {
     createdBy: staffLabelFromSession(session),
   });
 
-  return Response.json({ entry }, { status: 201 });
+  const saveHint = saveHintForText(text);
+  return Response.json({ entry, saveHint }, { status: 201 });
 }

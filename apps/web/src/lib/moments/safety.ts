@@ -8,7 +8,7 @@ const PREFERENCE =
 
 /** 照合は {@link norm} 後の文面を前提（カタカナ→ひらがな・NFKC） */
 const SEVERE_CORE =
-  /えぴぺん|epipen|あなふぃらきしー|anaphylaxis|救急車?|救急搬送|命に関わる|しょっく症状|呼吸が苦しい|息が(苦|でき|つま)|じんましん|蕁麻疹|喘息発作|息苦しい|唇が腫れ|severe\s+allerg|anaphylax/u;
+  /えぴぺん|epipen|あなふぃらきしー|anaphylaxis|救急車?|救急搬送|命に関わる|しょっく症状|呼吸が苦しい|呼吸困難|呼吸が苦しく|息が(苦|でき|つま)|じんましん|蕁麻疹|喘息発作|息苦しい|唇が腫れ|顔が腫れ|severe\s+allerg|anaphylax/u;
 
 /** 救急箱は重度マーカーから除外（救急のみは SEVERE_CORE に残す） */
 const FIRST_AID_KIT = /救急箱/u;
@@ -147,7 +147,9 @@ export function effectiveSummaryAfterAllergyNegation(summary: string): string {
 }
 
 export function isPreferenceOnlySummary(summary: string): boolean {
+  if (/（本人の好み）|（苦手）|（好み）/u.test(summary)) return true;
   const n = norm(summary);
+  if (/\(本人の好み\)|\(苦手\)|\(好み\)/u.test(n)) return true;
   if (!PREFERENCE.test(n)) return false;
   if (MILD_SYMPTOM.test(n) || ALLERGY_EXPLICIT.test(n)) return false;
   if (recordHasSevereCooccurrence(n) || hasSevereSafetyMarkers(summary)) return false;
@@ -241,6 +243,7 @@ export function allergySuspectLine(m: Moment): string | null {
 }
 
 export function safetyLineForFreeMemo(body: string): string | null {
+  if (isExactAllergyNegationOnly(body)) return null;
   const pseudo = {
     categoryId: "other_notable",
     summary: body,
@@ -306,7 +309,9 @@ export function unlinkReviewLineForMoment(m: Moment): string | null {
   return d.safetyBoxLine ?? d.prepLabel;
 }
 
-export function unlinkReviewLineForTimeline(body: string): string {
+export function unlinkReviewDisplayForTimelineBody(
+  body: string,
+): UnlinkReviewDisplay {
   const pseudo = {
     categoryId: "other_notable",
     summary: body,
@@ -314,10 +319,19 @@ export function unlinkReviewLineForTimeline(body: string): string {
     unlinkReview: 1,
     subjectWho: null,
   } as Moment;
-  const d = unlinkReviewDisplay(pseudo);
-  if (d?.safetyBoxLine) return d.safetyBoxLine;
-  if (d?.prepLabel) return d.prepLabel;
-  return `記録（紐付け解除後・要確認）: ${body.slice(0, 120)}`;
+  return (
+    unlinkReviewDisplay(pseudo) ?? {
+      tier: "neutral",
+      prepLabel: `記録（紐付け解除後・要確認）: ${body.trim()}`,
+      safetyBoxLine: null,
+      kitchenSuffix: false,
+    }
+  );
+}
+
+export function unlinkReviewLineForTimeline(body: string): string | null {
+  const d = unlinkReviewDisplayForTimelineBody(body);
+  return d.safetyBoxLine ?? (d.tier === "neutral" ? null : d.prepLabel);
 }
 
 /** @deprecated use unlinkReviewLineForMoment */

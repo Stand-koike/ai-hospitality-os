@@ -6,6 +6,7 @@ import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
 import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
+import { countUnlinkReviewItems } from "@/lib/guests/unlink-review-count";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
   buildRecognitionBriefMetrics,
@@ -36,6 +37,7 @@ export type BriefRow = {
   repeatPrepAvailable: boolean;
   primaryHref: string;
   safetyLines: string[];
+  unlinkReviewCount: number;
 };
 
 export type TodaysBrief = {
@@ -82,6 +84,7 @@ function toBriefRow(r: Reservation): BriefRow {
     repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
     safetyLines: safetyHighlightLines(guestId),
+    unlinkReviewCount: guestId ? countUnlinkReviewItems(guestId) : 0,
   };
 }
 

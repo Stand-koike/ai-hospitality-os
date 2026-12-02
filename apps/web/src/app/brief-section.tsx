@@ -52,6 +52,14 @@ function BriefList({
                     リピート準備
                   </span>
                 )}
+                {row.unlinkReviewCount > 0 && row.guestId && (
+                  <Link
+                    href={`/guests/${row.guestId}`}
+                    className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-950"
+                  >
+                    解除後レビュー {row.unlinkReviewCount}
+                  </Link>
+                )}
               </div>
               <p className="mt-1 text-xs text-zinc-500">
                 {row.checkInDate} – {row.checkOutDate}

@@ -14,7 +14,7 @@ import {
   isSafetyMoment,
   safetyLineForFreeMemo,
   unlinkReviewDisplay,
-  unlinkReviewLineForTimeline,
+  unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
@@ -127,7 +127,13 @@ export function draftPrepRules(
   const mergedAnniversary = new Set<string>();
 
   for (const line of splitReservationNoteLines(reservation?.notes ?? null)) {
-    const ann = tripMoments.find((t) => line.includes(t.summary.slice(0, 6)));
+    const ann = tripMoments.find((t) => {
+      const head = t.summary.slice(0, 8);
+      if (line.includes(head)) return true;
+      const key = head.replace(/\s/g, "");
+      const lineKey = line.replace(/\s/g, "");
+      return key.length >= 3 && lineKey.includes(key);
+    });
     if (ann) {
       mergedAnniversary.add(ann.id);
       items.push({
@@ -163,14 +169,16 @@ export function draftPrepRules(
 
   for (const t of listTimelineForGuest(guestId)) {
     const body = t.body.trim();
-    if (body.length < 4) continue;
+    if (body.length < 4 || t.visibility === "hidden") continue;
     if (t.unlinkReview === 1) {
+      const d = unlinkReviewDisplayForTimelineBody(body);
+      const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
       items.push({
-        label: `${unlinkReviewLineForTimeline(body)} — 厨房・客室に必ず伝える`,
+        label: `${d.prepLabel}${kitchen}`,
         sourceMomentId: t.id,
         sourceExcerpt: attribution(t.createdBy, t.occurredAt),
         sortOrder: order++,
-        tier: "safety",
+        tier: d.tier === "neutral" ? "timeline" : "safety",
       });
       continue;
     }
@@ -194,12 +202,27 @@ export function draftPrepRules(
     });
   }
 
+  const party = getPartyByReservationId(reservationId);
+  const partyCollapsed = Boolean(party && party.childrenCount > 0);
+  const collapsedCompanionIds = new Set<string>();
+  if (partyCollapsed) {
+    for (const m of allMoments) {
+      if (
+        m.categoryId === "companions" ||
+        /ベビーベッド|取り分け|ストローカップ|同行メモ/.test(m.summary)
+      ) {
+        collapsedCompanionIds.add(m.id);
+      }
+    }
+  }
+
   const primaryPool: PrepRuleDraft[] = [];
 
   const safetyIds = new Set(listSafetyMoments(guestId).map((m) => m.id));
 
   for (const m of listAvoidDislikeMoments(guestId)) {
     if (safetyIds.has(m.id)) continue;
+    if (m.unlinkReview === 1) continue;
     const food = extractAvoidFoodLabel(m.summary);
     primaryPool.push({
       label: `提供で「${food}」を出さない`,
@@ -211,6 +234,7 @@ export function draftPrepRules(
   }
 
   for (const m of all) {
+    if (partyCollapsed && collapsedCompanionIds.has(m.id)) continue;
     if (isSafetyMoment(m) || allergySuspectLine(m)) continue;
     if (
       m.categoryId === "food_drink" ||
@@ -244,7 +268,7 @@ export function draftPrepRules(
         tier: "primary",
       });
     }
-    if (m.categoryId === "companions") {
+    if (m.categoryId === "companions" && !partyCollapsed) {
       const dated = formatFacilityDateTime(m.occurredAt);
       primaryPool.push({
         label: `同行メモ（${dated}）: ${m.summary}`,
@@ -286,16 +310,15 @@ export function draftPrepRules(
     }
   }
 
-  const party = getPartyByReservationId(reservationId);
-  if (party && party.childrenCount > 0) {
+  if (partyCollapsed && party) {
     const dated = formatFacilityDateTime(new Date().toISOString());
     const cribNote = all.find((m) =>
-      /ベビーベッド|子ども|取り分け|同行/.test(m.summary),
+      /ベビーベッド|取り分け|ストローカップ|同行/.test(m.summary),
     );
     const bits = [`子ども${party.childrenCount}名`];
     if (cribNote) bits.push(cribNote.summary.slice(0, 32));
-  items.push({
-      label: `今回の同行構成を確認（${bits.join(" · ")}）`,
+    items.push({
+      label: `今回の同行構成を確認（${bits.join(" · ")} · ${dated}）`,
       sourceMomentId: cribNote?.id ?? RESERVATION_NOTE_SOURCE,
       sourceExcerpt: dated,
       sortOrder: order++,

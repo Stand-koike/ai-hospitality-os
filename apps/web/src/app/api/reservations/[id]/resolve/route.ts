@@ -55,8 +55,8 @@ export async function POST(request: Request, { params }: Params) {
 
   try {
     if (body.action === "unlink") {
-      unlinkReservationFromGuest(id, staff);
-      return Response.json({ ok: true });
+      const out = unlinkReservationFromGuest(id, staff);
+      return Response.json(out);
     }
     if (body.action === "defer") {
       deferRecognition(id, staff);

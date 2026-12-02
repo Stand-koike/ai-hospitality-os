@@ -10,33 +10,15 @@ import { getDb } from "@/db/client";
 import { guestMoments } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { setMomentHidden, setMomentUnlinkReview } from "@/lib/repositories/moments";
-import { listReservations } from "@/lib/repositories/reservations";
+import { wouldBeSafetyMoment } from "@/lib/moments/safety";
+import { lastUnlinkedReservationIdForGuest } from "@/lib/resolution/last-unlink-reservation";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string; momentId: string }> };
 
-function decisionReservationId(
-  guestId: string,
-  momentRelated: string | null,
-) {
-  const unlinked = listDecisionUnlinkReservationId(guestId);
-  if (unlinked) return unlinked;
-  return (
-    momentRelated ??
-    listReservations().find(
-      (r) => r.guestId === guestId && r.guestResolutionStatus === "linked",
-    )?.id ??
-    undefined
-  );
-}
-
-function listDecisionUnlinkReservationId(guestId: string): string | undefined {
-  const linked = listReservations().filter(
-    (r) => r.guestId === guestId && r.guestResolutionStatus === "linked",
-  );
-  if (linked.length === 1) return linked[0]!.id;
-  return linked[0]?.id;
+function decisionReservationId(guestId: string, momentRelated: string | null) {
+  return lastUnlinkedReservationIdForGuest(guestId) ?? momentRelated ?? undefined;
 }
 
 export async function POST(request: Request, { params }: Params) {
@@ -77,12 +59,6 @@ export async function POST(request: Request, { params }: Params) {
   const reservationId = decisionReservationId(id, moment.relatedReservationId);
 
   if (body.action === "keep") {
-    if (!isStaffAdmin(staff)) {
-      return Response.json(
-        { error: "「残す」は管理者のみ実行できます" },
-        { status: 403 },
-      );
-    }
     setMomentUnlinkReview(momentId, false);
     if (reservationId) {
       appendRepeatMatchDecisionLog({
@@ -96,6 +72,12 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ ok: true });
   }
   if (body.action === "discard") {
+    if (wouldBeSafetyMoment(moment) && !isStaffAdmin(staff)) {
+      return Response.json(
+        { error: "【安全】に相当する記録の「外す」は管理者のみ実行できます" },
+        { status: 403 },
+      );
+    }
     setMomentHidden(momentId, true);
     setMomentUnlinkReview(momentId, false);
     if (reservationId) {

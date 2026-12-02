@@ -3,7 +3,7 @@ import {
   isSafetyMoment,
   safetyLineForFreeMemo,
   unlinkReviewDisplay,
-  unlinkReviewLineForTimeline,
+  unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
 import type { guestMoments } from "@/db/schema";
 
@@ -41,7 +41,8 @@ export function safetyHighlightLines(guestId: string | null | undefined): string
   }
   for (const t of listTimelineForGuest(guestId)) {
     if (t.unlinkReview === 1) {
-      lines.push(unlinkReviewLineForTimeline(t.body));
+      const d = unlinkReviewDisplayForTimelineBody(t.body);
+      if (d.safetyBoxLine) lines.push(d.safetyBoxLine);
     } else {
       const memo = safetyLineForFreeMemo(t.body);
       if (memo) lines.push(memo);

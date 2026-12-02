@@ -36,7 +36,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!checkLoginAllowed(request, staffName, pin)) {
+  if (!checkLoginAllowed(request, staffName)) {
     return Response.json(
       {
         error:
@@ -47,11 +47,11 @@ export async function POST(request: Request) {
   }
 
   if (!validatePin(pin)) {
-    recordLoginFailure(request, staffName, pin);
+    recordLoginFailure(request, staffName);
     return Response.json({ error: "PIN が正しくありません" }, { status: 401 });
   }
 
-  recordLoginSuccess(request, staffName, pin);
+  recordLoginSuccess(request, staffName);
   ensureStaffProfileOnLogin(staffName);
   const token = await createSessionToken({ staffName });
   const response = Response.json({ ok: true });

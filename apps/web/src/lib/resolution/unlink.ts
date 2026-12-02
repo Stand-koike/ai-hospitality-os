@@ -19,6 +19,7 @@ import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
 import { parseLinkSnapshot } from "./link-snapshot";
 import { ResolutionError } from "./errors";
 import { revertGuestFieldsAfterUnlink } from "./guest-restore";
+import { countUnlinkReviewItems } from "@/lib/guests/unlink-review-count";
 import { assertCanUnlinkReservation } from "./unlink-auth";
 
 function linkActiveSince(reservationId: string): string | null {
@@ -176,5 +177,9 @@ export function unlinkReservationFromGuest(
 
   syncRepeatMatchSuggestion(reservationId);
   deleteOrphanGuestIfNeeded(guestId);
-  return { ok: true as const };
+  return {
+    ok: true as const,
+    guestId,
+    reviewCount: countUnlinkReviewItems(guestId),
+  };
 }

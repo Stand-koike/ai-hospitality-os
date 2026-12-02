@@ -13,12 +13,14 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
   const [body, setBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveHint, setSaveHint] = useState<string | null>(null);
 
   async function submit() {
     const trimmed = body.trim();
     if (!trimmed) return;
     setLoading(true);
     setError(null);
+    setSaveHint(null);
     const res = await fetch(`/api/guests/${guestId}/timeline`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -27,12 +29,13 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
         relatedReservationId: relatedReservationId ?? undefined,
       }),
     });
-    const data = await res.json();
+    const data = (await res.json()) as { error?: string; saveHint?: string | null };
     setLoading(false);
     if (!res.ok) {
       setError(data.error ?? "保存に失敗しました");
       return;
     }
+    if (data.saveHint) setSaveHint(data.saveHint);
     setBody("");
     router.refresh();
   }
@@ -58,6 +61,11 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
       >
         {loading ? "保存中…" : "記録タイムラインに追記"}
       </button>
+      {saveHint && (
+        <p className="mt-2 text-sm text-amber-900" role="status">
+          {saveHint}
+        </p>
+      )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   );

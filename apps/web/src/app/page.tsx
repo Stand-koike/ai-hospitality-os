@@ -11,10 +11,19 @@ import { BriefSections } from "./brief-section";
 
 export { dynamic };
 
-type HomeProps = { searchParams: Promise<{ notice?: string }> };
+type HomeProps = {
+  searchParams: Promise<{
+    notice?: string;
+    guestId?: string;
+    review?: string;
+  }>;
+};
 
 export default async function HomePage({ searchParams }: HomeProps) {
-  const notice = (await searchParams).notice;
+  const sp = await searchParams;
+  const notice = sp.notice;
+  const reviewGuestId = sp.guestId;
+  const reviewCount = sp.review ? Number(sp.review) : 0;
   const brief = buildTodaysBrief();
   const session = await getSessionFromCookies();
   const staffName = staffLabelFromSession(session);
@@ -35,7 +44,19 @@ export default async function HomePage({ searchParams }: HomeProps) {
           className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
           role="status"
         >
-          紐付けを外しました
+          紐付けを外しました。
+          {reviewCount > 0 && reviewGuestId ? (
+            <>
+              {" "}
+              要確認の記録が {reviewCount} 件あります。{" "}
+              <Link
+                className="font-medium text-emerald-950 underline"
+                href={`/guests/${reviewGuestId}`}
+              >
+                お客様ページで確認
+              </Link>
+            </>
+          ) : null}
         </p>
       )}
       <BriefSections brief={brief} unreadCount={unreadCount} />

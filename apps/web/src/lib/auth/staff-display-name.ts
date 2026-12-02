@@ -1,20 +1,37 @@
 import { isAuthBypassed } from "./config";
 import { normalizeStaffDisplayName } from "./staff-name-normalize";
 
-const FORBIDDEN_LABELS = new Set([
+function normalizeForBanCheck(name: string): string {
+  return name
+    .normalize("NFKC")
+    .replace(/[（()）\[\]［］【】]/gu, "")
+    .replace(/[\s\u3000]/gu, "")
+    .replace(/\d+$/u, "")
+    .toLowerCase();
+}
+
+const FORBIDDEN_CANONICAL = new Set([
   "スタッフ",
-  "（未入力）",
-  "(未入力)",
+  "staff",
   "未入力",
+  "(未入力)",
+  "（未入力）",
+  "未設定",
+  "匿名",
+  "null",
+  "undefined",
 ]);
 
 export function isUsableStaffDisplayName(name: string | undefined | null): boolean {
-  const nf = normalizeStaffDisplayName(name ?? "");
-  if (nf.length < 1) return false;
+  const raw = (name ?? "").trim();
+  if (!raw) return false;
+  const nf = normalizeStaffDisplayName(raw);
+  const canon = normalizeForBanCheck(raw);
   if (isAuthBypassed() && nf === "検証用スタッフ") return true;
-  if (FORBIDDEN_LABELS.has(nf)) return false;
-  if (/^[（(]未入力[）)]$/.test(nf) || nf === "未入力") return false;
-  return true;
+  if (FORBIDDEN_CANONICAL.has(canon)) return false;
+  if (FORBIDDEN_CANONICAL.has(normalizeForBanCheck(nf))) return false;
+  if (/^(未|未入)/u.test(canon) && canon.includes("入力")) return false;
+  return canon.length >= 1;
 }
 
 export function assertUsableStaffDisplayName(name: string | undefined | null): string {
