@@ -28,6 +28,7 @@ function collectContext(guestId: string): AiContext | null {
   if (!summary) return null;
 
   const timeline = listTimelineForGuest(guestId)
+    .filter((e) => e.unlinkReview === 0 && e.visibility !== "hidden")
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
     .slice(0, 8)
     .map((e) => e.body.trim())

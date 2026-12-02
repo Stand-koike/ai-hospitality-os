@@ -1,8 +1,11 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const url = new URL(request.url);
   const guestName = url.searchParams.get("guestName") ?? "";
   const guestNameKana = url.searchParams.get("guestNameKana") ?? "";

@@ -14,6 +14,7 @@ import { isProxyReservation } from "@/lib/guests/display-name";
 import {
   preferPrimaryDuplicateGuestId,
   resolutionSameNameWarningLine,
+  safetyPeerWarningForLink,
 } from "@/lib/resolution/duplicate-guest-hints";
 import { candidateCardExtras } from "@/lib/resolution/candidate-card-meta";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
@@ -141,8 +142,14 @@ export default async function ResolutionDetailPage({ params }: Props) {
       )}
       {nameWarnings.length > 0 &&
         (() => {
+          const warnForUi =
+            sameNameWarn && !sameNameWarn.includes("連絡先が異なる")
+              ? nameWarnings.filter(
+                  (w) => w.reason !== "contact_match_different_name",
+                )
+              : nameWarnings;
           const { dangerLines, similarGroups } =
-            partitionNameWarnings(nameWarnings);
+            partitionNameWarnings(warnForUi);
           const title = nameWarningsSectionTitle(nameWarnings);
           return (
             <>
@@ -240,6 +247,10 @@ export default async function ResolutionDetailPage({ params }: Props) {
                   guestDisplayName={c.displayName}
                   bookerName={reservation.bookerName}
                   requireDeliberateConfirm={c.requireDeliberateConfirm}
+                  safetyPeerWarning={safetyPeerWarningForLink(
+                    c.guestId,
+                    candidates.map((x) => x.guestId),
+                  )}
                 />
               </li>
             ))}

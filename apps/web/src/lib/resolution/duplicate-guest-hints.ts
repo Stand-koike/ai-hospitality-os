@@ -153,3 +153,15 @@ export function preferPrimaryDuplicateGuestId(
   }
   return best?.id ?? null;
 }
+
+export function safetyPeerWarningForLink(
+  candidateGuestId: string,
+  candidateIds: string[],
+): string | null {
+  if (listSafetyMoments(candidateGuestId).length > 0) return null;
+  const peer = candidateIds.find(
+    (id) => id !== candidateGuestId && listSafetyMoments(id).length > 0,
+  );
+  if (!peer) return null;
+  return "ほかの同名候補に【安全】記録があります。この方で合っていますか？";
+}

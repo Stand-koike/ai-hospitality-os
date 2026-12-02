@@ -1,5 +1,5 @@
 import type { reservations } from "@/db/schema";
-import { getGuestById } from "@/lib/repositories/guests";
+import { getGuestById, listGuests } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
 import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
@@ -40,6 +40,12 @@ export type BriefRow = {
   unlinkReviewCount: number;
 };
 
+export type UnlinkReviewBriefGuest = {
+  guestId: string;
+  displayName: string;
+  count: number;
+};
+
 export type TodaysBrief = {
   date: string;
   unresolvedCount: number;
@@ -49,6 +55,7 @@ export type TodaysBrief = {
   pendingHandoffs: HandoffAlertRow[];
   recognitionMetrics: RecognitionBriefMetrics;
   pendingRepeatMatches: PendingRepeatMatchBriefRow[];
+  unlinkReviewGuests: UnlinkReviewBriefGuest[];
 };
 
 function toBriefRow(r: Reservation): BriefRow {
@@ -123,6 +130,15 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     inHouse.map((r) => r.guestId).filter(Boolean),
   ).size;
 
+  const unlinkReviewGuests = listGuests()
+    .map((g) => ({
+      guestId: g.id,
+      displayName: g.displayName,
+      count: countUnlinkReviewItems(g.id),
+    }))
+    .filter((g) => g.count > 0)
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "ja"));
+
   return {
     date: today,
     unresolvedCount,
@@ -132,5 +148,6 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     pendingHandoffs: buildHandoffAlerts(),
     recognitionMetrics: buildRecognitionBriefMetrics(today),
     pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),
+    unlinkReviewGuests,
   };
 }

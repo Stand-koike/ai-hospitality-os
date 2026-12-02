@@ -1,3 +1,4 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { manualToCanonicalRow, type ManualReservationInput } from "@/lib/import/manual-to-canonical";
 import { importCanonicalRows } from "@/lib/import/run-import";
 import { validateCanonicalFields } from "@/lib/import/validate";
@@ -6,6 +7,8 @@ import { countUnresolvedReservations } from "@/lib/repositories/reservations";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const auth = await enforceApiSession(request);
+  if (auth instanceof Response) return auth;
   const body = (await request.json()) as ManualReservationInput;
   const raw = manualToCanonicalRow(body);
   const validated = validateCanonicalFields(raw);

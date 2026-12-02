@@ -10,7 +10,7 @@ import { getDb } from "@/db/client";
 import { guestMoments } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { setMomentHidden, setMomentUnlinkReview } from "@/lib/repositories/moments";
-import { wouldBeSafetyMoment } from "@/lib/moments/safety";
+import { discardRequiresAdmin } from "@/lib/moments/safety";
 import { lastUnlinkedReservationIdForGuest } from "@/lib/resolution/last-unlink-reservation";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +72,7 @@ export async function POST(request: Request, { params }: Params) {
     return Response.json({ ok: true });
   }
   if (body.action === "discard") {
-    if (wouldBeSafetyMoment(moment) && !isStaffAdmin(staff)) {
+    if (discardRequiresAdmin(moment) && !isStaffAdmin(staff)) {
       return Response.json(
         { error: "【安全】に相当する記録の「外す」は管理者のみ実行できます" },
         { status: 403 },

@@ -1,9 +1,12 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { importCsvText } from "@/lib/import/import-csv";
 import { countUnresolvedReservations } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const contentType = request.headers.get("content-type") ?? "";
   let csvText: string;
 

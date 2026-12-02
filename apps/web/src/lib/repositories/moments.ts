@@ -147,6 +147,7 @@ export function latestMomentsByCategory(guestId: string) {
   const all = listMomentsForGuest(guestId);
   const map = new Map<MomentCategoryId, (typeof all)[0]>();
   for (const m of all) {
+    if (m.unlinkReview === 1 || m.visibility !== "normal") continue;
     if (!map.has(m.categoryId)) {
       map.set(m.categoryId, m);
     }

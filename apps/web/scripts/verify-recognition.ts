@@ -28,6 +28,7 @@ import {
   unlinkReviewLineForMoment,
   wouldBeSafetyMoment,
   recordHasSevereCooccurrence,
+  discardRequiresAdmin,
 } from "../src/lib/moments/safety";
 import { normalizeSafetyText } from "../src/lib/moments/safety-text";
 import { relatedReservationIdForCapture } from "../src/lib/guests/capture-related-reservation";
@@ -35,6 +36,7 @@ import {
   candidateDistinguishLine,
   preferPrimaryDuplicateGuestId,
   resolutionSameNameWarningLine,
+  safetyPeerWarningForLink,
 } from "../src/lib/resolution/duplicate-guest-hints";
 import { assertCanUnlinkReservation } from "../src/lib/resolution/unlink-auth";
 import { ResolutionError } from "../src/lib/resolution/errors";
@@ -1091,8 +1093,8 @@ async function main() {
   assert(Boolean(reviewLine?.includes("紐付け解除後")), "r9-3 review line");
   const prep = draftPrepRules(inWinGuest.id, winRes.id);
   assert(
-    prep.some((p) => p.label.includes("紐付け解除後")),
-    "r9-3 prep shows unlink review",
+    !prep.some((p) => p.label.includes("リンク中の好みメモ")),
+    "r9-3 neutral unlink not on prep",
   );
   setMomentHidden(inWinMom.id, true);
   setMomentUnlinkReview(inWinMom.id, false);
@@ -1257,6 +1259,166 @@ async function main() {
     !checkLoginAllowed(loginReq, "ロックテスト"),
     "r10-d11 success other name does not clear victim bucket",
   );
+
+  const savedBypass = process.env.LAN_AI_AUTH_DISABLED;
+  delete process.env.LAN_AI_AUTH_DISABLED;
+  delete process.env.VERIFY_SESSION_STAFF;
+  const probeHdr = { "x-auth-probe": "1" };
+  const { enforceApiSession } = await import("../src/lib/auth/enforce-api-session");
+  const { GET: apiGuests } = await import("../src/app/api/guests/route");
+  const { GET: apiBrief } = await import("../src/app/api/brief/today/route");
+  const { GET: apiRes } = await import("../src/app/api/reservations/route");
+  const { POST: apiImport } = await import("../src/app/api/import/manual/route");
+  assert(
+    (await enforceApiSession(
+      new Request("http://verify.local/api/guests", { headers: probeHdr }),
+    )) instanceof Response,
+    "r11-m1 enforce no cookie",
+  );
+  const gRes = await apiGuests(
+    new Request("http://verify.local/api/guests", { headers: probeHdr }),
+  );
+  assert(gRes.status === 401, "r11-m1 guests api no session");
+  const bRes = await apiBrief(
+    new Request("http://verify.local/api/brief/today", { headers: probeHdr }),
+  );
+  assert(bRes.status === 401, "r11-m1 brief api no session");
+  const rRes = await apiRes(
+    new Request("http://verify.local/api/reservations", { headers: probeHdr }),
+  );
+  assert(rRes.status === 401, "r11-m1 reservations api no session");
+  const iRes = await apiImport(
+    new Request("http://verify.local/api/import/manual", {
+      method: "POST",
+      headers: { ...probeHdr, "content-type": "application/json" },
+      body: "{}",
+    }),
+  );
+  assert(iRes.status === 401, "r11-m1 import manual no session");
+  if (savedBypass) process.env.LAN_AI_AUTH_DISABLED = savedBypass;
+
+  const suspectDiscard = createGuestMoment({
+    guestId: inWinGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "そばアレルギー（重度）",
+    createdBy: "テスト",
+  });
+  setMomentUnlinkReview(suspectDiscard.id, true);
+  assert(discardRequiresAdmin(suspectDiscard), "r11-m2 avoid severe discard admin");
+  process.env.VERIFY_SESSION_STAFF = "一般担当";
+  process.env.VERIFY_SESSION_SID = "verify-session-sid";
+  const { POST: unlinkReviewPost } = await import(
+    "../src/app/api/guests/[id]/moments/[momentId]/unlink-review/route"
+  );
+  const discardRes = await unlinkReviewPost(
+    new Request("http://verify.local", {
+      method: "POST",
+      body: JSON.stringify({ action: "discard" }),
+    }),
+    { params: Promise.resolve({ id: inWinGuest.id, momentId: suspectDiscard.id }) },
+  );
+  assert(discardRes.status === 403, "r11-m2 discard non-admin 403");
+  delete process.env.VERIFY_SESSION_STAFF;
+
+  for (const text of [
+    "甲殻類NG（重症）",
+    "カニは重度",
+    "えび重症",
+    "そばアレルギー（重度）",
+  ]) {
+    assert(
+      wouldBeSafetyMoment(
+        safetyGuest("R11-M3", "avoid_dislikes", text),
+      ),
+      `r11-m3 severe ${text.slice(0, 8)}`,
+    );
+  }
+  assert(
+    !wouldBeSafetyMoment(
+      safetyGuest("R11-M3b", "food_drink", "エビが好き。以前重度の腰痛"),
+    ),
+    "r11-m3 not back pain",
+  );
+  assert(
+    !wouldBeSafetyMoment(safetyGuest("R11-M3c", "food_drink", "そば好き")),
+    "r11-m3 soba like",
+  );
+  assert(
+    !isSafetyMoment(
+      safetyGuest("R11-4", "avoid_dislikes", "カニは食べられない（本人の好み）"),
+    ),
+    "r11-4 preference crab",
+  );
+  assert(
+    saveHintForText("カニは食べられない（本人の好み）") === null,
+    "r11-4 no hint preference",
+  );
+  const suspectOrig = allergySuspectLine(
+    safetyGuest("R11-5", "avoid_dislikes", "そばアレルギーあり"),
+  );
+  assert(
+    Boolean(suspectOrig?.includes("そばアレルギーあり")),
+    "r11-5 original display",
+  );
+  assert(
+    saveHintAllergyCategory({
+      categoryId: "other_notable",
+      summary: "アレルギーはない",
+    }) === null,
+    "r11-6 negation no hint",
+  );
+  const sevDispR11 = unlinkReviewDisplay({
+    ...createGuestMoment({
+      guestId: inWinGuest.id,
+      categoryId: "health_allergy",
+      summary: "エビ重度",
+      createdBy: "テスト",
+    }),
+    unlinkReview: 1,
+  });
+  assert(
+    Boolean(sevDispR11?.safetyBoxLine?.startsWith("要確認（紐付け解除後）【安全】")),
+    "r11-7 unlink heading order",
+  );
+  const briefUnlink = buildTodaysBrief(today);
+  assert(
+    briefUnlink.unlinkReviewGuests.some((g) => g.count > 0),
+    "r11-8 brief persistent unlink guests",
+  );
+  const prepNeutral = draftPrepRules(inWinGuest.id, winRes.id);
+  assert(
+    !prepNeutral.some((p) => p.label.includes("日本酒が好き")),
+    "r11-9 neutral off prep",
+  );
+  delete process.env.LAN_AI_AUTH_DISABLED;
+  assert(!isUsableStaffDisplayName("検証用スタッフ"), "r11-11 verify staff banned");
+  assert(!isUsableStaffDisplayName("スタ\u200bッフ"), "r11-11 zwsp staff");
+  assert(!isUsableStaffDisplayName("system"), "r11-11 system banned");
+  if (savedBypass) process.env.LAN_AI_AUTH_DISABLED = savedBypass;
+
+  const safeA = createGuest({ displayName: "安全A" });
+  const safeB = createGuest({ displayName: "安全B" });
+  createGuestMoment({
+    guestId: safeB.id,
+    categoryId: "health_allergy",
+    summary: "卵アレルギー",
+    createdBy: "テスト",
+  });
+  assert(
+    Boolean(safetyPeerWarningForLink(safeA.id, [safeA.id, safeB.id])),
+    "r11-12 safety peer warning",
+  );
+
+  const victimIp = new Request("http://verify.local/api/auth/login", {
+    headers: { "x-forwarded-for": "10.88.0.99" },
+  });
+  const legitIp = new Request("http://verify.local/api/auth/login", {
+    headers: { "x-forwarded-for": "10.88.0.100" },
+  });
+  for (let i = 0; i < 80; i++) {
+    recordLoginFailure(victimIp, "attacker");
+  }
+  assert(checkLoginAllowed(legitIp, "正当担当"), "r11-13 legit not blocked by global");
 
   console.log("verify-recognition: ok");
 }

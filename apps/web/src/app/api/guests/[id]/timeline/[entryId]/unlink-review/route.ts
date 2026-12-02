@@ -9,7 +9,7 @@ import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getDb } from "@/db/client";
 import { timelineEntries } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { wouldBeSafetyMoment } from "@/lib/moments/safety";
+import { discardRequiresAdmin } from "@/lib/moments/safety";
 import { lastUnlinkedReservationIdForGuest } from "@/lib/resolution/last-unlink-reservation";
 
 export const dynamic = "force-dynamic";
@@ -59,19 +59,7 @@ export async function POST(request: Request, { params }: Params) {
     categoryId: "other_notable" as const,
     summary: entry.body,
     visibility: "normal" as const,
-    unlinkReview: 0,
     subjectWho: null,
-    guestId: id,
-    id: entryId,
-    detail: null,
-    presetKey: null,
-    occurredAt: entry.occurredAt,
-    recordedAt: entry.recordedAt,
-    createdBy: entry.createdBy,
-    relatedReservationId: entry.relatedReservationId,
-    relatedStayId: null,
-    supersedesMomentId: null,
-    createdOrigin: "staff" as const,
   };
 
   if (body.action === "keep") {
@@ -93,7 +81,7 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   if (body.action === "discard") {
-    if (wouldBeSafetyMoment(severePseudo) && !isStaffAdmin(staff)) {
+    if (discardRequiresAdmin(severePseudo) && !isStaffAdmin(staff)) {
       return Response.json(
         { error: "【安全】に相当するメモの「外す」は管理者のみ実行できます" },
         { status: 403 },
@@ -117,7 +105,31 @@ export async function POST(request: Request, { params }: Params) {
   }
 
   if (body.action === "restore") {
-    return Response.json({ error: "タイムラインは復元対象外です" }, { status: 400 });
+    if (entry.visibility !== "hidden") {
+      return Response.json({ error: "非表示のメモのみ復元できます" }, { status: 400 });
+    }
+    const actor = entry.createdBy?.trim() || "";
+    if (actor && actor !== staff && !isStaffAdmin(staff)) {
+      return Response.json(
+        { error: "元に戻すのは記録した本人か管理者のみです" },
+        { status: 403 },
+      );
+    }
+    getDb()
+      .update(timelineEntries)
+      .set({ unlinkReview: 1, visibility: "normal" })
+      .where(eq(timelineEntries.id, entryId))
+      .run();
+    if (reservationId) {
+      appendRepeatMatchDecisionLog({
+        reservationId,
+        candidateGuestId: id,
+        action: "moment_restored",
+        decidedBy: staff,
+        detail: { timelineId: entryId, summary: entry.body },
+      });
+    }
+    return Response.json({ ok: true });
   }
 
   return Response.json({ error: "action が必要です" }, { status: 400 });

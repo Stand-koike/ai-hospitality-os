@@ -35,6 +35,9 @@ const SEVERE_NEGATION =
 const FOOD_ALLERGY_CTX =
   /あれるぎー|えぴ|あなふぃ|甲殻|そば|さば|サバ|卵|たまご|牛乳|ぎゅうにゅう|小麦|こむぎ|なっつ|ぴーなっつ|かに|えび|くるみ|乳製品|ちーず|落花生|ピーナッツ|ごま|大豆|果物/u;
 
+const NON_ALLERGY_SEVERE_TOPIC =
+  /腰痛|難聴|持病|入院|手術|癌|がん|糖尿病|高血圧/u;
+
 /** 生もの等・症状なしの通常苦手（要確認にしない） */
 const RAW_AVOID_WITHOUT_SYMPTOM =
   /^生ものは食べられない|^なまものは食べられない/u;
@@ -92,6 +95,14 @@ export function recordHasSevereCooccurrence(normalizedFull: string): boolean {
   const hasFood = FOOD_ALLERGY_CTX.test(normalizedFull);
   const hasSevere = sentenceHasSevereContext(normalizedFull);
   if (hasFood && hasSevere) return true;
+  const parts = normalizedFull.split(/[。、\n]/);
+  for (const part of parts) {
+    const p = part.trim();
+    if (!p) continue;
+    if (/(重度|重症|severe)/u.test(p) && FOOD_ALLERGY_CTX.test(p)) {
+      if (!NON_ALLERGY_SEVERE_TOPIC.test(p)) return true;
+    }
+  }
   return FOOD_SEVERE_AVOID.test(normalizedFull);
 }
 
@@ -105,7 +116,10 @@ export function hasSevereSafetyMarkers(summary: string): boolean {
 /** 全文が否定のみ（例: アレルギーなし / ○○アレルギーはない） */
 export function isExactAllergyNegationOnly(summary: string): boolean {
   const n = norm(summary);
-  if (/^あれるぎー(なし|ない|無し)\.?$/u.test(n)) return true;
+  if (/^あれるぎー(なし|ない|無し|はない|ではない|ではありません)\.?$/u.test(n)) {
+    return true;
+  }
+  if (/^(なし|ない|無し)\.?$/u.test(n)) return false;
   const m = n.match(/^(.+?)あれるぎー(はない|ではない|ではありません|ない|無し)\.?$/u);
   if (!m) return false;
   const head = m[1].replace(/[（()）\s、。・]/gu, "").trim();
@@ -120,30 +134,25 @@ export function isExactAllergyNegationOnly(summary: string): boolean {
   return true;
 }
 
-/** 否定句を除いた残りの文（重複行を出さない） */
+/** 否定句を除いた残りの文（表示・照合とも原文の字形を維持） */
 export function effectiveSummaryAfterAllergyNegation(summary: string): string {
   const s = summary.trim();
-  const n = norm(s);
-  const patterns = [
-    /^(.+?)あれるぎー(ではない|ではありません|ではなく|はない|じゃない)(?:が|けど|けれど|、|。|\.|\s|$)(.*)$/u,
-    /^(.+?)はあれるぎー(ではない|ではありません)(?:が|けど|、|。|\.|\s|$)(.*)$/u,
-    /[（(][^）)]*あれるぎー[^）)]*ではない[^）)]*[）)]/gu,
+  if (isExactAllergyNegationOnly(s)) return "";
+  const tailPatterns = [
+    /^.+?アレルギー(?:ではない|ではありません|ではなく|はない|じゃない)(?:が|けど|けれど|、|。|\.|\s+)(.+)$/u,
+    /^.+?はアレルギー(?:ではない|ではありません)(?:が|けど|、|。|\.|\s+)(.+)$/u,
   ];
-  let out = n;
-  for (const re of patterns) {
-    if (re.global) {
-      out = out.replace(re, "").trim();
-      continue;
-    }
-    const m = out.match(re);
-    if (m) {
-      const rest = (m[3] ?? m[2] ?? "").trim();
-      out = rest.length >= 2 ? rest : out;
-    }
+  for (const re of tailPatterns) {
+    const m = s.match(re);
+    if (m?.[1]?.trim() && m[1].trim().length >= 2) return m[1].trim();
   }
-  if (/あれるぎー(ではない|ではありません|ではなく|はない)\.?$/u.test(out)) return "";
-  if (out === n) return out.replace(/^[、。\s]+/, "").trim() || s;
-  return out.replace(/^[、。\s]+/, "").trim() || s;
+  const stripped = s.replace(
+    /[（(][^）)]*アレルギー[^）)]*(ではない|ではありません)[^）)]*[）)]/gu,
+    "",
+  ).trim();
+  if (stripped.length >= 2 && stripped !== s) return stripped;
+  if (/アレルギー(ではない|ではありません|ではなく|はない)\.?$/u.test(s)) return "";
+  return s;
 }
 
 export function isPreferenceOnlySummary(summary: string): boolean {
@@ -178,6 +187,7 @@ function isSuspectMomentBody(
   if (m.categoryId === "health_allergy") return false;
   if (m.visibility !== "normal") return false;
   const s = m.summary.trim();
+  if (isExactAllergyNegationOnly(s)) return false;
   if (isPreferenceOnlySummary(s)) return false;
   if (wouldBeSafetyMomentCore(m)) return false;
   const eff = effectiveSummaryAfterAllergyNegation(s);
@@ -207,12 +217,16 @@ function wouldBeSafetyMomentCore(
 ): boolean {
   if (m.visibility !== "normal") return false;
   const s = m.summary.trim();
+  if (isPreferenceOnlySummary(s)) return false;
+  if (isExactAllergyNegationOnly(s)) return false;
   const n = norm(s);
   if (hasSevereSafetyMarkers(s) || recordHasSevereCooccurrence(n)) return true;
-  if (isPreferenceOnlySummary(s)) return false;
-  const eff = effectiveSummaryAfterAllergyNegation(s);
-  if (isExactAllergyNegationOnly(eff) || isExactAllergyNegationOnly(s)) return false;
-  if (m.categoryId === "health_allergy") return true;
+  if (m.categoryId === "health_allergy") {
+    if (/アレルギー(ではない|ではありません|はない|じゃない|無し)/u.test(s)) {
+      return hasSevereSafetyMarkers(s) || recordHasSevereCooccurrence(n);
+    }
+    return true;
+  }
   return false;
 }
 
@@ -236,10 +250,9 @@ export function allergySuspectLine(m: Moment): string | null {
   if (isSafetyMoment(m)) return null;
   const s = m.summary.trim();
   if (!isSuspectMomentBody(m)) return null;
-  const eff = effectiveSummaryAfterAllergyNegation(s);
-  const body = eff.length >= 2 ? eff : s;
   const prefix = safetySubjectPrefix({ subjectWho: m.subjectWho });
-  return `要確認: アレルギーの可能性 — ${prefix}${body}`;
+  const body = effectiveSummaryAfterAllergyNegation(s);
+  return `要確認: アレルギーの可能性 — ${prefix}${body || s}`;
 }
 
 export function safetyLineForFreeMemo(body: string): string | null {
@@ -272,7 +285,7 @@ export function unlinkReviewDisplay(m: Moment): UnlinkReviewDisplay | null {
   const pseudo = { ...m, unlinkReview: 0 };
 
   if (wouldBeSafetyMoment(pseudo)) {
-    const safetyBoxLine = `【安全】（紐付け解除後・要確認）${prefix}${original}`;
+    const safetyBoxLine = `要確認（紐付け解除後）【安全】${prefix}${original}`;
     return {
       tier: "severe_safety",
       prepLabel: safetyBoxLine,
@@ -282,9 +295,7 @@ export function unlinkReviewDisplay(m: Moment): UnlinkReviewDisplay | null {
   }
 
   if (isSuspectMomentBody(pseudo)) {
-    const eff = effectiveSummaryAfterAllergyNegation(original);
-    const body = eff.length >= 2 ? eff : original;
-    const safetyBoxLine = `要確認（紐付け解除後）: ${prefix}${body}`;
+    const safetyBoxLine = `要確認（紐付け解除後）: ${prefix}${original}`;
     return {
       tier: "suspect",
       prepLabel: safetyBoxLine,
@@ -381,7 +392,28 @@ export function momentHasFormalSafetyRow(m: Moment): boolean {
   return isSafetyMoment(m);
 }
 
+export function discardRequiresAdmin(
+  input: Pick<Moment, "categoryId" | "summary" | "visibility" | "subjectWho">,
+): boolean {
+  if (input.categoryId === "health_allergy" && !isExactAllergyNegationOnly(input.summary)) {
+    return true;
+  }
+  const pseudo = {
+    ...input,
+    categoryId: input.categoryId,
+    summary: input.summary,
+    visibility: "normal",
+    unlinkReview: 0,
+    subjectWho: input.subjectWho ?? null,
+  } as Moment;
+  if (wouldBeSafetyMoment(pseudo)) return true;
+  if (allergySuspectLine(pseudo)) return true;
+  if (safetyLineForFreeMemo(input.summary.trim())) return true;
+  return false;
+}
+
 export function saveHintForText(summary: string): string | null {
+  if (isExactAllergyNegationOnly(summary)) return null;
   const pseudo = {
     categoryId: "other_notable",
     summary,
@@ -398,6 +430,7 @@ export function saveHintForText(summary: string): string | null {
 export function saveHintAllergyCategory(
   m: Pick<Moment, "categoryId" | "summary">,
 ): string | null {
+  if (isExactAllergyNegationOnly(m.summary)) return null;
   if (m.categoryId === "health_allergy") return null;
   const pseudo = {
     ...m,

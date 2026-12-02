@@ -2,6 +2,7 @@ import { AUTH_COOKIE_NAME } from "@/lib/auth/config";
 import {
   checkLoginAllowed,
   clientAddressFromRequest,
+  globalLoginSlowdownMs,
   recordLoginFailure,
   recordLoginSuccess,
 } from "@/lib/auth/login-rate-limit";
@@ -44,6 +45,11 @@ export async function POST(request: Request) {
       },
       { status: 429 },
     );
+  }
+
+  const slowMs = globalLoginSlowdownMs();
+  if (slowMs > 0) {
+    await new Promise((r) => setTimeout(r, Math.min(slowMs, 12_000)));
   }
 
   if (!validatePin(pin)) {

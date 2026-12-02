@@ -66,17 +66,19 @@ function bucketWaitMs(bucket: Bucket | null, now: number): number {
   return Math.max(0, bucket.nextAllowedAt - now);
 }
 
+/** 429 は IP+表示名バケットのみ。グローバルは遅延のみ（他者をブロックしない） */
 export function checkLoginAllowed(
   request: Request,
   staffName: string | null,
 ): boolean {
   const now = Date.now();
   const ipKey = bucketKey(clientAddressFromRequest(request), staffName);
-  const wait = Math.max(
-    bucketWaitMs(readBucket(ipKey), now),
-    bucketWaitMs(readBucket(PIN_BUCKET), now),
-  );
-  return wait <= 0;
+  return bucketWaitMs(readBucket(ipKey), now) <= 0;
+}
+
+export function globalLoginSlowdownMs(): number {
+  const g = readBucket(PIN_BUCKET);
+  return bucketWaitMs(g, Date.now());
 }
 
 export function recordLoginFailure(

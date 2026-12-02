@@ -109,6 +109,22 @@ export function BriefSections({
 }) {
   return (
     <div className="flex flex-col gap-6">
+      {brief.unlinkReviewGuests.length > 0 && (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          紐付け解除後の要確認:{" "}
+          {brief.unlinkReviewGuests.map((g, i) => (
+            <span key={g.guestId}>
+              {i > 0 ? "、" : ""}
+              <Link
+                href={`/guests/${g.guestId}`}
+                className="font-medium underline"
+              >
+                {g.displayName}（{g.count}件）
+              </Link>
+            </span>
+          ))}
+        </p>
+      )}
       {brief.pendingHandoffs.length > 0 && (
         <section className="rounded-xl border border-red-200 bg-red-50/50">
           <h2 className="border-b border-red-100 px-4 py-3 font-medium text-red-950">

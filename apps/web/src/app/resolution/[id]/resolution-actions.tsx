@@ -11,6 +11,7 @@ type Props =
       bookerName: string;
       requireDeliberateConfirm?: boolean;
       duplicateHint?: string | null;
+      safetyPeerWarning?: string | null;
     }
   | {
       reservationId: string;
@@ -93,6 +94,9 @@ export function ResolutionActions(props: Props) {
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           <p className="font-medium">確認</p>
           <p className="mt-1">{confirmLabel}</p>
+          {props.mode === "link" && props.safetyPeerWarning && (
+            <p className="mt-2 text-red-900">{props.safetyPeerWarning}</p>
+          )}
           {duplicateHint && (
             <p className="mt-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-red-900">
               {duplicateHint}

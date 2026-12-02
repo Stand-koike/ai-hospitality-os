@@ -9,8 +9,6 @@ const PUBLIC_PATHS = new Set([
   "/api/auth/session",
 ]);
 
-const AUTH_PROBE = "x-auth-probe";
-
 function isPublicPath(pathname: string): boolean {
   if (PUBLIC_PATHS.has(pathname)) return true;
   if (pathname.startsWith("/_next/")) return true;
@@ -26,7 +24,6 @@ async function sessionOk(request: NextRequest): Promise<boolean> {
     const res = await fetch(url, {
       headers: {
         cookie: request.headers.get("cookie") ?? "",
-        [AUTH_PROBE]: "1",
       },
       cache: "no-store",
     });
@@ -38,9 +35,6 @@ async function sessionOk(request: NextRequest): Promise<boolean> {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (request.headers.get(AUTH_PROBE) === "1") {
-    return NextResponse.next();
-  }
   if (isAuthBypassed()) {
     return NextResponse.next();
   }

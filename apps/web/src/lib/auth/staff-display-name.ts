@@ -4,6 +4,7 @@ import { normalizeStaffDisplayName } from "./staff-name-normalize";
 function normalizeForBanCheck(name: string): string {
   return name
     .normalize("NFKC")
+    .replace(/[\u200b-\u200f\u2060\uFEFF]/gu, "")
     .replace(/[（()）\[\]［］【】]/gu, "")
     .replace(/[\s\u3000]/gu, "")
     .replace(/\d+$/u, "")
@@ -13,6 +14,8 @@ function normalizeForBanCheck(name: string): string {
 const FORBIDDEN_CANONICAL = new Set([
   "スタッフ",
   "staff",
+  "system",
+  "検証用スタッフ",
   "未入力",
   "(未入力)",
   "（未入力）",
@@ -27,6 +30,9 @@ export function isUsableStaffDisplayName(name: string | undefined | null): boole
   if (!raw) return false;
   const nf = normalizeStaffDisplayName(raw);
   const canon = normalizeForBanCheck(raw);
+  if (!isAuthBypassed() && (canon === "検証用スタッフ" || nf === "検証用スタッフ")) {
+    return false;
+  }
   if (isAuthBypassed() && nf === "検証用スタッフ") return true;
   if (FORBIDDEN_CANONICAL.has(canon)) return false;
   if (FORBIDDEN_CANONICAL.has(normalizeForBanCheck(nf))) return false;

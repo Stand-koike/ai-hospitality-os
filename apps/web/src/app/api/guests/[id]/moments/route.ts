@@ -1,8 +1,6 @@
 import type { MomentCategoryId } from "@/db/schema";
-import {
-  getSessionFromCookies,
-  staffLabelFromSession,
-} from "@/lib/auth/request-session";
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
+import { staffLabelFromSession } from "@/lib/auth/request-session";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { isValidCategoryId } from "@/lib/moments/categories";
 import { getGuestById } from "@/lib/repositories/guests";
@@ -17,6 +15,8 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
@@ -27,6 +27,8 @@ export async function GET(_request: Request, { params }: Props) {
 }
 
 export async function POST(request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
@@ -63,7 +65,6 @@ export async function POST(request: Request, { params }: Props) {
   }
 
   try {
-    const session = await getSessionFromCookies();
     const moment = createGuestMoment({
       guestId: id,
       categoryId: categoryId as MomentCategoryId,
@@ -71,7 +72,7 @@ export async function POST(request: Request, { params }: Props) {
       detail: detail || null,
       presetKey: presetKey ?? null,
       relatedReservationId: relatedReservationId ?? null,
-      createdBy: staffLabelFromSession(session),
+      createdBy: staffLabelFromSession(auth.session),
       subjectWho: subjectWho ?? null,
     });
 

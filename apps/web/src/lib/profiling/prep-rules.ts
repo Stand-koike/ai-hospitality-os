@@ -90,13 +90,14 @@ export function draftPrepRules(
   for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
     const d = unlinkReviewDisplay(m);
     if (!d) continue;
+    if (d.tier === "neutral") continue;
     const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
     items.push({
       label: `${d.prepLabel}${kitchen}`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: order++,
-      tier: d.tier === "neutral" ? "memo" : "safety",
+      tier: "safety",
     });
   }
 
@@ -326,5 +327,13 @@ export function draftPrepRules(
     });
   }
 
-  return items;
+  const rank = (p: PrepRuleDraft): number => {
+    if (p.label.includes("【安全】")) return 0;
+    if (p.label.startsWith("要確認")) return 1;
+    if (p.tier === "safety") return 0;
+    return 2;
+  };
+  return [...items].sort(
+    (a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder,
+  );
 }
