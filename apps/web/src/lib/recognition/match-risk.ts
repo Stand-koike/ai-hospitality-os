@@ -72,12 +72,30 @@ export function assessMatchRisk(
     };
   }
 
-  const proxyHints = /代理|ご家族|母|父|秘書|配偶/.test(reservation.notes ?? "");
-  if (proxyHints && namesMatchNormalized(reservation.bookerName, guest.displayName)) {
+  const proxyHints =
+    /代理|ご家族|秘書|配偶|代理予約|が予約/.test(reservation.notes ?? "") ||
+    (/母|父/.test(reservation.notes ?? "") &&
+      /代理|予約/.test(reservation.notes ?? ""));
+  const bookerEqGuest = namesMatchNormalized(
+    reservation.bookerName,
+    guest.displayName,
+  );
+  if (proxyHints && bookerEqGuest) {
     return {
       kind: "caution_normalized",
       requireDeliberateConfirm: true,
       line: "代理予約の可能性があります。泊まる方本人か確認してください。",
+    };
+  }
+  if (
+    proxyHints &&
+    !bookerEqGuest &&
+    normalizeEmail(reservation.contactEmail) === normalizeEmail(guest.contactEmail)
+  ) {
+    return {
+      kind: "family_or_shared_contact",
+      requireDeliberateConfirm: true,
+      line: `代理予約です。泊まる方は ${guest.preferredCallName?.trim() || guest.displayName} 様か確認してください。`,
     };
   }
 

@@ -1,16 +1,49 @@
-import { eq } from "drizzle-orm";
-import { guestMoments, prepChecklistItems, reservationParty, reservations, stays } from "@/db/schema";
-import { getDb } from "@/db/client";
+import { and, eq, inArray } from "drizzle-orm";
+import {
+  guestMoments,
+  guests,
+  prepChecklistItems,
+  repeatMatchSuggestions,
+  reservationParty,
+  reservations,
+  stays,
+} from "@/db/schema";
+import { getDb, withTransaction } from "@/db/client";
 import { getGuestById, updateGuest } from "@/lib/repositories/guests";
 import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
-import { getReservationById } from "@/lib/repositories/reservations";
+import { getReservationById, listReservations } from "@/lib/repositories/reservations";
 import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
+import { listStaysForGuest } from "@/lib/repositories/stays";
 import { parseLinkSnapshot } from "./link-snapshot";
 import { ResolutionError } from "./errors";
+import { revertGuestFieldsAfterUnlink } from "./guest-restore";
+import { assertCanUnlinkReservation } from "./unlink-auth";
+
+function deleteOrphanGuestIfNeeded(guestId: string) {
+  const linked = listReservations().filter(
+    (r) => r.guestId === guestId && r.guestResolutionStatus === "linked",
+  );
+  if (linked.length > 0) return;
+  const guestStays = listStaysForGuest(guestId);
+  if (guestStays.some((s) => s.status === "completed")) return;
+  const db = getDb();
+  db.delete(stays).where(eq(stays.guestId, guestId)).run();
+  const momentCount = db
+    .select({ id: guestMoments.id })
+    .from(guestMoments)
+    .where(eq(guestMoments.guestId, guestId))
+    .all().length;
+  if (momentCount > 0) return;
+  db.delete(repeatMatchSuggestions)
+    .where(eq(repeatMatchSuggestions.candidateGuestId, guestId))
+    .run();
+  db.delete(guests).where(eq(guests.id, guestId)).run();
+}
 
 export function unlinkReservationFromGuest(
   reservationId: string,
   decidedBy: string,
+  options?: { actorName?: string },
 ) {
   const reservation = getReservationById(reservationId);
   if (!reservation) {
@@ -20,48 +53,81 @@ export function unlinkReservationFromGuest(
     throw new ResolutionError("未紐付けの予約です", "invalid");
   }
 
+  assertCanUnlinkReservation(reservationId, decidedBy, options?.actorName);
+
   const guestId = reservation.guestId;
   const guest = getGuestById(guestId);
   const linkSnap = parseLinkSnapshot(reservation.identitySnapshotAtLink);
 
-  const db = getDb();
-  db.delete(prepChecklistItems)
-    .where(eq(prepChecklistItems.reservationId, reservationId))
-    .run();
-  db.delete(reservationParty)
-    .where(eq(reservationParty.reservationId, reservationId))
-    .run();
-  db.delete(stays).where(eq(stays.reservationId, reservationId)).run();
-  db.delete(guestMoments)
-    .where(eq(guestMoments.relatedReservationId, reservationId))
-    .run();
+  withTransaction(() => {
+    const db = getDb();
 
-  db.update(reservations)
-    .set({
-      guestId: null,
-      guestResolutionStatus: "unresolved",
-      identitySnapshotAtLink: null,
-    })
-    .where(eq(reservations.id, reservationId))
-    .run();
+    const autoMoments = db
+      .select({ id: guestMoments.id })
+      .from(guestMoments)
+      .where(
+        and(
+          eq(guestMoments.relatedReservationId, reservationId),
+          eq(guestMoments.createdOrigin, "link_auto"),
+        ),
+      )
+      .all();
+    const autoIds = autoMoments.map((m) => m.id);
 
-  if (guest && linkSnap?.guest) {
-    updateGuest(guestId, {
-      displayName: linkSnap.guest.displayName,
-      nameKana: linkSnap.guest.nameKana,
-      nameAliases: linkSnap.guest.nameAliases,
-      preferredCallName: linkSnap.guest.preferredCallName,
+    db.delete(prepChecklistItems)
+      .where(eq(prepChecklistItems.reservationId, reservationId))
+      .run();
+
+    if (autoIds.length > 0) {
+      db.delete(prepChecklistItems)
+        .where(inArray(prepChecklistItems.sourceMomentId, autoIds))
+        .run();
+      db.delete(guestMoments)
+        .where(inArray(guestMoments.id, autoIds))
+        .run();
+    }
+
+    db.update(guestMoments)
+      .set({ unlinkReview: 1 })
+      .where(
+        and(
+          eq(guestMoments.relatedReservationId, reservationId),
+          eq(guestMoments.createdOrigin, "staff"),
+        ),
+      )
+      .run();
+
+    db.delete(reservationParty)
+      .where(eq(reservationParty.reservationId, reservationId))
+      .run();
+    db.delete(stays).where(eq(stays.reservationId, reservationId)).run();
+
+    db.update(reservations)
+      .set({
+        guestId: null,
+        guestResolutionStatus: "unresolved",
+        identitySnapshotAtLink: null,
+      })
+      .where(eq(reservations.id, reservationId))
+      .run();
+
+    if (guest && linkSnap?.guest) {
+      const patch = revertGuestFieldsAfterUnlink(guest, linkSnap.guest, reservation);
+      if (Object.keys(patch).length > 0) {
+        updateGuest(guestId, patch);
+      }
+    }
+
+    appendRepeatMatchDecisionLog({
+      reservationId,
+      candidateGuestId: guestId,
+      action: "unlinked",
+      decidedBy: options?.actorName?.trim() || decidedBy,
+      detail: { reason: "undo_or_manual_unlink" },
     });
-  }
-
-  appendRepeatMatchDecisionLog({
-    reservationId,
-    candidateGuestId: guestId,
-    action: "unlinked",
-    decidedBy,
-    detail: { reason: "undo_or_manual_unlink" },
   });
 
   syncRepeatMatchSuggestion(reservationId);
+  deleteOrphanGuestIfNeeded(guestId);
   return { ok: true as const };
 }

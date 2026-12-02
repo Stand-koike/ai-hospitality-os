@@ -34,6 +34,7 @@ export type RepeatMatchCandidate = {
 };
 
 const MIN_SCORE_TO_SUGGEST = 50;
+const MIN_SCORE_CAUTION = 40;
 
 function partyNameHit(reservation: Reservation, guestId: string): boolean {
   const resNames = [
@@ -134,7 +135,9 @@ export function scoreRepeatMatchCandidates(
       ].includes(r),
     );
 
-    if (!hasStrongIdentity || score < MIN_SCORE_TO_SUGGEST) continue;
+    if (!hasStrongIdentity || score < MIN_SCORE_CAUTION) continue;
+
+    const cautionOnly = score < MIN_SCORE_TO_SUGGEST;
 
     if (hasPastStays) {
       reasons.push("past_stay");
@@ -146,6 +149,8 @@ export function scoreRepeatMatchCandidates(
       .at(-1);
 
     const risk = assessMatchRisk(reservation, guest, reasons);
+    const requireDeliberateConfirm =
+      risk.requireDeliberateConfirm || cautionOnly;
 
     scored.push({
       guestId: guest.id,
@@ -158,7 +163,7 @@ export function scoreRepeatMatchCandidates(
       score,
       reasons,
       hasPastStays,
-      requireDeliberateConfirm: risk.requireDeliberateConfirm,
+      requireDeliberateConfirm,
       riskKind: risk.kind,
       riskLine: risk.line,
     });
@@ -172,7 +177,7 @@ export function bestRepeatMatchCandidate(
   reservation: Reservation,
 ): RepeatMatchCandidate | null {
   const top = scoreRepeatMatchCandidates(reservation, 1)[0];
-  if (!top || top.score < MIN_SCORE_TO_SUGGEST) return null;
+  if (!top || top.score < MIN_SCORE_CAUTION) return null;
   return top;
 }
 

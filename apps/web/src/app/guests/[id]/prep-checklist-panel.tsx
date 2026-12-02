@@ -16,8 +16,11 @@ export function PrepChecklistPanel({ guestId, reservationId, items }: Props) {
   const [collapsedOpen, setCollapsedOpen] = useState(false);
   if (items.length === 0) return null;
 
-  const visible = items.filter((i) => !i.label.startsWith("【折りたたみ】"));
-  const folded = items.filter((i) => i.label.startsWith("【折りたたみ】"));
+  const visible = items.filter(
+    (i) => !i.label.startsWith("ほか ") && !i.label.startsWith("※"),
+  );
+  const foldedHeader = items.find((i) => i.label.startsWith("ほか "));
+  const foldedChildren = items.filter((i) => i.label.startsWith("※"));
 
   async function toggle(itemId: string, checked: boolean) {
     await fetch(
@@ -64,17 +67,36 @@ export function PrepChecklistPanel({ guestId, reservationId, items }: Props) {
           </li>
         ))}
       </ul>
-      {folded.length > 0 && (
+      {foldedHeader && (
         <div className="mt-3 border-t border-emerald-200 pt-2">
           <button
             type="button"
             onClick={() => setCollapsedOpen((v) => !v)}
             className="text-xs text-emerald-900 underline"
           >
-            {collapsedOpen ? "折りたたみを閉じる" : folded[0].label}
+            {collapsedOpen ? "閉じる" : foldedHeader.label}
           </button>
           {collapsedOpen && (
-            <p className="mt-2 text-xs text-zinc-600">{folded[0].sourceExcerpt}</p>
+            <ul className="mt-2 space-y-2">
+              {foldedChildren.map((item) => (
+                <li key={item.id} className="text-sm">
+                  <label className="flex gap-2">
+                    <input
+                      type="checkbox"
+                      checked={!!item.checkedAt}
+                      onChange={(e) => toggle(item.id, e.target.checked)}
+                      className="h-11 w-11 shrink-0"
+                    />
+                    <span>
+                      {item.label.replace(/^※\s*/, "")}
+                      <span className="mt-0.5 block text-xs text-zinc-500">
+                        根拠: {item.sourceExcerpt}
+                      </span>
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

@@ -5,6 +5,10 @@ import { getDb } from "@/db/client";
 import { newId } from "@/lib/ids";
 import { nowIso } from "@/lib/time";
 import { isValidCategoryId } from "@/lib/moments/categories";
+import {
+  isSafetyMoment,
+  safetySubjectPrefix,
+} from "@/lib/moments/safety";
 import { syncPrepChecklistRows } from "@/lib/repositories/prep-checklist";
 import { listReservations } from "@/lib/repositories/reservations";
 
@@ -55,6 +59,8 @@ export function createGuestMoment(input: NewMomentInput) {
     supersedesMomentId: null,
     visibility: "normal",
     subjectWho: input.subjectWho?.trim() || null,
+    createdOrigin: "staff",
+    unlinkReview: 0,
   };
   db.insert(guestMoments).values(row).run();
   for (const r of listReservations().filter(
@@ -75,28 +81,28 @@ export function listMomentsForGuest(guestId: string) {
     .all();
 }
 
-const NEGATION = /ではない|ではなく|じゃない|ではありません/;
-const SUSPECT_SYMPTOM = /じんましん|蕁麻疹|アナフィラキシー/;
-
-/** Confirmed safety moments for prep (health_allergy category). */
+/** Safety moments for prep and Brief (allergy / symptom text in any category). */
 export function listSafetyMoments(guestId: string) {
-  return listMomentsForGuest(guestId).filter(
-    (m) => m.categoryId === "health_allergy" && !NEGATION.test(m.summary),
-  );
+  return listMomentsForGuest(guestId).filter((m) => isSafetyMoment(m));
 }
 
 export function listSuspectedSafety(guestId: string) {
-  return listMomentsForGuest(guestId).filter(
-    (m) =>
-      m.categoryId === "avoid_dislikes" &&
-      SUSPECT_SYMPTOM.test(m.summary) &&
-      !NEGATION.test(m.summary),
+  return listSafetyMoments(guestId).filter(
+    (m) => m.categoryId !== "health_allergy",
   );
+}
+
+export function formatSafetyLabel(
+  summary: string,
+  subjectWho?: string | null,
+) {
+  const prefix = safetySubjectPrefix({ subjectWho });
+  return `【安全】${prefix}${summary}`;
 }
 
 export function listAvoidDislikeMoments(guestId: string) {
   return listMomentsForGuest(guestId).filter(
-    (m) => m.categoryId === "avoid_dislikes" && !NEGATION.test(m.summary),
+    (m) => m.categoryId === "avoid_dislikes" && !isSafetyMoment(m),
   );
 }
 

@@ -24,6 +24,8 @@ export function ResolutionActions(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [riskAck, setRiskAck] = useState(false);
+  const [riskId, setRiskId] = useState<string | null>(null);
+  const [actorName, setActorName] = useState("");
 
   const confirmLabel =
     props.mode === "create"
@@ -33,16 +35,26 @@ export function ResolutionActions(props: Props) {
   async function execute() {
     setLoading(true);
     setError(null);
+    let token: string | undefined;
+    if (
+      props.mode === "link" &&
+      props.requireDeliberateConfirm &&
+      props.guestId
+    ) {
+      const riskRes = await fetch(
+        `/api/reservations/${props.reservationId}/link-risk?guestId=${props.guestId}`,
+      );
+      const riskData = (await riskRes.json()) as { riskId?: string };
+      token = riskData.riskId;
+    }
     const body =
       props.mode === "create"
-        ? { action: "create" }
+        ? { action: "create", actorName: actorName.trim() || undefined }
         : {
             action: "link",
             guestId: props.guestId,
-            confirmedRisk:
-              props.mode === "link" && props.requireDeliberateConfirm
-                ? riskAck
-                : undefined,
+            riskToken: token,
+            actorName: actorName.trim() || undefined,
           };
     const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
@@ -73,12 +85,20 @@ export function ResolutionActions(props: Props) {
         >
           {props.mode === "create"
             ? "新規作成して紐付け…"
-            : "この Guest に紐付け…"}
+            : "このお客様に紐付け…"}
         </button>
       ) : (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           <p className="font-medium">確認</p>
           <p className="mt-1">{confirmLabel}</p>
+          <label className="mt-2 block text-xs">
+            判断者名（共有 PIN 時は必須）
+            <input
+              className="mt-1 w-full min-h-11 rounded border border-zinc-300 px-2"
+              value={actorName}
+              onChange={(e) => setActorName(e.target.value)}
+            />
+          </label>
           {props.mode === "link" && props.requireDeliberateConfirm && (
             <label className="mt-2 flex min-h-11 items-center gap-2">
               <input

@@ -58,17 +58,36 @@ export function syncPrepChecklistRows(
   const drafts = draftPrepRules(guestId, reservationId, reservation);
   if (drafts.length === 0) return;
   const momentIds = new Set(listMomentsForGuest(guestId).map((m) => m.id));
-  const validDrafts = drafts.filter((d) => momentIds.has(d.sourceMomentId));
+  const SYNTHETIC = new Set([
+    "reservation-note",
+    "handoff-note",
+    "timeline-note",
+    "prep-collapse",
+  ]);
+  const validDrafts = drafts.filter(
+    (d) => momentIds.has(d.sourceMomentId) || SYNTHETIC.has(d.sourceMomentId),
+  );
   if (validDrafts.length === 0) return;
 
   const existing = listPrepChecklistForReservation(reservationId);
+  for (const row of existing) {
+    if (row.label.startsWith("ほか ") && row.sourceMomentId === "prep-collapse") {
+      getDb()
+        .delete(prepChecklistItems)
+        .where(eq(prepChecklistItems.id, row.id))
+        .run();
+    }
+  }
+
+  const existingAfter = listPrepChecklistForReservation(reservationId);
   const bySource = new Map(
-    existing.map((e) => [`${e.sourceMomentId}::${e.label}`, e]),
+    existingAfter.map((e) => [`${e.sourceMomentId}::${e.label}`, e]),
   );
   const now = nowIso();
 
   for (const d of validDrafts) {
-    const prev = bySource.get(`${d.sourceMomentId}::${d.label}`);
+    const storedLabel = d.collapseChild ? `※ ${d.label}` : d.label;
+    const prev = bySource.get(`${d.sourceMomentId}::${storedLabel}`);
     if (!prev) {
       getDb()
         .insert(prepChecklistItems)
@@ -76,7 +95,7 @@ export function syncPrepChecklistRows(
           id: newId(),
           reservationId,
           guestId,
-          label: d.label,
+          label: d.collapseChild ? `※ ${d.label}` : d.label,
           sourceMomentId: d.sourceMomentId,
           sourceExcerpt: d.sourceExcerpt,
           sortOrder: d.sortOrder,
@@ -87,11 +106,11 @@ export function syncPrepChecklistRows(
         .run();
       continue;
     }
-    if (!prev.checkedAt && prev.label !== d.label) {
+    if (!prev.checkedAt && prev.label !== storedLabel) {
       getDb()
         .update(prepChecklistItems)
         .set({
-          label: d.label,
+          label: d.collapseChild ? `※ ${d.label}` : d.label,
           sourceExcerpt: d.sourceExcerpt,
           sortOrder: d.sortOrder,
         })

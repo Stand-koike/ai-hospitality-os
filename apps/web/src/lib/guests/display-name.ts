@@ -3,7 +3,8 @@ import { getGuestById } from "@/lib/repositories/guests";
 
 type Reservation = typeof reservations.$inferSelect;
 
-const PROXY_HINT = /代理|母|父|ご家族|秘書|配偶|妹|兄/;
+const PROXY_HINT =
+  /代理|ご家族|秘書|配偶|妹が予約|兄が予約|が代理|代理予約/;
 
 export function isProxyReservation(reservation: Reservation | null | undefined): boolean {
   if (!reservation?.notes) return false;

@@ -17,6 +17,7 @@ import { refreshCompletedStays } from "../../src/lib/brief/stay-status";
 import { syncRepeatMatchSuggestion } from "../../src/lib/repositories/repeat-match";
 import { scoreRepeatMatchCandidates } from "../../src/lib/recognition/match-score";
 import { createStay } from "../../src/lib/repositories/stays";
+import { createHandoffNote } from "../../src/lib/repositories/handoff";
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -196,6 +197,23 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
       },
     },
     {
+      key: "umikao_arrival",
+      row: {
+        external_reservation_id: `REC-UMIKAO-${Date.now() + 10}`,
+        guest_name: "海香",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "umikao@example.com",
+        phone: "080-3000-4000",
+        guest_name_kana: "ウミカ",
+        guest_count: "2",
+        room: "108",
+        source: "直接",
+        booked_at: "",
+        notes: "甲殻類アレルギー申告",
+      },
+    },
+    {
       key: "proxy",
       row: {
         external_reservation_id: `REC-PROXY-${Date.now() + 2}`,
@@ -259,6 +277,24 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
   }
 
   refreshCompletedStays(today);
+
+  const umikaoRes = getReservationByExternalId(
+    cases.find((c) => c.key === "umikao_arrival")!.row.external_reservation_id,
+  );
+  if (umikaoRes) {
+    resolveToExistingGuest(umikaoRes.id, umikao.id, {
+      decidedBy: "seed",
+      recognition: "confirmed_same",
+      actorName: "seed",
+    });
+    createHandoffNote({
+      guestId: umikao.id,
+      reservationId: umikaoRes.id,
+      body: "甲殻類アレルギー — 厨房・フロントへ必ず伝える",
+      priority: "action_required",
+      createdBy: "キッチン",
+    });
+  }
 
   return {
     today,

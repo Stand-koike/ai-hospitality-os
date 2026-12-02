@@ -1,37 +1,37 @@
 import type { reservations } from "@/db/schema";
 import {
+  formatSafetyLabel,
   listAvoidDislikeMoments,
   listMomentsForGuest,
   listSafetyMoments,
 } from "@/lib/repositories/moments";
 import { getPartyByReservationId } from "@/lib/repositories/party";
+import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+
+export const RESERVATION_NOTE_SOURCE = "reservation-note";
+export const HANDOFF_NOTE_SOURCE = "handoff-note";
+export const TIMELINE_NOTE_SOURCE = "timeline-note";
+export const COLLAPSE_SOURCE = "prep-collapse";
 
 export type PrepRuleDraft = {
   label: string;
   sourceMomentId: string;
   sourceExcerpt: string;
   sortOrder: number;
-  tier: "safety" | "primary" | "collapsed";
+  tier: "safety" | "memo" | "handoff" | "timeline" | "primary" | "collapsed";
+  collapseChild?: boolean;
 };
 
-const SIX_MONTHS_MS = 183 * 24 * 60 * 60 * 1000;
-
-function isStale(iso: string): boolean {
-  const t = Date.parse(iso);
-  return Number.isFinite(t) && Date.now() - t > SIX_MONTHS_MS;
-}
-
-function attribution(createdBy: string | null | undefined, occurredAt: string) {
-  const who = createdBy?.trim() || "記録者不明";
-  return `記録: ${who} · ${formatFacilityDateTime(occurredAt)}`;
-}
+const CHANNEL_ONLY = /^(ota\s*カナのみ|楽天|公式のみ|booking|予約サイト)/i;
+const SMOKING_ROOM = /喫煙禁止|禁煙|分煙/;
 
 function normalizeSummaryKey(s: string): string {
   return s
     .replace(/\s+/g, "")
     .replace(/[「」『』"]/g, "")
+    .replace(/好き|より|が好み/g, "")
     .toLowerCase();
 }
 
@@ -41,25 +41,31 @@ function splitReservationNoteLines(notes: string | null): string[] {
     .split(/\r?\n/)
     .flatMap((line) => line.split(/[・、]/))
     .map((s) => s.trim())
-    .filter((s) => s.length >= 2);
+    .filter((s) => s.length >= 2 && !CHANNEL_ONLY.test(s));
 }
 
-function momentLabelForCategory(
-  categoryId: string,
-  summary: string,
-): string {
-  switch (categoryId) {
-    case "food_drink":
-      return `食事で「${summary}」を反映する`;
-    case "room_bedding":
-      return `客室を「${summary}」に合わせて準備する`;
-    case "trip_purpose":
-      return `記念日・目的: ${summary}`;
-    case "service_style":
-      return `接客は「${summary}」を守る`;
-    default:
-      return summary;
+function attribution(createdBy: string | null | undefined, occurredAt: string) {
+  const who = createdBy?.trim() || "記録者不明";
+  return `記録: ${who} · ${formatFacilityDateTime(occurredAt)}`;
+}
+
+function momentPrimaryLabel(m: { categoryId: string; summary: string }) {
+  if (SMOKING_ROOM.test(m.summary)) {
+    return `客室を「${m.summary}」に合わせる`;
   }
+  if (m.categoryId === "food_drink") {
+    return `食事で「${m.summary}」を反映する`;
+  }
+  if (m.categoryId === "room_bedding") {
+    return `客室で「${m.summary}」`;
+  }
+  if (m.categoryId === "service_style") {
+    return `接客は「${m.summary}」を守る`;
+  }
+  if (m.categoryId === "trip_purpose") {
+    return `記念日・目的: ${m.summary}`;
+  }
+  return m.summary;
 }
 
 export function draftPrepRules(
@@ -68,30 +74,59 @@ export function draftPrepRules(
   reservation?: typeof reservations.$inferSelect | null,
 ): PrepRuleDraft[] {
   const all = listMomentsForGuest(guestId);
-  const fallbackMomentId =
-    all.find((m) => m.categoryId === "trip_purpose")?.id ??
-    all.find((m) => m.categoryId === "food_drink")?.id ??
-    all[0]?.id;
-
   const items: PrepRuleDraft[] = [];
   let order = 0;
 
   for (const m of listSafetyMoments(guestId)) {
-    const stale = isStale(m.occurredAt);
     items.push({
-      label: `【安全】${m.summary}${stale ? "（以前の記録）" : ""} — 厨房・客室に必ず伝える`,
+      label: `${formatSafetyLabel(m.summary, m.subjectWho)} — 厨房・客室に必ず伝える`,
       sourceMomentId: m.id,
-      sourceExcerpt: `${attribution(m.createdBy, m.occurredAt)} — ${m.summary}`,
+      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: order++,
       tier: "safety",
     });
   }
 
-  const primaryCandidates: PrepRuleDraft[] = [];
+  for (const line of splitReservationNoteLines(reservation?.notes ?? null)) {
+    items.push({
+      label: `予約メモ: ${line.slice(0, 120)}`,
+      sourceMomentId: RESERVATION_NOTE_SOURCE,
+      sourceExcerpt: `予約メモ · ${line}`,
+      sortOrder: order++,
+      tier: "memo",
+    });
+  }
+
+  const handoffs = listHandoffForGuest(guestId).filter(
+    (h) => !h.reservationId || h.reservationId === reservationId,
+  );
+  for (const h of handoffs) {
+    items.push({
+      label: `申し送り: ${h.body.slice(0, 100)}`,
+      sourceMomentId: HANDOFF_NOTE_SOURCE,
+      sourceExcerpt: attribution(h.createdBy, h.recordedAt),
+      sortOrder: order++,
+      tier: "handoff",
+    });
+  }
+
+  for (const t of listTimelineForGuest(guestId)) {
+    const body = t.body.trim();
+    if (body.length < 4) continue;
+    items.push({
+      label: `メモより: ${body.slice(0, 100)}`,
+      sourceMomentId: TIMELINE_NOTE_SOURCE,
+      sourceExcerpt: attribution(t.createdBy, t.occurredAt),
+      sortOrder: order++,
+      tier: "timeline",
+    });
+  }
+
+  const primaryPool: PrepRuleDraft[] = [];
 
   for (const m of listAvoidDislikeMoments(guestId)) {
-    primaryCandidates.push({
-      label: `夕食・提供で「${m.summary}」を出さない（厨房に伝える）`,
+    primaryPool.push({
+      label: `提供で「${m.summary}」を出さない`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: 0,
@@ -106,8 +141,33 @@ export function draftPrepRules(
       m.categoryId === "service_style" ||
       (m.categoryId === "trip_purpose" && /記念日|お祝い/.test(m.summary))
     ) {
-      primaryCandidates.push({
-        label: momentLabelForCategory(m.categoryId, m.summary),
+      if (
+        m.categoryId === "food_drink" &&
+        SMOKING_ROOM.test(m.summary) &&
+        !/食事|料理|朝食|夕食/.test(m.summary)
+      ) {
+        primaryPool.push({
+          label: momentPrimaryLabel(m),
+          sourceMomentId: m.id,
+          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+          sortOrder: 0,
+          tier: "primary",
+        });
+        continue;
+      }
+      if (m.categoryId === "food_drink" && SMOKING_ROOM.test(m.summary)) continue;
+      primaryPool.push({
+        label: momentPrimaryLabel(m),
+        sourceMomentId: m.id,
+        sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+        sortOrder: 0,
+        tier: "primary",
+      });
+    }
+    if (m.categoryId === "companions") {
+      const dated = formatFacilityDateTime(m.occurredAt);
+      primaryPool.push({
+        label: `同行メモ（${dated}）: ${m.summary}`,
         sourceMomentId: m.id,
         sourceExcerpt: attribution(m.createdBy, m.occurredAt),
         sortOrder: 0,
@@ -116,65 +176,49 @@ export function draftPrepRules(
     }
   }
 
-  for (const line of splitReservationNoteLines(reservation?.notes ?? null)) {
-    if (!fallbackMomentId) continue;
-    primaryCandidates.push({
-      label: `予約メモの要望: ${line.slice(0, 100)}`,
-      sourceMomentId: fallbackMomentId,
-      sourceExcerpt: `予約メモ · ${line.slice(0, 120)}`,
-      sortOrder: 0,
-      tier: "primary",
-    });
-  }
-
-  for (const t of listTimelineForGuest(guestId)) {
-    const body = t.body.trim();
-    if (body.length < 4 || !fallbackMomentId) continue;
-    primaryCandidates.push({
-      label: `申し送りメモより: ${body.slice(0, 80)}`,
-      sourceMomentId: fallbackMomentId,
-      sourceExcerpt: attribution(t.createdBy, t.occurredAt),
-      sortOrder: 0,
-      tier: "primary",
-    });
-  }
-
-  const seenNorm = new Set<string>();
-  const dedupedPrimary: PrepRuleDraft[] = [];
-  for (const p of primaryCandidates) {
+  const seen = new Set<string>();
+  const deduped: PrepRuleDraft[] = [];
+  for (const p of primaryPool) {
     const key = normalizeSummaryKey(p.label);
-    if (seenNorm.has(key)) continue;
-    seenNorm.add(key);
-    dedupedPrimary.push({ ...p, sortOrder: order++ });
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push({ ...p, sortOrder: order++ });
   }
 
-  const safetyCount = items.length;
-  const visiblePrimary = dedupedPrimary.slice(0, 3);
-  const overflow = dedupedPrimary.slice(3);
-  items.push(...visiblePrimary);
-  if (overflow.length > 0 && fallbackMomentId) {
+  const top = deduped.slice(0, 3);
+  const rest = deduped.slice(3);
+  items.push(...top);
+  if (rest.length > 0) {
     items.push({
-      label: `【折りたたみ】あと ${overflow.length} 件の準備メモ`,
-      sourceMomentId: fallbackMomentId,
-      sourceExcerpt: overflow.map((o) => o.label).join(" / "),
+      label: `ほか ${rest.length} 件`,
+      sourceMomentId: COLLAPSE_SOURCE,
+      sourceExcerpt: rest.map((r) => r.label).join(" / "),
       sortOrder: order++,
       tier: "collapsed",
     });
+    for (const r of rest) {
+      items.push({
+        ...r,
+        sortOrder: order++,
+        tier: "primary",
+        collapseChild: true,
+      });
+    }
   }
 
   const party = getPartyByReservationId(reservationId);
-  const companion = all.find((m) => m.categoryId === "companions");
-  if (party && (party.childrenCount > 0 || party.adultsCount > 1) && companion) {
-    const dated = formatFacilityDateTime(companion.occurredAt);
+  if (party && party.childrenCount > 0) {
+    const dated = formatFacilityDateTime(new Date().toISOString());
     items.push({
-      label: `今回の同行構成を確認（子ども${party.childrenCount}名）— ${companion.summary}`,
-      sourceMomentId: companion.id,
-      sourceExcerpt: `${dated} · ${attribution(companion.createdBy, companion.occurredAt)}`,
+      label: `今回の同行構成を確認（子ども${party.childrenCount}名）`,
+      sourceMomentId:
+        all.find((m) => m.categoryId === "companions")?.id ??
+        RESERVATION_NOTE_SOURCE,
+      sourceExcerpt: dated,
       sortOrder: order++,
-      tier: companion && isStale(companion.occurredAt) ? "primary" : "primary",
+      tier: "primary",
     });
   }
 
-  void safetyCount;
   return items;
 }

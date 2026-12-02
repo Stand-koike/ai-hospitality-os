@@ -88,12 +88,22 @@ function sortByName(rows: BriefRow[]): BriefRow[] {
   );
 }
 
+function dedupeArrivalGroups(rows: BriefRow[]): BriefRow[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const key = r.guestId ?? r.reservationId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
   refreshCompletedStays(today);
 
   const all = listReservations();
-  const arrivals = sortByName(
-    all.filter((r) => r.checkInDate === today).map(toBriefRow),
+  const arrivals = dedupeArrivalGroups(
+    sortByName(all.filter((r) => r.checkInDate === today).map(toBriefRow)),
   );
   const departures = sortByName(
     all.filter((r) => r.checkOutDate === today).map(toBriefRow),

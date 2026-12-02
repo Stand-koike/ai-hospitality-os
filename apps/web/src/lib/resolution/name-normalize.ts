@@ -9,7 +9,6 @@ const SMALL_KATAKANA: Record<string, string> = {
   ャ: "ヤ",
   ュ: "ユ",
   ョ: "ヨ",
-  ッ: "ツ",
   ヮ: "ワ",
   ヵ: "カ",
   ヶ: "ケ",

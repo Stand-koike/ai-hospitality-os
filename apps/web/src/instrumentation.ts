@@ -1,4 +1,9 @@
 export async function register() {
   const { assertProductionAuthConfig } = await import("@/lib/auth/config");
-  assertProductionAuthConfig();
+  try {
+    assertProductionAuthConfig();
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  }
 }

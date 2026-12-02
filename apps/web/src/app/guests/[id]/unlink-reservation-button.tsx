@@ -10,12 +10,16 @@ export function UnlinkReservationButton({ reservationId }: Props) {
   const [loading, setLoading] = useState(false);
 
   async function unlink() {
+    const actorName = prompt(
+      "紐付けを外す判断者名（共有 PIN の場合は必須）",
+    )?.trim();
+    if (!actorName) return;
     if (!confirm("この予約の紐付けを外しますか？")) return;
     setLoading(true);
     await fetch(`/api/reservations/${reservationId}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "unlink" }),
+      body: JSON.stringify({ action: "unlink", actorName }),
     });
     setLoading(false);
     router.refresh();

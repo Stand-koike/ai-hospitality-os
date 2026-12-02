@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, withTransaction } from "@/db/client";
+import { isProxyReservation } from "@/lib/guests/display-name";
 import { reservations, stays } from "@/db/schema";
 import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { createGuest, getGuestById, updateGuest } from "@/lib/repositories/guests";
@@ -135,7 +136,8 @@ export function resolveToExistingGuest(
   options?: {
     decidedBy?: string;
     recognition?: "confirmed_same" | "confirmed_different";
-    confirmedRisk?: boolean;
+    riskToken?: string;
+    actorName?: string;
   },
 ) {
   const reservation = getReservationById(reservationId);
@@ -143,49 +145,57 @@ export function resolveToExistingGuest(
     throw new ResolutionError("予約が見つかりません", "not_found");
   }
 
-  assertCanLinkExistingGuest(reservation, guestId, options?.confirmedRisk);
+  assertCanLinkExistingGuest(reservation, guestId, options?.riskToken);
 
   const guest = getGuestById(guestId);
   if (!guest) {
-    throw new ResolutionError("Guest が見つかりません", "not_found");
+    throw new ResolutionError("お客様が見つかりません", "not_found");
   }
 
-  const isProxy = /代理|母|父|ご家族|秘書/.test(reservation.notes ?? "");
+  const isProxy = isProxyReservation(reservation);
+  const decidedBy =
+    options?.actorName?.trim() ||
+    options?.decidedBy?.trim() ||
+    "（未入力）";
 
-  markReservationLinked(reservationId, guestId);
-  const kana = persistKanaFromReservation(guestId, reservation.guestNameKana);
-  applyGuestCallNameOnLink(
-    guestId,
-    reservation.bookerName,
-    guest.displayName,
-    isProxy,
-  );
+  let stayId = "";
+  withTransaction(() => {
+    markReservationLinked(reservationId, guestId);
+    const kana = persistKanaFromReservation(guestId, reservation.guestNameKana);
+    applyGuestCallNameOnLink(
+      guestId,
+      reservation.bookerName,
+      guest.displayName,
+      isProxy,
+    );
 
-  if (options?.decidedBy && options.recognition) {
-    recordRepeatMatchDecision({
+    if (options?.decidedBy && options.recognition) {
+      recordRepeatMatchDecision({
+        reservationId,
+        status: options.recognition,
+        decidedBy,
+        candidateGuestId: guestId,
+      });
+      appendRepeatMatchDecisionLog({
+        reservationId,
+        candidateGuestId: guestId,
+        action: options.recognition,
+        decidedBy,
+        detail: { kanaBackfill: kana, riskToken: options.riskToken },
+      });
+    }
+
+    const stay = ensureStayForReservation(
       reservationId,
-      status: options.recognition,
-      decidedBy: options.decidedBy,
-      candidateGuestId: guestId,
-    });
-    appendRepeatMatchDecisionLog({
-      reservationId,
-      candidateGuestId: guestId,
-      action: options.recognition,
-      decidedBy: options.decidedBy,
-      detail: { kanaBackfill: kana, confirmedRisk: options.confirmedRisk },
-    });
-  }
+      guestId,
+      reservation.checkInDate,
+      reservation.checkOutDate,
+    );
+    stayId = stay.id;
+    syncPrepChecklistRows(guestId, reservationId);
+  });
 
-  const stay = ensureStayForReservation(
-    reservationId,
-    guestId,
-    reservation.checkInDate,
-    reservation.checkOutDate,
-  );
-  syncPrepChecklistRows(guestId, reservationId);
-
-  return { guestId, stayId: stay.id };
+  return { guestId, stayId };
 }
 
 export function resolveWithNewGuest(
@@ -198,36 +208,39 @@ export function resolveWithNewGuest(
   }
   assertCanCreateNewGuest(reservation);
 
-  const guest = createGuest({
-    displayName: reservation.bookerName,
-    nameKana: reservation.guestNameKana,
-    preferredCallName: reservation.bookerName,
-    contactEmail: reservation.contactEmail,
-    contactPhone: reservation.contactPhone,
+  let guestId = "";
+  let stayId = "";
+  withTransaction(() => {
+    const guest = createGuest({
+      displayName: reservation.bookerName,
+      nameKana: reservation.guestNameKana,
+      preferredCallName: reservation.bookerName,
+      contactEmail: reservation.contactEmail,
+      contactPhone: reservation.contactPhone,
+    });
+    guestId = guest.id;
+
+    if (options?.decidedBy) {
+      appendRepeatMatchDecisionLog({
+        reservationId,
+        candidateGuestId: guest.id,
+        action: "confirmed_same",
+        decidedBy: options.decidedBy,
+        detail: { newGuest: true },
+      });
+    }
+
+    markReservationLinked(reservationId, guest.id);
+    const stay = ensureStayForReservation(
+      reservationId,
+      guest.id,
+      reservation.checkInDate,
+      reservation.checkOutDate,
+    );
+    stayId = stay.id;
   });
 
-  if (options?.decidedBy) {
-    recordRepeatMatchDecision({
-      reservationId,
-      status: "confirmed_different",
-      decidedBy: options.decidedBy,
-    });
-    appendRepeatMatchDecisionLog({
-      reservationId,
-      action: "confirmed_different",
-      decidedBy: options.decidedBy,
-    });
-  }
-
-  markReservationLinked(reservationId, guest.id);
-  const stay = ensureStayForReservation(
-    reservationId,
-    guest.id,
-    reservation.checkInDate,
-    reservation.checkOutDate,
-  );
-
-  return { guestId: guest.id, stayId: stay.id };
+  return { guestId, stayId };
 }
 
 export function markDifferentOnly(reservationId: string) {

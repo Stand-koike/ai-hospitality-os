@@ -30,6 +30,14 @@ export function RepeatMatchBanner(props: Props) {
   async function sameGuest() {
     if (props.requireDeliberateConfirm && !ackRisk) return;
     setLoading(true);
+    let riskToken: string | undefined;
+    if (props.requireDeliberateConfirm) {
+      const riskRes = await fetch(
+        `/api/reservations/${props.reservationId}/link-risk?guestId=${props.candidateGuestId}`,
+      );
+      const riskData = (await riskRes.json()) as { riskId?: string };
+      riskToken = riskData.riskId;
+    }
     const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -37,7 +45,7 @@ export function RepeatMatchBanner(props: Props) {
         action: "link",
         guestId: props.candidateGuestId,
         recognition: "confirmed_same",
-        confirmedRisk: props.requireDeliberateConfirm ? true : undefined,
+        riskToken,
       }),
     });
     setLoading(false);

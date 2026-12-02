@@ -1,3 +1,9 @@
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("resolution");
+process.env.AUTH_SESSION_SECRET =
+  process.env.AUTH_SESSION_SECRET ?? "verify-test-secret-key-32chars";
+
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
 import { closeDb } from "../src/db/client";

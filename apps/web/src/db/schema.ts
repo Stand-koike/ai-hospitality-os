@@ -58,18 +58,6 @@ export const reservations = sqliteTable(
   ],
 );
 
-export const guestMergeLog = sqliteTable("guest_merge_log", {
-  id: text("id").primaryKey(),
-  keepGuestId: text("keep_guest_id")
-    .notNull()
-    .references(() => guests.id),
-  mergedGuestId: text("merged_guest_id").notNull(),
-  reservationId: text("reservation_id").references(() => reservations.id),
-  decidedBy: text("decided_by").notNull(),
-  decidedAt: text("decided_at").notNull(),
-  detailJson: text("detail_json"),
-});
-
 export const repeatMatchDecisionLog = sqliteTable(
   "repeat_match_decision_log",
   {
@@ -164,6 +152,8 @@ export const guestMoments = sqliteTable(
     supersedesMomentId: text("supersedes_moment_id"),
     visibility: text("visibility").notNull().default("normal"),
     subjectWho: text("subject_who"),
+    createdOrigin: text("created_origin").notNull().default("staff"),
+    unlinkReview: integer("unlink_review").notNull().default(0),
   },
   (t) => [
     index("guest_moments_guest_id_idx").on(t.guestId),
@@ -182,9 +172,7 @@ export const prepChecklistItems = sqliteTable(
       .notNull()
       .references(() => guests.id),
     label: text("label").notNull(),
-    sourceMomentId: text("source_moment_id")
-      .notNull()
-      .references(() => guestMoments.id),
+    sourceMomentId: text("source_moment_id").notNull(),
     sourceExcerpt: text("source_excerpt").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
     checkedAt: text("checked_at"),

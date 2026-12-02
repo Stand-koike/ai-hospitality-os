@@ -1,7 +1,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { RepeatMatchStatus } from "@/db/schema";
 import { repeatMatchSuggestions, reservations } from "@/db/schema";
-import { getDb } from "@/db/client";
+import { getDb, withTransaction } from "@/db/client";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { bestRepeatMatchCandidate } from "@/lib/recognition/match-score";
 import type { RepeatMatchReason } from "@/lib/recognition/match-reasons";
@@ -113,18 +113,20 @@ export function markReservationReconfirmRequired(
   reservationId: string,
   decidedBy: string,
 ) {
-  const db = getDb();
-  db.update(reservations)
-    .set({ guestResolutionStatus: "reconfirm" })
-    .where(eq(reservations.id, reservationId))
-    .run();
-  db.delete(repeatMatchSuggestions)
-    .where(eq(repeatMatchSuggestions.reservationId, reservationId))
-    .run();
-  appendRepeatMatchDecisionLog({
-    reservationId,
-    action: "reconfirm_required",
-    decidedBy,
+  withTransaction(() => {
+    const db = getDb();
+    db.update(reservations)
+      .set({ guestResolutionStatus: "reconfirm" })
+      .where(eq(reservations.id, reservationId))
+      .run();
+    db.delete(repeatMatchSuggestions)
+      .where(eq(repeatMatchSuggestions.reservationId, reservationId))
+      .run();
+    appendRepeatMatchDecisionLog({
+      reservationId,
+      action: "reconfirm_required",
+      decidedBy,
+    });
   });
   syncRepeatMatchSuggestion(reservationId);
 }

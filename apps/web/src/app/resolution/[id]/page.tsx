@@ -9,9 +9,7 @@ import { findSimilarNameWarnings } from "@/lib/resolution/name-warnings";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
 import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
-import { findMergeableCandidatePair } from "@/lib/resolution/merge-guests";
 import { DecisionLogFold } from "./decision-log-fold";
-import { MergeCandidatesBanner } from "./merge-candidates-banner";
 import { ResolutionActions } from "./resolution-actions";
 import { RepeatMatchBanner } from "./repeat-match-banner";
 import { ResolutionClientShell } from "./resolution-client-shell";
@@ -125,19 +123,6 @@ export default async function ResolutionDetailPage({ params }: Props) {
           </p>
         </section>
       )}
-      {(() => {
-        const pair = findMergeableCandidatePair(candidates);
-        if (!pair) return null;
-        return (
-          <MergeCandidatesBanner
-            reservationId={id}
-            keepGuestId={pair[0].guestId}
-            mergeGuestId={pair[1].guestId}
-            keepName={pair[0].displayName}
-            mergeName={pair[1].displayName}
-          />
-        );
-      })()}
       <section className="mt-6">
         <h2 className="font-medium">候補 Guest（{candidates.length} 件）</h2>
         {candidates.length === 0 ? (

@@ -32,14 +32,17 @@ export async function POST(request: Request, { params }: Params) {
       | "undo_different";
     guestId?: string;
     recognition?: "confirmed_same" | "confirmed_different";
-    confirmedRisk?: boolean;
+    riskToken?: string;
+    actorName?: string;
   };
   const session = await getSessionFromCookies();
   const staff = staffLabelFromSession(session);
 
   try {
     if (body.action === "unlink") {
-      unlinkReservationFromGuest(id, staff);
+      unlinkReservationFromGuest(id, staff, {
+        actorName: body.actorName,
+      });
       return Response.json({ ok: true });
     }
     if (body.action === "defer") {
@@ -63,7 +66,8 @@ export async function POST(request: Request, { params }: Params) {
       const result = resolveToExistingGuest(id, body.guestId, {
         decidedBy: staff,
         recognition: body.recognition ?? "confirmed_same",
-        confirmedRisk: body.confirmedRisk === true,
+        riskToken: body.riskToken,
+        actorName: body.actorName,
       });
       return Response.json(result);
     }
