@@ -23,6 +23,9 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
         <p className="mt-1 text-sm text-zinc-700">
           前回の滞在: {prep.lastCompletedCheckIn ?? "—"} –{" "}
           {prep.lastCompletedCheckOut}
+          {prep.lastVisitSource === "past_reservation" && (
+            <span className="ml-1 text-xs text-zinc-500">（予約履歴）</span>
+          )}
         </p>
       )}
 

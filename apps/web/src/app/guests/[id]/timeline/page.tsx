@@ -10,9 +10,7 @@ export { dynamic };
 
 type Props = { params: Promise<{ id: string }> };
 
-function formatWhen(iso: string) {
-  return iso.slice(0, 16).replace("T", " ");
-}
+import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export default async function GuestTimelinePage({ params }: Props) {
   const { id } = await params;
@@ -40,7 +38,7 @@ export default async function GuestTimelinePage({ params }: Props) {
             {timeline.map((e) => (
               <li key={e.id} className="py-3">
                 <time className="text-xs text-zinc-500">
-                  {formatWhen(e.occurredAt)}
+                  {formatFacilityDateTime(e.occurredAt)}
                 </time>
                 {e.kind === "guest_moment" ? (
                   <p className="mt-1 text-zinc-800">

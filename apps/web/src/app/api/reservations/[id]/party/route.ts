@@ -1,5 +1,6 @@
-import { getReservationById } from "@/lib/repositories/reservations";
+import { syncCompanionMomentFromParty } from "@/lib/profiling/party-companion-moment";
 import { getPartyByReservationId, upsertParty } from "@/lib/repositories/party";
+import { getReservationById } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
@@ -43,13 +44,19 @@ export async function PUT(request: Request, { params }: Props) {
     return Response.json({ error: "childrenCount が不正です" }, { status: 400 });
   }
 
-  const party = upsertParty(id, reservation.guestId, {
+  const input = {
     adultsCount,
     childrenCount,
     relationshipLabel:
       typeof o.relationshipLabel === "string" ? o.relationshipLabel : null,
     memberNames: typeof o.memberNames === "string" ? o.memberNames : null,
-  });
+  };
+  const party = upsertParty(id, reservation.guestId, input);
+  const companionMoment = syncCompanionMomentFromParty(
+    reservation.guestId,
+    id,
+    input,
+  );
 
-  return Response.json({ party });
+  return Response.json({ party, companionMoment });
 }

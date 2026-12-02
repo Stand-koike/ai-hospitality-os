@@ -16,14 +16,11 @@ import { CheckInCompleteButton } from "./check-in-complete-button";
 import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionForm } from "./party-composition-form";
 import { getPartyByReservationId } from "@/lib/repositories/party";
+import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export { dynamic };
 
 type Props = { params: Promise<{ id: string }> };
-
-function formatWhen(iso: string) {
-  return iso.slice(0, 16).replace("T", " ");
-}
 
 export default async function GuestDetailPage({ params }: Props) {
   const { id } = await params;
@@ -168,7 +165,7 @@ export default async function GuestDetailPage({ params }: Props) {
             {merged.slice(-5).map((e) => (
               <li key={e.id} className="py-2">
                 <time className="text-xs text-zinc-500">
-                  {formatWhen(e.occurredAt)}
+                  {formatFacilityDateTime(e.occurredAt)}
                 </time>
                 {e.kind === "guest_moment" ? (
                   <p className="mt-0.5 text-zinc-800">

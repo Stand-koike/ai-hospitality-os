@@ -9,7 +9,7 @@ import {
   getPartyByReservationId,
   listPastPartiesForGuest,
 } from "@/lib/repositories/party";
-import { listStaysForGuest } from "@/lib/repositories/stays";
+import { resolveLastVisitDates } from "@/lib/profiling/last-visit";
 import { seasonLabelForCheckIn } from "./season";
 
 const PRIORITY_CATEGORIES: MomentCategoryId[] = [
@@ -48,6 +48,7 @@ export type RepeatPrepBrief = {
   seasonLabel: string | null;
   lastCompletedCheckOut: string | null;
   lastCompletedCheckIn: string | null;
+  lastVisitSource: "completed_stay" | "past_reservation" | null;
   priorityMoments: RepeatPrepMoment[];
   otherMoments: RepeatPrepMoment[];
   pastParties: RepeatPrepParty[];
@@ -110,6 +111,7 @@ export function buildRepeatPrepBrief(
       seasonLabel: null,
       lastCompletedCheckOut: summary?.lastCompletedCheckOut ?? null,
       lastCompletedCheckIn: null,
+      lastVisitSource: null,
       priorityMoments: [],
       otherMoments: [],
       pastParties: [],
@@ -120,11 +122,10 @@ export function buildRepeatPrepBrief(
     };
   }
 
-  const stays = listStaysForGuest(guestId).filter((s) => s.status === "completed");
-  const lastCompleted =
-    stays.length > 0
-      ? [...stays].sort((a, b) => b.checkOutDate.localeCompare(a.checkOutDate))[0]
-      : null;
+  const lastVisit = resolveLastVisitDates(
+    guestId,
+    reservation?.checkInDate ?? null,
+  );
 
   const latest = latestMomentsByCategory(guestId);
   const { priority, other } = formatMoments(latest);
@@ -153,8 +154,10 @@ export function buildRepeatPrepBrief(
     seasonLabel: reservation?.checkInDate
       ? seasonLabelForCheckIn(reservation.checkInDate)
       : null,
-    lastCompletedCheckOut: lastCompleted?.checkOutDate ?? summary.lastCompletedCheckOut,
-    lastCompletedCheckIn: lastCompleted?.checkInDate ?? null,
+    lastCompletedCheckOut:
+      lastVisit.checkOutDate ?? summary.lastCompletedCheckOut,
+    lastCompletedCheckIn: lastVisit.checkInDate,
+    lastVisitSource: lastVisit.source,
     priorityMoments: priority,
     otherMoments: other,
     pastParties,
