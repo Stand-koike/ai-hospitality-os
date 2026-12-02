@@ -21,7 +21,8 @@
     "verify:beta": "tsx scripts/verify-beta.ts",
     "verify:gamma1": "tsx scripts/verify-gamma1.ts",
     "verify:gamma2": "tsx scripts/verify-gamma2.ts",
-    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:brief && npm run verify:summary && npm run verify:ai && npm run verify:ux-flow && npm run verify:profiling && npm run verify:beta && npm run verify:gamma1 && npm run verify:gamma2"
+    "verify:gamma3": "tsx scripts/verify-gamma3.ts",
+    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:brief && npm run verify:summary && npm run verify:ai && npm run verify:ux-flow && npm run verify:profiling && npm run verify:beta && npm run verify:gamma1 && npm run verify:gamma2 && npm run verify:gamma3"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

@@ -19,6 +19,15 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
           {prep.seasonLabel ? ` · ${prep.seasonLabel}` : ""}
         </p>
       )}
+      {prep.seasonalRules.length > 0 && (
+        <ul className="mt-2 text-xs text-emerald-900">
+          {prep.seasonalRules.map((r) => (
+            <li key={r.ruleId}>
+              {r.label}: {r.excerpt}
+            </li>
+          ))}
+        </ul>
+      )}
       {prep.lastCompletedCheckOut && (
         <p className="mt-1 text-sm text-zinc-700">
           前回の滞在: {prep.lastCompletedCheckIn ?? "—"} –{" "}
