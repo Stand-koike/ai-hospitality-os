@@ -9,9 +9,7 @@ const SOURCE_LABEL: Record<string, string> = {
   fallback: "AI 提案（スタブ・出典付き）",
 };
 
-function formatCitationDate(iso: string) {
-  return iso.slice(0, 10);
-}
+import { formatFacilityDate } from "@/lib/time/format-facility";
 
 export async function AiSummarySection({ guestId }: Props) {
   const cited = await generateCitedSuggestions(guestId);
@@ -47,7 +45,7 @@ export async function AiSummarySection({ guestId }: Props) {
                   <span className="font-mono text-indigo-800">
                     {c.sourceKind === "guest_moment" ? "Moment" : "メモ"}
                   </span>{" "}
-                  {formatCitationDate(c.occurredAt)} · {c.sourceId.slice(0, 8)}…
+                  {formatFacilityDate(c.occurredAt)} · {c.sourceId.slice(0, 8)}…
                   — 「{c.excerpt}」
                 </li>
               ))}

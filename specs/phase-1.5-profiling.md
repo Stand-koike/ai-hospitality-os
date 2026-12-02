@@ -288,6 +288,16 @@ gaps = targetCategories - recordedCategories
 
 ---
 
+## 9.5 Batch γ-1（確定 2026-12-02）
+
+| 項目 | 決定 |
+|------|------|
+| 同行保存 | `PUT party` 時に **`companions` Guest Moment を自動追記**（`presetKey: party_sync`）。ギャップ「同行・関係」と Brief **未記録** から除外 |
+| 前回滞在 | 完了 Stay がなくても **過去の紐付け済み予約**（今回 CI より前）から日付を表示（`lastVisitSource: past_reservation`） |
+| 時刻表示 | Timeline / 引用日付は **FACILITY_TIMEZONE（既定 Asia/Tokyo）** で表示 |
+
+---
+
 ## 10. Acceptance Criteria
 
 | ID | 条件 |
