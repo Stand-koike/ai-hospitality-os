@@ -1,5 +1,6 @@
 "use client";
 
+import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { QuickCapture } from "./quick-capture";
 import { MOMENT_CATEGORIES } from "@/lib/moments/categories";
 
@@ -13,7 +14,13 @@ type Props = {
   guestId: string;
   gaps: GapsPayload;
   relatedReservationId: string | null;
-  latestByCategory: { categoryId: string; label: string; summary: string }[];
+  latestByCategory: {
+    categoryId: string;
+    label: string;
+    summary: string;
+    createdBy?: string | null;
+    recordedAt?: string;
+  }[];
 };
 
 const ALL_CATEGORIES = MOMENT_CATEGORIES;
@@ -58,6 +65,12 @@ export function ProfileGapsPanel({
             <li key={m.categoryId}>
               <span className="text-xs text-zinc-500">{m.label}: </span>
               {m.summary}
+              {m.recordedAt && (
+                <span className="ml-2 text-xs text-zinc-400">
+                  ({formatFacilityDateTime(m.recordedAt)}
+                  {m.createdBy ? ` · ${m.createdBy}` : ""})
+                </span>
+              )}
             </li>
           ))}
         </ul>

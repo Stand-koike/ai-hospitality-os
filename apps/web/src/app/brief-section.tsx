@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BriefRow, TodaysBrief } from "@/lib/brief/today";
+import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { BriefNoteLine } from "./brief-note-line";
 
 function BriefList({
@@ -89,6 +90,39 @@ export function BriefSections({ brief }: { brief: TodaysBrief }) {
           <Link href="/resolution" className="font-medium underline">
             Guest Resolution
           </Link>
+        </p>
+      )}
+      {brief.pendingHandoffs.length > 0 && (
+        <section className="rounded-xl border border-red-200 bg-red-50/50">
+          <h2 className="border-b border-red-100 px-4 py-3 font-medium text-red-950">
+            申し送り（要対応 · {brief.pendingHandoffs.length}）
+          </h2>
+          <ul className="divide-y divide-red-100">
+            {brief.pendingHandoffs.map((h) => (
+              <li key={h.noteId} className="px-4 py-3 text-sm">
+                <Link
+                  href={`/guests/${h.guestId}`}
+                  className="font-medium text-blue-800 underline"
+                >
+                  {h.guestName}
+                </Link>
+                {h.roomLabel && (
+                  <span className="ml-2 text-xs text-zinc-600">
+                    {h.roomLabel}
+                  </span>
+                )}
+                <p className="mt-1 text-zinc-800">{h.body}</p>
+                <p className="mt-1 text-xs text-zinc-500">
+                  {formatFacilityDateTime(h.recordedAt)} · {h.createdBy}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {brief.inHouseCount > 0 && (
+        <p className="text-sm text-zinc-600">
+          館内滞在（本日）: <strong>{brief.inHouseCount}</strong> 組
         </p>
       )}
       <BriefList

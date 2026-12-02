@@ -15,19 +15,17 @@ export async function POST(request: Request) {
     return Response.json({ error: "JSON が不正です" }, { status: 400 });
   }
 
-  const pin =
-    typeof body === "object" &&
-    body !== null &&
-    "pin" in body &&
-    typeof (body as { pin: unknown }).pin === "string"
-      ? (body as { pin: string }).pin
-      : "";
+  const o = body as { pin?: unknown; staffName?: unknown };
+  const pin = typeof o.pin === "string" ? o.pin : "";
+  const staffName = typeof o.staffName === "string" ? o.staffName : "";
 
   if (!validatePin(pin)) {
     return Response.json({ error: "PIN が正しくありません" }, { status: 401 });
   }
 
-  const token = await createSessionToken();
+  const token = await createSessionToken({
+    staffName: staffName.trim() || undefined,
+  });
   const response = Response.json({ ok: true });
   response.headers.append(
     "Set-Cookie",

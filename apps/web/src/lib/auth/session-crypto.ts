@@ -36,26 +36,39 @@ async function signPayload(body: string): Promise<string> {
   return toBase64Url(sig);
 }
 
+export type SessionPayload = {
+  v: string;
+  exp: number;
+  staffName?: string;
+  shiftStartedAt?: string;
+};
+
 export async function createSessionToken(
-  now = Math.floor(Date.now() / 1000),
+  options?: {
+    now?: number;
+    staffName?: string;
+    shiftStartedAt?: string;
+  },
 ): Promise<string> {
-  const SESSION_VERSION = "1";
+  const now = options?.now ?? Math.floor(Date.now() / 1000);
   const MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
-  const payload = {
-    v: SESSION_VERSION,
+  const payload: SessionPayload = {
+    v: "2",
     exp: now + MAX_AGE_SECONDS,
+    staffName: options?.staffName?.trim() || undefined,
+    shiftStartedAt: options?.shiftStartedAt ?? new Date().toISOString(),
   };
   const body = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
   const mac = await signPayload(body);
   return `${body}.${mac}`;
 }
 
-export async function verifySessionToken(
+export async function parseSessionToken(
   token: string | undefined | null,
-): Promise<boolean> {
-  if (!token) return false;
+): Promise<SessionPayload | null> {
+  if (!token) return null;
   const dot = token.lastIndexOf(".");
-  if (dot <= 0) return false;
+  if (dot <= 0) return null;
   const body = token.slice(0, dot);
   const mac = token.slice(dot + 1);
   try {
@@ -68,15 +81,22 @@ export async function verifySessionToken(
       sigBytes,
       enc.encode(body),
     );
-    if (!ok) return false;
+    if (!ok) return null;
     const json = new TextDecoder().decode(fromBase64Url(body));
-    const payload = JSON.parse(json) as { v: string; exp: number };
-    if (payload.v !== "1") return false;
+    const payload = JSON.parse(json) as SessionPayload;
+    if (payload.v !== "1" && payload.v !== "2") return null;
     const now = Math.floor(Date.now() / 1000);
-    return payload.exp > now;
+    if (payload.exp <= now) return null;
+    return payload;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function verifySessionToken(
+  token: string | undefined | null,
+): Promise<boolean> {
+  return (await parseSessionToken(token)) !== null;
 }
 
 export const MAX_AGE_SECONDS = 60 * 60 * 24 * 14;

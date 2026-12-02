@@ -5,6 +5,8 @@ import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { hasSafetyKeyword } from "./safety-notes";
+import { buildHandoffAlerts, type HandoffAlertRow } from "./handoff-alerts";
+import { listInHouseReservations } from "./in-house";
 import { refreshCompletedStays } from "./stay-status";
 import { getFacilityToday } from "./timezone";
 
@@ -32,6 +34,8 @@ export type TodaysBrief = {
   unresolvedCount: number;
   arrivals: BriefRow[];
   departures: BriefRow[];
+  inHouseCount: number;
+  pendingHandoffs: HandoffAlertRow[];
 };
 
 function toBriefRow(r: Reservation): BriefRow {
@@ -84,10 +88,14 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     (r) => r.guestResolutionStatus === "unresolved",
   ).length;
 
+  const inHouse = listInHouseReservations(today);
+
   return {
     date: today,
     unresolvedCount,
     arrivals,
     departures,
+    inHouseCount: inHouse.length,
+    pendingHandoffs: buildHandoffAlerts(),
   };
 }

@@ -8,6 +8,7 @@ export function LoginForm() {
   const search = useSearchParams();
   const next = search.get("next") ?? "/";
   const [pin, setPin] = useState("");
+  const [staffName, setStaffName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -18,7 +19,7 @@ export function LoginForm() {
     const res = await fetch("/api/auth/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pin }),
+      body: JSON.stringify({ pin, staffName: staffName.trim() || undefined }),
     });
     setLoading(false);
     if (!res.ok) {
@@ -32,6 +33,17 @@ export function LoginForm() {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      <label className="text-sm">
+        <span className="text-zinc-600">表示名（申し送り・記録に使用）</span>
+        <input
+          type="text"
+          autoComplete="name"
+          placeholder="例: 田中（夕食）"
+          className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2"
+          value={staffName}
+          onChange={(e) => setStaffName(e.target.value)}
+        />
+      </label>
       <label className="text-sm">
         <span className="text-zinc-600">スタッフ PIN</span>
         <input
