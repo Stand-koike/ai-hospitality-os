@@ -5,6 +5,7 @@ import Link from "next/link";
 
 export type WalkInFormState = {
   guestName: string;
+  guestNameKana: string;
   phone: string;
   email: string;
   checkIn: string;
@@ -16,6 +17,7 @@ export type WalkInFormState = {
 
 const emptyForm: WalkInFormState = {
   guestName: "",
+  guestNameKana: "",
   phone: "",
   email: "",
   checkIn: "",
@@ -68,6 +70,9 @@ export function WalkInQuickForm({ disabled, onSubmit }: Props) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [banner, setBanner] = useState<{ unresolvedCount: number } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [nameWarnings, setNameWarnings] = useState<
+    { displayName: string; detail: string }[]
+  >([]);
 
   const today = useMemo(() => facilityToday(), []);
   const tomorrow = useMemo(() => addDays(today, 1), [today]);
@@ -76,6 +81,24 @@ export function WalkInQuickForm({ disabled, onSubmit }: Props) {
     setForm((f) => ({ ...f, checkIn: today, checkOut: tomorrow }));
     setFieldErrors((e) => ({ ...e, checkIn: undefined, checkOut: undefined }));
   }, [today, tomorrow]);
+
+  const refreshNameWarnings = useCallback(async () => {
+    if (!form.guestName.trim()) {
+      setNameWarnings([]);
+      return;
+    }
+    const q = new URLSearchParams({
+      guestName: form.guestName,
+      guestNameKana: form.guestNameKana,
+      email: form.email,
+      phone: form.phone,
+    });
+    const res = await fetch(`/api/resolution/name-warnings?${q}`);
+    const data = (await res.json()) as {
+      warnings?: { displayName: string; detail: string }[];
+    };
+    setNameWarnings(data.warnings ?? []);
+  }, [form.guestName, form.guestNameKana, form.email, form.phone]);
 
   const patch =
     (key: keyof WalkInFormState) =>
@@ -95,6 +118,7 @@ export function WalkInQuickForm({ disabled, onSubmit }: Props) {
     const payload = {
       walkIn: "true",
       guestName: form.guestName.trim(),
+      guestNameKana: form.guestNameKana.trim(),
       phone: form.phone.trim(),
       email: form.email.trim(),
       checkIn: form.checkIn.trim(),
@@ -171,9 +195,30 @@ export function WalkInQuickForm({ disabled, onSubmit }: Props) {
             value={form.guestName}
             disabled={disabled}
             onChange={patch("guestName")}
+            onBlur={() => void refreshNameWarnings()}
           />
           <FieldError name="guestName" />
         </label>
+        <label className="text-sm sm:col-span-2">
+          <span className="text-zinc-600">よみがな（カナ）</span>
+          <input
+            className="mt-1 w-full rounded border border-zinc-300 px-2 py-1.5"
+            placeholder="ヤマダ タロウ"
+            value={form.guestNameKana}
+            disabled={disabled}
+            onChange={patch("guestNameKana")}
+            onBlur={() => void refreshNameWarnings()}
+          />
+        </label>
+        {nameWarnings.length > 0 && (
+          <ul className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950 sm:col-span-2">
+            {nameWarnings.map((w, i) => (
+              <li key={i}>
+                <strong>{w.displayName}</strong>: {w.detail}
+              </li>
+            ))}
+          </ul>
+        )}
         <label className="text-sm">
           <span className="text-zinc-600">電話</span>
           <input
