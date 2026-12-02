@@ -62,7 +62,7 @@ export function QuickCapture({
             type="button"
             disabled={loading}
             onClick={() => setCategoryId(c.id === categoryId ? null : c.id)}
-            className={`rounded-full px-3 py-1 text-xs ${
+            className={`min-h-10 touch-manipulation rounded-full px-4 py-2 text-sm ${
               categoryId === c.id
                 ? "bg-zinc-900 text-white"
                 : "border border-zinc-300 bg-white text-zinc-800"
@@ -80,7 +80,7 @@ export function QuickCapture({
               type="button"
               disabled={loading}
               onClick={() => saveMoment(p.summary, p.key)}
-              className="rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-xs text-violet-950 hover:bg-violet-100"
+              className="min-h-11 touch-manipulation rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-950 hover:bg-violet-100"
             >
               {p.summary}
             </button>
