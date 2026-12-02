@@ -83,6 +83,17 @@ export function listMomentsForGuest(guestId: string) {
     .filter((m) => m.visibility === "normal");
 }
 
+export function listHiddenMomentsForGuest(guestId: string) {
+  const db = getDb();
+  return db
+    .select()
+    .from(guestMoments)
+    .where(eq(guestMoments.guestId, guestId))
+    .orderBy(desc(guestMoments.occurredAt))
+    .all()
+    .filter((m) => m.visibility === "hidden");
+}
+
 export function setMomentHidden(momentId: string, hidden: boolean) {
   getDb()
     .update(guestMoments)

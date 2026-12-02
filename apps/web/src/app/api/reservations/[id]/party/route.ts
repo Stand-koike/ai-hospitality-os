@@ -20,7 +20,7 @@ export async function PUT(request: Request, { params }: Props) {
   const { id } = await params;
   const reservation = getReservationById(id);
   if (!reservation?.guestId || reservation.guestResolutionStatus !== "linked") {
-    return Response.json({ error: "Guest に紐付いていません" }, { status: 400 });
+    return Response.json({ error: "お客様に紐付いていません" }, { status: 400 });
   }
 
   let body: unknown;

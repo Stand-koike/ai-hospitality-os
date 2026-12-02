@@ -712,6 +712,63 @@ async function main() {
   );
   assert(normalizeSubjectWho("娘（ひなた）") === "娘・ひなた", "subject normalize");
 
+  const mori = createGuest({
+    displayName: "森 花子",
+    preferredCallName: "森 花子",
+    contactEmail: "mori-hanako@example.com",
+    contactPhone: "090-7000-0001",
+  });
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-B3-R1",
+        guest_name: "森 花子",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "mori-hanako@example.com",
+        phone: "090-7000-0001",
+        guest_count: "2",
+      },
+    ],
+    "manual",
+  );
+  const r1 = getReservationByExternalId("REC-B3-R1")!;
+  verifyStaffLink(r1.id, mori.id, "テスト担当");
+  createStay({
+    guestId: mori.id,
+    reservationId: r1.id,
+    checkInDate: addDays(today, -60),
+    checkOutDate: addDays(today, -58),
+    status: "completed",
+  });
+  assert(getGuestById(mori.id)?.preferredCallName === "森 花子", "b3 after r1");
+
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: "REC-B3-R2",
+        guest_name: "田中 美咲",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "tanaka@example.com",
+        phone: "090-7000-9999",
+        guest_count: "2",
+      },
+    ],
+    "manual",
+  );
+  const r2 = getReservationByExternalId("REC-B3-R2")!;
+  verifyStaffLink(r2.id, mori.id, "テスト担当");
+  assert(
+    getGuestById(mori.id)?.preferredCallName === "田中 美咲",
+    "b3 polluted after mislink r2",
+  );
+  unlinkReservationFromGuest(r2.id, "テスト担当");
+  assert(
+    getGuestById(mori.id)?.preferredCallName === "森 花子",
+    "b3 mori call name restored after unlink r2",
+  );
+
   console.log("verify-recognition: ok");
 }
 

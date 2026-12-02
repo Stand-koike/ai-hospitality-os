@@ -39,8 +39,15 @@ export function revertGuestFieldsAfterUnlink(
     patch.displayName = snap.displayName;
   }
 
-  if (written && fieldEq("preferredCallName", current.preferredCallName)) {
-    if (snap.preferredCallName != null) patch.preferredCallName = snap.preferredCallName;
+  if (written) {
+    const wroteCall = written.preferredCallName?.trim() || booker;
+    if (
+      current.preferredCallName === written.preferredCallName ||
+      current.preferredCallName === wroteCall
+    ) {
+      patch.preferredCallName =
+        snap.preferredCallName?.trim() || snap.displayName;
+    }
   } else if (
     snap.preferredCallName &&
     current.preferredCallName === booker &&

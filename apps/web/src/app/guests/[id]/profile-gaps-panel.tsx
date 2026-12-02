@@ -2,6 +2,7 @@
 
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { formatUnlinkReviewLine } from "@/lib/guests/profile-display-format";
+import { HiddenMomentRestore } from "./hidden-moment-restore";
 import { UnlinkReviewActions } from "./unlink-review-actions";
 import { QuickCapture } from "./quick-capture";
 import { TimelineNoteForm } from "./timeline-note-form";
@@ -21,12 +22,15 @@ type UnlinkReviewLine = {
   createdBy: string | null;
 };
 
+type HiddenLine = UnlinkReviewLine;
+
 type Props = {
   guestId: string;
   gaps: GapsPayload;
   relatedReservationId: string | null;
   safetyLines: string[];
   unlinkReviewLines: UnlinkReviewLine[];
+  hiddenMoments?: HiddenLine[];
   latestByCategory: {
     categoryId: string;
     label: string;
@@ -44,6 +48,7 @@ export function ProfileGapsPanel({
   relatedReservationId,
   safetyLines,
   unlinkReviewLines,
+  hiddenMoments = [],
   latestByCategory,
 }: Props) {
   const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
@@ -67,6 +72,19 @@ export function ProfileGapsPanel({
               <li key={line}>{line}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {hiddenMoments.length > 0 && (
+        <div className="mt-3 space-y-1">
+          {hiddenMoments.map((m) => (
+            <HiddenMomentRestore
+              key={m.id}
+              guestId={guestId}
+              momentId={m.id}
+              summary={m.summary}
+            />
+          ))}
         </div>
       )}
 

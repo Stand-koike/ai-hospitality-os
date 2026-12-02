@@ -16,6 +16,7 @@ type Props = {
   riskLine: string | null;
   facts: RepeatMatchFacts;
   isProxy: boolean;
+  duplicateWarningLine?: string | null;
 };
 
 export function RepeatMatchBanner(props: Props) {
@@ -79,6 +80,11 @@ export function RepeatMatchBanner(props: Props) {
       <p className="mt-1 text-xs">
         予約名「{props.bookerName}」· {props.reasons.map(matchReasonLabel).join(" · ")}
       </p>
+      {props.duplicateWarningLine && (
+        <p className="mt-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-950">
+          {props.duplicateWarningLine}
+        </p>
+      )}
       {props.riskLine && (
         <p className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
           {props.riskLine}

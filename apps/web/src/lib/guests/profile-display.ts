@@ -2,6 +2,7 @@ import { getCategoryDef } from "@/lib/moments/categories";
 import { isSafetyMoment } from "@/lib/moments/safety";
 import {
   formatSafetyLabel,
+  listHiddenMomentsForGuest,
   listMomentsForGuest,
 } from "@/lib/repositories/moments";
 import { safetyHighlightLines } from "./safety-highlights";
@@ -46,5 +47,13 @@ export function buildGuestProfileDisplay(guestId: string) {
       unlinkReview: m.unlinkReview === 1,
     }));
 
-  return { safetyLines, unlinkReviewLines, careMealMoments };
+  const hiddenMoments = listHiddenMomentsForGuest(guestId).map((m) => ({
+    id: m.id,
+    summary: m.summary,
+    categoryLabel: getCategoryDef(m.categoryId)?.label ?? m.categoryId,
+    recordedAt: m.recordedAt,
+    createdBy: m.createdBy,
+  }));
+
+  return { safetyLines, unlinkReviewLines, careMealMoments, hiddenMoments };
 }

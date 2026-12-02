@@ -148,6 +148,7 @@ export default async function GuestDetailPage({ params }: Props) {
           relatedReservationId={current?.id ?? null}
           safetyLines={profileDisplay.safetyLines}
           unlinkReviewLines={profileDisplay.unlinkReviewLines}
+          hiddenMoments={profileDisplay.hiddenMoments}
           latestByCategory={latestByCategory}
         />
       </section>

@@ -8,7 +8,7 @@ export function markCheckInComplete(reservationId: string) {
     return { ok: false as const, error: "予約が見つかりません" };
   }
   if (reservation.guestResolutionStatus !== "linked" || !reservation.guestId) {
-    return { ok: false as const, error: "Guest に紐付いていません" };
+    return { ok: false as const, error: "お客様に紐付いていません" };
   }
   const today = getFacilityToday();
   if (reservation.checkInDate !== today) {

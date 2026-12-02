@@ -16,7 +16,7 @@ type Props = { params: Promise<{ id: string }> };
 export async function GET(_req: Request, { params }: Props) {
   const { id } = await params;
   if (!getGuestById(id)) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
   return Response.json({ notes: listHandoffForGuest(id) });
 }
@@ -24,7 +24,7 @@ export async function GET(_req: Request, { params }: Props) {
 export async function POST(request: Request, { params }: Props) {
   const { id } = await params;
   if (!getGuestById(id)) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
   let body: unknown;
   try {

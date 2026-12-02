@@ -7,11 +7,10 @@ import { getGuestById } from "@/lib/repositories/guests";
 import {
   appendRepeatMatchDecisionLog,
 } from "@/lib/repositories/decision-log";
-import {
-  listMomentsForGuest,
-  setMomentHidden,
-  setMomentUnlinkReview,
-} from "@/lib/repositories/moments";
+import { getDb } from "@/db/client";
+import { guestMoments } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { setMomentHidden, setMomentUnlinkReview } from "@/lib/repositories/moments";
 import { listReservations } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
@@ -33,11 +32,18 @@ export async function POST(request: Request, { params }: Params) {
   if (!guest) {
     return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
-  const moment = listMomentsForGuest(id).find((m) => m.id === momentId);
-  if (!moment) {
+  const moment =
+    getDb()
+      .select()
+      .from(guestMoments)
+      .where(eq(guestMoments.id, momentId))
+      .get() ?? undefined;
+  if (!moment || moment.guestId !== id) {
     return Response.json({ error: "記録が見つかりません" }, { status: 404 });
   }
-  const body = (await request.json()) as { action?: "keep" | "discard" };
+  const body = (await request.json()) as {
+    action?: "keep" | "discard" | "restore";
+  };
 
   const reservationId =
     moment.relatedReservationId ??
@@ -67,6 +73,22 @@ export async function POST(request: Request, { params }: Params) {
         reservationId,
         candidateGuestId: id,
         action: "unlink_review_discard",
+        decidedBy: staff,
+        detail: { momentId, summary: moment.summary },
+      });
+    }
+    return Response.json({ ok: true });
+  }
+  if (body.action === "restore") {
+    if (moment.visibility !== "hidden") {
+      return Response.json({ error: "非表示の記録のみ復元できます" }, { status: 400 });
+    }
+    setMomentHidden(momentId, false);
+    if (reservationId) {
+      appendRepeatMatchDecisionLog({
+        reservationId,
+        candidateGuestId: id,
+        action: "moment_restored",
         decidedBy: staff,
         detail: { momentId, summary: moment.summary },
       });

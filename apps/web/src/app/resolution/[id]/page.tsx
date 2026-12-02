@@ -11,7 +11,10 @@ import {
   partitionNameWarnings,
 } from "@/lib/resolution/warning-display";
 import { isProxyReservation } from "@/lib/guests/display-name";
-import { duplicateGuestIdHint } from "@/lib/resolution/duplicate-guest-hints";
+import {
+  candidateCardExtras,
+  resolutionDuplicateBannerLine,
+} from "@/lib/resolution/candidate-card-meta";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
@@ -114,6 +117,10 @@ export default async function ResolutionDetailPage({ params }: Props) {
             riskLine={top.riskLine}
             facts={buildRepeatMatchFacts(stored.candidateGuestId, id)}
             isProxy={isProxyReservation(reservation)}
+            duplicateWarningLine={resolutionDuplicateBannerLine(
+              reservation,
+              stored.candidateGuestId,
+            )}
           />
         );
       })()}
@@ -186,10 +193,24 @@ export default async function ResolutionDetailPage({ params }: Props) {
                 className="rounded-lg border border-zinc-200 bg-white px-4 py-3 text-sm"
               >
                 <p className="font-medium">{c.displayName}</p>
-                <p className="text-xs text-zinc-500">
-                  過去滞在 {c.completedStayCount} 回
-                  {c.lastStayCheckOut ? ` · 最終 ${c.lastStayCheckOut}` : ""}
-                </p>
+                {(() => {
+                  const extra = candidateCardExtras(reservation, c.guestId);
+                  return (
+                    <>
+                      <p className="text-xs text-zinc-600">{extra.stayLine}</p>
+                      {extra.contactLine && (
+                        <p className="mt-1 text-xs text-red-800">
+                          {extra.contactLine}
+                        </p>
+                      )}
+                      {extra.duplicateLine && (
+                        <p className="mt-1 text-xs text-red-800">
+                          {extra.duplicateLine}
+                        </p>
+                      )}
+                    </>
+                  );
+                })()}
                 <p className="mt-1 text-xs text-amber-800">
                   {c.reasons.map(matchReasonLabel).join(" · ")}
                 </p>
@@ -200,7 +221,6 @@ export default async function ResolutionDetailPage({ params }: Props) {
                   guestDisplayName={c.displayName}
                   bookerName={reservation.bookerName}
                   requireDeliberateConfirm={c.requireDeliberateConfirm}
-                  duplicateHint={duplicateGuestIdHint(c.guestId)}
                 />
               </li>
             ))}
