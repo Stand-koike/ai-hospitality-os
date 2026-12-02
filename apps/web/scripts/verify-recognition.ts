@@ -106,7 +106,7 @@ function main() {
   );
   const secRes = getReservationByExternalId("REC-SEC-EMAIL")!;
   const secTop = bestRepeatMatchCandidate(secRes);
-  assert(secTop?.requireDeliberateConfirm, "shared email secretary");
+  assert(!!secTop?.requireDeliberateConfirm, "shared email secretary");
 
   const a = createGuest({
     displayName: "鈴木 太郎",
