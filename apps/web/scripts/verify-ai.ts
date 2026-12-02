@@ -1,3 +1,7 @@
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("ai");
+
 import { closeDb } from "../src/db/client";
 import { generateGuestAiSummary } from "../src/lib/ai/guest-summary";
 import { getFacilityToday } from "../src/lib/brief/timezone";
@@ -40,14 +44,9 @@ async function main() {
   const { guestId } = resolveWithNewGuest(reservation.id);
 
   const result = await generateGuestAiSummary(guestId);
-  if (!result.text || result.text.length < 20) {
-    throw new Error("summary too short");
-  }
-  if (result.source !== "stub" && result.source !== "fallback") {
-    throw new Error(`unexpected source ${result.source}`);
-  }
-  const sentences = result.text.split(/[。\n]/).filter(Boolean);
-  if (sentences.length < 3) throw new Error("expected 3+ sentences");
+  if (!result.text) throw new Error("empty text");
+  if (result.thinFacts !== true) throw new Error("expected F10 thin without moments");
+  if (!result.text.includes("3 件未満")) throw new Error("thin message");
 
   console.log("verify-ai: ok");
 }

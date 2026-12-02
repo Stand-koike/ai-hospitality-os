@@ -118,6 +118,30 @@ export const guestMoments = sqliteTable(
   ],
 );
 
+export const reservationParty = sqliteTable(
+  "reservation_party",
+  {
+    id: text("id").primaryKey(),
+    reservationId: text("reservation_id")
+      .notNull()
+      .references(() => reservations.id)
+      .unique(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    adultsCount: integer("adults_count").notNull().default(2),
+    childrenCount: integer("children_count").notNull().default(0),
+    relationshipLabel: text("relationship_label"),
+    memberNames: text("member_names"),
+    recordedAt: text("recorded_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (t) => [
+    index("reservation_party_guest_idx").on(t.guestId),
+    uniqueIndex("reservation_party_reservation_idx").on(t.reservationId),
+  ],
+);
+
 export const capturePromptState = sqliteTable(
   "capture_prompt_state",
   {

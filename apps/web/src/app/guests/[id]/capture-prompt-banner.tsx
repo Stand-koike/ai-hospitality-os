@@ -10,7 +10,6 @@ type Prompt = {
 
 export function CapturePromptBanner({
   prompt,
-  guestId,
 }: {
   prompt: Prompt;
   guestId: string;
@@ -34,7 +33,7 @@ export function CapturePromptBanner({
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <a
-          href={`#profile-capture-${guestId}`}
+          href="#profile-capture"
           className="rounded bg-amber-800 px-3 py-1 text-xs text-white"
         >
           記録する

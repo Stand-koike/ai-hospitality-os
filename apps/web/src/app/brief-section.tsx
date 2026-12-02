@@ -42,6 +42,11 @@ function BriefList({
                     未記録 {row.profileGapCount}
                   </span>
                 )}
+                {row.repeatPrepAvailable && (
+                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900">
+                    リピート準備
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-xs text-zinc-500">
                 {row.checkInDate} – {row.checkOutDate}
