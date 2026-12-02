@@ -65,7 +65,6 @@ export function httpStatusForGuard(err: unknown): number {
     if (err.guardCode === "risk_ack_required") return 422;
     if (err.guardCode === "not_found") return 404;
     if (err.guardCode === "already_linked") return 409;
-    if (err.guardCode === "risk_ack_required") return 422;
     return 400;
   }
   if (err instanceof ResolutionError) {

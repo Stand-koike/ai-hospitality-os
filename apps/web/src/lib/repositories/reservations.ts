@@ -103,7 +103,7 @@ export function upsertReservationFromImport(
         contactEmail: fields.contactEmail,
         contactPhone: fields.contactPhone,
       });
-      if (identityChanged(atLink, current)) {
+      if (atLink && identityChanged(atLink, current)) {
         markReservationReconfirmRequired(existing.id, "import");
         deletePrepChecklistForReservation(existing.id);
       }
