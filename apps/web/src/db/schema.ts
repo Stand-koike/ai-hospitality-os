@@ -172,6 +172,14 @@ export const capturePromptState = sqliteTable(
 export const handoffPriorities = ["action_required", "info"] as const;
 export type HandoffPriority = (typeof handoffPriorities)[number];
 
+export const staffShiftState = sqliteTable("staff_shift_state", {
+  staffName: text("staff_name").primaryKey(),
+  lastSeenAt: text("last_seen_at").notNull(),
+  currentShiftStartedAt: text("current_shift_started_at").notNull(),
+  lastShiftEndedAt: text("last_shift_ended_at"),
+  updatedAt: text("updated_at").notNull(),
+});
+
 export const handoffNotes = sqliteTable(
   "handoff_notes",
   {

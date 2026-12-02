@@ -122,7 +122,14 @@ export function BriefSections({ brief }: { brief: TodaysBrief }) {
       )}
       {brief.inHouseCount > 0 && (
         <p className="text-sm text-zinc-600">
-          館内滞在（本日）: <strong>{brief.inHouseCount}</strong> 組
+          館内滞在（本日）: <strong>{brief.inHouseCount}</strong> 組 —{" "}
+          <Link href="/in-house" className="font-medium text-blue-800 underline">
+            館内のお客様一覧
+          </Link>
+          {" · "}
+          <Link href="/shift" className="font-medium text-blue-800 underline">
+            シフト未読
+          </Link>
         </p>
       )}
       <BriefList

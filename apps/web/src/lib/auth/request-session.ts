@@ -4,11 +4,12 @@ import { parseSessionToken, type SessionPayload } from "./session-crypto";
 
 export async function getSessionFromCookies(): Promise<SessionPayload | null> {
   if (isAuthBypassed()) {
+    const eightHoursMs = 8 * 60 * 60 * 1000;
     return {
       v: "2",
       exp: Math.floor(Date.now() / 1000) + 3600,
       staffName: "検証用スタッフ",
-      shiftStartedAt: new Date(0).toISOString(),
+      shiftStartedAt: new Date(Date.now() - eightHoursMs).toISOString(),
     };
   }
   const jar = await cookies();

@@ -25,6 +25,16 @@ export default function HomePage() {
         <h2 className="font-medium text-zinc-700">その他</h2>
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
           <li>
+            <Link className="text-blue-700 underline" href="/in-house">
+              館内のお客様
+            </Link>
+          </li>
+          <li>
+            <Link className="text-blue-700 underline" href="/shift">
+              シフト未読
+            </Link>
+          </li>
+          <li>
             <Link className="text-blue-700 underline" href="/import">
               取り込み
             </Link>

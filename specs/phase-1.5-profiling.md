@@ -321,6 +321,16 @@ gaps = targetCategories - recordedCategories
 | Guest Summary | 「シフト申し送り」パネル（作成・確認） |
 | Verify | `verify:handoff` · 下田パイロット seed（`scripts/lib/seed-shimoda-pilot.ts`） |
 
+### 9.10 申し送り Phase 2（館内一覧・シフト未読）
+
+| 領域 | 仕様 |
+|------|------|
+| DB | `staff_shift_state`（表示名キー · `last_seen_at` / `current_shift_started_at` / `last_shift_ended_at`） |
+| 館内一覧 | `/in-house` — 滞在・本日到着・本日出発。要対応/参考の未確認件数、アレルギー等フラグ、インラインで申し送り追加・確認 |
+| シフト未読 | `/shift` — 自分のシフト開始以降・他担当の `handoff_notes` / `guest_moments`。要対応優先。「シフト開始」「既読にする」「シフト終了（サマリー）」 |
+| セッション | v2 トークンの `shiftStartedAt` と DB を併用（共有 PIN + 表示名） |
+| Verify | `verify:handoff2` · `verify:all` に追加 |
+
 ---
 
 ## 10. Acceptance Criteria
@@ -344,7 +354,8 @@ gaps = targetCategories - recordedCategories
 |------------|------|
 | `npm run verify:profiling` | 専用 DB で Guest 作成 → Moment CRUD → gaps 断言 → capture_prompt 遷移 → timeline マージ件数 |
 | `npm run verify:handoff` | 下田 seed → Brief 要対応申し送り → ack → リピート準備・記録者 |
-| CI | 実装 PR で `verify:all` に `verify:profiling` を追加 |
+| `npm run verify:handoff2` | 館内一覧 · シフト未読 · `staff_shift_state` |
+| CI | `verify:all`（handoff + handoff2 含む） |
 
 **手動（パイロット前）**
 
