@@ -79,7 +79,16 @@ export function listMomentsForGuest(guestId: string) {
     .from(guestMoments)
     .where(eq(guestMoments.guestId, guestId))
     .orderBy(desc(guestMoments.occurredAt))
-    .all();
+    .all()
+    .filter((m) => m.visibility === "normal");
+}
+
+export function setMomentHidden(momentId: string, hidden: boolean) {
+  getDb()
+    .update(guestMoments)
+    .set({ visibility: hidden ? "hidden" : "normal" })
+    .where(eq(guestMoments.id, momentId))
+    .run();
 }
 
 /** Safety moments for prep and Brief (allergy / symptom text in any category). */
@@ -107,8 +116,7 @@ export function listAvoidDislikeMoments(guestId: string) {
   return listMomentsForGuest(guestId).filter(
     (m) =>
       m.unlinkReview === 0 &&
-      m.categoryId === "avoid_dislikes" &&
-      !isSafetyMoment(m),
+      m.categoryId === "avoid_dislikes",
   );
 }
 

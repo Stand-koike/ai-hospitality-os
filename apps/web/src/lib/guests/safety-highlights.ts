@@ -1,14 +1,32 @@
 import {
+  allergySuspectLine,
+  isSafetyMoment,
+  unlinkReviewSafetyLine,
+} from "@/lib/moments/safety";
+import {
   formatSafetyLabel,
-  listSafetyMoments,
+  listMomentsForGuest,
 } from "@/lib/repositories/moments";
 
-/** 【安全】行（subject_who 付き）をゲスト単位で全件返す。 */
+/** 安全ボックス用の行（【安全】・要確認・紐付け解除後） */
 export function safetyHighlightLines(guestId: string | null | undefined): string[] {
   if (!guestId) return [];
-  return listSafetyMoments(guestId).map((m) =>
-    formatSafetyLabel(m.summary, m.subjectWho),
-  );
+  const lines: string[] = [];
+  for (const m of listMomentsForGuest(guestId)) {
+    if (m.visibility !== "normal") continue;
+    if (m.unlinkReview === 1) {
+      const lr = unlinkReviewSafetyLine(m);
+      if (lr) lines.push(lr);
+      continue;
+    }
+    if (isSafetyMoment(m)) {
+      lines.push(formatSafetyLabel(m.summary, m.subjectWho));
+      continue;
+    }
+    const suspect = allergySuspectLine(m);
+    if (suspect) lines.push(suspect);
+  }
+  return lines;
 }
 
 export function safetyBriefLabel(guestId: string | null | undefined): string | null {

@@ -1,6 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { reservations } from "@/db/schema";
 import { getSqlite } from "@/db/client";
+import { isUsableStaffDisplayName } from "@/lib/auth/staff-display-name";
 import { getAuthSecret } from "@/lib/auth/config";
 import { assessMatchRisk, type MatchRiskKind } from "@/lib/recognition/match-risk";
 import { scoreRepeatMatchCandidates } from "@/lib/recognition/match-score";
@@ -15,7 +16,7 @@ const MIN_SCORE_IN_LIST = 50;
 type TokenPayload = {
   rid: string;
   gid: string;
-  staff: string;
+  sid: string;
   kind: MatchRiskKind | "link_confirm";
   exp: number;
   jti: string;
@@ -47,9 +48,11 @@ function parseToken(token: string): TokenPayload | null {
     return null;
   }
   try {
-    return JSON.parse(
+    const parsed = JSON.parse(
       Buffer.from(body, "base64url").toString("utf8"),
-    ) as TokenPayload;
+    ) as TokenPayload & { staff?: string };
+    if (!parsed.sid && parsed.staff) return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -105,19 +108,28 @@ export function issueLinkRiskToken(
   reservation: Reservation,
   guestId: string,
   sessionStaff: string,
+  sessionSid: string,
 ): { required: boolean; riskId: string | null; line: string | null } {
   const gate = linkRequiresDeliberateConfirm(reservation, guestId);
-  if (!sessionStaff.trim() || sessionStaff === "スタッフ") {
+  if (!isUsableStaffDisplayName(sessionStaff)) {
     return {
       required: true,
       riskId: null,
       line: "ログイン時に表示名を入力してください。",
     };
   }
+  const sid = sessionSid.trim();
+  if (!sid) {
+    return {
+      required: true,
+      riskId: null,
+      line: "セッションが無効です。再ログインしてください。",
+    };
+  }
   const payload: TokenPayload = {
     rid: reservation.id,
     gid: guestId,
-    staff: sessionStaff.trim(),
+    sid,
     kind: gate.kind,
     exp: Date.now() + TOKEN_TTL_MS,
     jti: randomBytes(12).toString("hex"),
@@ -133,7 +145,7 @@ export function verifyAndConsumeLinkRiskToken(
   reservationId: string,
   guestId: string,
   token: string | undefined,
-  sessionStaff: string,
+  sessionSid: string,
 ): void {
   if (!token?.trim()) throw new Error("missing");
   const payload = parseToken(token);
@@ -142,8 +154,8 @@ export function verifyAndConsumeLinkRiskToken(
     throw new Error("invalid");
   }
   if (payload.exp < Date.now()) throw new Error("expired");
-  const staff = sessionStaff.trim();
-  if (!staff || staff !== payload.staff) throw new Error("session");
+  const sid = sessionSid.trim();
+  if (!sid || sid !== payload.sid) throw new Error("session");
   if (isTokenUsed(payload.jti)) throw new Error("used");
   markTokenUsed(payload.jti);
 }

@@ -25,6 +25,7 @@ export function UnlinkReservationButton({ reservationId }: Props) {
       setError(data.error ?? "解除できませんでした");
       return;
     }
+    router.push(`/?notice=unlinked`);
     router.refresh();
   }
 

@@ -14,7 +14,9 @@ export type DecisionAction =
   | "reconfirm_required"
   | "deferred"
   | "prep_checked"
-  | "prep_unchecked";
+  | "prep_unchecked"
+  | "unlink_review_keep"
+  | "unlink_review_discard";
 
 export function appendRepeatMatchDecisionLog(input: {
   reservationId: string;

@@ -15,12 +15,17 @@ import {
   wouldBypassAuth,
 } from "../src/lib/auth/config";
 import { issueLinkRiskToken } from "../src/lib/resolution/risk-token";
-import { isSafetyMoment } from "../src/lib/moments/safety";
+import {
+  allergySuspectLine,
+  isSafetyMoment,
+  normalizeSubjectWho,
+} from "../src/lib/moments/safety";
 import { formatSafetyLabel } from "../src/lib/repositories/moments";
 import { linkerLabelForReservation } from "../src/lib/resolution/unlink-auth";
 import { buildRepeatMatchFacts } from "../src/lib/recognition/match-facts";
 import { bestRepeatMatchCandidate } from "../src/lib/recognition/match-score";
 import { buildTodaysBrief } from "../src/lib/brief/today";
+import { safetyHighlightLines } from "../src/lib/guests/safety-highlights";
 import { getFacilityToday } from "../src/lib/brief/timezone";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { listDecisionLogForReservation } from "../src/lib/repositories/decision-log";
@@ -155,11 +160,12 @@ async function main() {
   );
   const famRes = getReservationByExternalId("REC-FAM-PHONE-2")!;
   syncRepeatMatchSuggestion(famRes.id);
+  const SID = "verify-session-sid";
   expectGuard422(() =>
-    assertCanLinkExistingGuest(famRes, gPhone.id, undefined, "テスト担当"),
+    assertCanLinkExistingGuest(famRes, gPhone.id, undefined, "テスト担当", SID),
   );
   expectGuard422(() =>
-    assertCanLinkExistingGuest(famRes, gPhone.id, "bad-token", "テスト担当"),
+    assertCanLinkExistingGuest(famRes, gPhone.id, "bad-token", "テスト担当", SID),
   );
 
   const allergyGuest = createGuest({
@@ -179,7 +185,7 @@ async function main() {
     summary: "甲殻類はアレルギーではない",
     createdBy: "テスト",
   });
-  assert(listSafetyMoments(allergyGuest.id).length === 1, "negation not safety");
+  assert(listSafetyMoments(allergyGuest.id).length === 1, "health_allergy only safety");
 
   importCanonicalRows(
     [
@@ -233,8 +239,10 @@ async function main() {
         listReservations().find((r) => r.id === safeRes.id)!,
         allergyGuest.id,
         "テスト担当",
+        SID,
       ).riskId ?? undefined,
       "テスト担当",
+      SID,
     ),
   );
 
@@ -280,7 +288,10 @@ async function main() {
   const fujiRes = getReservationByExternalId("REC-FUJI-EMAIL")!;
   const top = bestRepeatMatchCandidate(fujiRes)!;
   assert(top.score >= 50, "kana/kanji same email strong score");
-  assert(top.requireDeliberateConfirm, "all existing guest links need deliberate confirm");
+  assert(
+    !top.requireDeliberateConfirm,
+    "kana+email match skips deliberate confirm checkbox",
+  );
 
   verifyStaffLink(fujiRes.id, fujiGuest.id, "テスト");
   assert(
@@ -411,8 +422,8 @@ async function main() {
     createdBy: "テスト",
   });
   assert(
-    listSafetyMoments(allergyGuest.id).length >= 2,
-    "avoid symptom is safety",
+    safetyHighlightLines(allergyGuest.id).some((l) => l.includes("要確認")),
+    "avoid symptom suspect in safety box",
   );
 
   const allergyNone = createGuest({
@@ -456,7 +467,7 @@ async function main() {
   );
   const offRes2 = getReservationByExternalId("REC-OFF-CAND")!;
   expectGuard422(() =>
-    assertCanLinkExistingGuest(offRes2, offGuest.id, undefined, "テスト担当"),
+    assertCanLinkExistingGuest(offRes2, offGuest.id, undefined, "テスト担当", SID),
   );
 
   importCanonicalRows(
@@ -592,7 +603,8 @@ async function main() {
   await verifyResolveHttp(re.id, { action: "unlink", actorName: "テスト担当" }, 403);
 
   process.env.VERIFY_SESSION_STAFF = "テスト担当";
-  const token = issueLinkRiskToken(famRes, gPhone.id, "テスト担当").riskId!;
+  process.env.VERIFY_SESSION_SID = SID;
+  const token = issueLinkRiskToken(famRes, gPhone.id, "テスト担当", SID).riskId!;
   await verifyResolveHttp(
     famRes.id,
     { action: "link", guestId: gPhone.id, riskToken: token },
@@ -647,6 +659,58 @@ async function main() {
     (m) => m.unlinkReview === 1,
   );
   assert(momentsAfterUnlink.length >= 1, "unlink_review flag");
+
+  function safetyGuest(
+    label: string,
+    cat: import("../src/db/schema").MomentCategoryId,
+    summary: string,
+  ) {
+    const g = createGuest({ displayName: label });
+    createGuestMoment({
+      guestId: g.id,
+      categoryId: cat,
+      summary,
+      createdBy: "テスト",
+    });
+    return listMomentsForGuest(g.id)[0]!;
+  }
+
+  assert(!isSafetyMoment(safetyGuest("S1", "food_drink", "そばが大好き")), "r7 soba like");
+  assert(!isSafetyMoment(safetyGuest("S2", "food_drink", "牛乳が好き")), "r7 milk like");
+  assert(!isSafetyMoment(safetyGuest("S3", "food_drink", "卵焼きが好き")), "r7 egg like");
+  assert(!isSafetyMoment(safetyGuest("S4", "food_drink", "朝食はおかゆ希望")), "r7 okayu hope");
+  assert(!isSafetyMoment(safetyGuest("S5", "other_notable", "足首の腫れ")), "r7 ankle not health cat");
+  assert(
+    isSafetyMoment(safetyGuest("S6", "health_allergy", "エビは今は大丈夫だがカニは重度アレルギー")),
+    "r7 mixed still health safety",
+  );
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("S7", "avoid_dislikes", "そばは一切食べられない"))),
+    "r7 sob cannot suspect",
+  );
+  assert(
+    isSafetyMoment(
+      safetyGuest("S8", "health_allergy", "以前はアレルギーでしたが最近また症状が出た"),
+    ),
+    "r7 relapse health",
+  );
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("S9", "avoid_dislikes", "ナッツ類は一切だめ"))),
+    "r7 nuts suspect",
+  );
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("S10", "avoid_dislikes", "卵が食べられない"))),
+    "r7 egg cannot suspect",
+  );
+  const subjMoment = safetyGuest("S11", "health_allergy", "卵アレルギー");
+  subjMoment.subjectWho = "娘（ひなた）";
+  assert(
+    formatSafetyLabel(subjMoment.summary, subjMoment.subjectWho).includes(
+      "（娘・ひなた）",
+    ),
+    "subject label normalized",
+  );
+  assert(normalizeSubjectWho("娘（ひなた）") === "娘・ひなた", "subject normalize");
 
   console.log("verify-recognition: ok");
 }

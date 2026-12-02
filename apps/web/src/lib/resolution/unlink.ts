@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, or } from "drizzle-orm";
 import {
   guestMoments,
   guests,
@@ -81,9 +81,7 @@ export function unlinkReservationFromGuest(
         and(
           eq(guestMoments.guestId, guestId),
           eq(guestMoments.createdOrigin, "link_auto"),
-          linkedSince
-            ? gte(guestMoments.recordedAt, linkedSince)
-            : eq(guestMoments.relatedReservationId, reservationId),
+          eq(guestMoments.relatedReservationId, reservationId),
         ),
       )
       .all();
@@ -102,28 +100,24 @@ export function unlinkReservationFromGuest(
         .run();
     }
 
-  if (linkedSince) {
-      db.update(guestMoments)
-        .set({ unlinkReview: 1 })
-        .where(
-          and(
-            eq(guestMoments.guestId, guestId),
-            eq(guestMoments.createdOrigin, "staff"),
-            gte(guestMoments.recordedAt, linkedSince),
-          ),
-        )
-        .run();
-    } else {
-      db.update(guestMoments)
-        .set({ unlinkReview: 1 })
-        .where(
-          and(
+    const reviewWhere = linkedSince
+      ? and(
+          eq(guestMoments.guestId, guestId),
+          eq(guestMoments.createdOrigin, "staff"),
+          or(
             eq(guestMoments.relatedReservationId, reservationId),
-            eq(guestMoments.createdOrigin, "staff"),
+            and(
+              isNull(guestMoments.relatedReservationId),
+              gte(guestMoments.recordedAt, linkedSince),
+            ),
           ),
         )
-        .run();
-    }
+      : and(
+          eq(guestMoments.guestId, guestId),
+          eq(guestMoments.createdOrigin, "staff"),
+          eq(guestMoments.relatedReservationId, reservationId),
+        );
+    db.update(guestMoments).set({ unlinkReview: 1 }).where(reviewWhere).run();
 
     db.delete(reservationParty)
       .where(eq(reservationParty.reservationId, reservationId))

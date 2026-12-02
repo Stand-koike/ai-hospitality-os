@@ -19,11 +19,11 @@ export function isAuthBypassed(): boolean {
 /** Call at boot in production — throws if misconfigured. */
 const WEAK_SECRET = /^(change-me|aaaa|test|password|1234)/i;
 
-const FORBIDDEN_SECRETS = new Set([
+const FORBIDDEN_SECRETS_LIST = [
   "dev-only-insecure-auth-secret",
   "change-me-minimum-16-characters",
   "verify-test-secret-key-32chars",
-]);
+];
 
 const FORBIDDEN_PINS = new Set([
   "123456",
@@ -33,9 +33,15 @@ const FORBIDDEN_PINS = new Set([
   "111111",
   "654321",
   "123123",
+  "112233",
+  "135790",
+  "987650",
+  "qwerty",
   "dev-pin",
   "change-me-to-a-strong-shared-pin",
 ]);
+
+const KEYBOARD_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890"];
 
 function isSequentialPin(pin: string): boolean {
   if (!/^\d+$/.test(pin) || pin.length < 6) return false;
@@ -49,8 +55,25 @@ function isSequentialPin(pin: string): boolean {
   return asc || desc;
 }
 
+function secretForbidden(secret: string): boolean {
+  const lower = secret.toLowerCase();
+  if (FORBIDDEN_SECRETS_LIST.some((s) => s.toLowerCase() === lower)) return true;
+  if (lower.includes("dev-only-insecure")) return true;
+  return false;
+}
+
+function pinKeyboardRun(pin: string): boolean {
+  const lower = pin.toLowerCase();
+  for (const row of KEYBOARD_ROWS) {
+    if (row.includes(lower) || [...row].reverse().join("").includes(lower)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function assertStrongSecret(secret: string, name: string) {
-  if (FORBIDDEN_SECRETS.has(secret)) {
+  if (secretForbidden(secret)) {
     throw new Error(`${name} はリポジトリのサンプル値のままでは使えません。`);
   }
   if (secret.length < 16) {
@@ -69,8 +92,12 @@ export function assertStrongPin(pin: string) {
   if (pin.length < 6) {
     throw new Error("STAFF_ACCESS_PIN は6桁以上にしてください。");
   }
-  if (FORBIDDEN_PINS.has(pin)) {
+  const pinLower = pin.toLowerCase();
+  if (FORBIDDEN_PINS.has(pin) || FORBIDDEN_PINS.has(pinLower)) {
     throw new Error("STAFF_ACCESS_PIN が辞書的に弱すぎます。");
+  }
+  if (pinKeyboardRun(pin)) {
+    throw new Error("STAFF_ACCESS_PIN がキーボード配列のままでは使えません。");
   }
   if (/^(\d)\1+$/.test(pin) || /^(.)\1+$/.test(pin)) {
     throw new Error("STAFF_ACCESS_PIN が単調すぎます。");
@@ -91,6 +118,11 @@ export function assertProductionAuthConfig(): void {
   const pin = getStaffPin();
   assertStrongSecret(secret, "AUTH_SESSION_SECRET");
   assertStrongPin(pin);
+  if (process.env.VERIFY_SESSION_STAFF?.trim()) {
+    throw new Error(
+      "VERIFY_SESSION_STAFF は本番では使用できません。環境変数を削除してください。",
+    );
+  }
 }
 
 /** When unset in dev, a default is used only if NODE_ENV=development (see validatePin). */

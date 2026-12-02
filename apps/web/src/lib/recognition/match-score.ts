@@ -147,7 +147,15 @@ export function scoreRepeatMatchCandidates(
       .at(-1);
 
     const risk = assessMatchRisk(reservation, guest, reasons);
-    const requireDeliberateConfirm = true;
+    const hasEmail = reasons.includes("email_match");
+    const hasKana = reasons.some((r) =>
+      ["kana_exact", "kana_normalized"].includes(r),
+    );
+    const requireDeliberateConfirm = !(
+      hasEmail &&
+      hasKana &&
+      score >= MIN_SCORE_TO_SUGGEST
+    );
 
     scored.push({
       guestId: guest.id,

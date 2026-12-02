@@ -145,6 +145,7 @@ export function resolveToExistingGuest(
     decidedBy?: string;
     recognition?: "confirmed_same" | "confirmed_different";
     riskToken?: string;
+    sessionSid?: string;
   },
 ) {
   const reservation = getReservationById(reservationId);
@@ -153,11 +154,16 @@ export function resolveToExistingGuest(
   }
 
   const decidedBy = options?.decidedBy?.trim() || "スタッフ";
+  const sessionSid =
+    options?.sessionSid?.trim() ||
+    process.env.VERIFY_SESSION_SID?.trim() ||
+    "script-session-sid";
   assertCanLinkExistingGuest(
     reservation,
     guestId,
     options?.riskToken,
     decidedBy,
+    sessionSid,
   );
 
   const guest = getGuestById(guestId);

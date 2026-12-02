@@ -1,7 +1,9 @@
 import {
   getSessionFromCookies,
+  sessionSidFromSession,
   staffLabelFromSession,
 } from "@/lib/auth/request-session";
+import { isUsableStaffDisplayName } from "@/lib/auth/staff-display-name";
 import {
   markDifferentGuestOnly,
   undoDifferentMark,
@@ -37,7 +39,19 @@ export async function POST(request: Request, { params }: Params) {
   };
   void body.actorName;
   const session = await getSessionFromCookies();
+  if (!session) {
+    return Response.json({ error: "ログインが必要です" }, { status: 401 });
+  }
   const staff = staffLabelFromSession(session);
+  const sessionSid = sessionSidFromSession(session) ?? "";
+  const needsName =
+    body.action === "link" ||
+    body.action === "different" ||
+    body.action === "defer" ||
+    body.action === "unlink";
+  if (needsName && !isUsableStaffDisplayName(staff)) {
+    return Response.json({ error: "表示名付きでログインしてください" }, { status: 403 });
+  }
 
   try {
     if (body.action === "unlink") {
@@ -66,6 +80,7 @@ export async function POST(request: Request, { params }: Params) {
         decidedBy: staff,
         recognition: body.recognition ?? "confirmed_same",
         riskToken: body.riskToken,
+        sessionSid,
       });
       return Response.json(result);
     }

@@ -31,6 +31,7 @@ export function buildGuestProfileDisplay(guestId: string) {
     }));
 
   const careMealMoments: ProfileCareMomentLine[] = moments
+    .filter((m) => m.unlinkReview === 0)
     .filter((m) => CARE_MEAL_CATEGORIES.has(m.categoryId))
     .map((m) => ({
       id: m.id,

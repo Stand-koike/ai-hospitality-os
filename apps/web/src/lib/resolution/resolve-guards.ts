@@ -1,4 +1,5 @@
 import type { reservations } from "@/db/schema";
+import { isUsableStaffDisplayName } from "@/lib/auth/staff-display-name";
 import { getGuestById } from "@/lib/repositories/guests";
 import { buildLinkReasons } from "./link-reasons";
 import {
@@ -37,6 +38,7 @@ export function assertCanLinkExistingGuest(
   guestId: string,
   riskToken: string | undefined,
   sessionStaff: string,
+  sessionSid: string,
 ) {
   if (!reservation) {
     throw new ResolveGuardError("予約が見つかりません", "not_found");
@@ -59,8 +61,7 @@ export function assertCanLinkExistingGuest(
     throw new ResolveGuardError("お客様が見つかりません", "not_found");
   }
 
-  const staff = sessionStaff.trim();
-  if (!staff || staff === "スタッフ") {
+  if (!isUsableStaffDisplayName(sessionStaff)) {
     throw new ResolveGuardError(
       "ログイン時に表示名を入力してから紐付けしてください。",
       "invalid",
@@ -69,7 +70,12 @@ export function assertCanLinkExistingGuest(
 
   void buildLinkReasons(reservation, guest);
   const gate = linkRequiresDeliberateConfirm(reservation, guestId);
-  const issued = issueLinkRiskToken(reservation, guestId, staff);
+  const issued = issueLinkRiskToken(
+    reservation,
+    guestId,
+    sessionStaff,
+    sessionSid,
+  );
   if (!riskToken) {
     throw new ResolveGuardError(
       gate.line ?? issued.line ?? "確認用トークンが必要です。",
@@ -78,7 +84,12 @@ export function assertCanLinkExistingGuest(
     );
   }
   try {
-    verifyAndConsumeLinkRiskToken(reservation.id, guestId, riskToken, staff);
+    verifyAndConsumeLinkRiskToken(
+      reservation.id,
+      guestId,
+      riskToken,
+      sessionSid,
+    );
   } catch (e) {
     const msg =
       e instanceof Error && e.message === "expired"

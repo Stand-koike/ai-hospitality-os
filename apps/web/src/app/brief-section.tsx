@@ -140,9 +140,12 @@ export function BriefSections({
       {(brief.recognitionMetrics.repeatTotal > 0 ||
         brief.recognitionMetrics.prepTotal > 0) && (
         <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          <p className="text-xs text-sky-800">
-            リピーター認識: 分子＝過去滞在のあるお客様への正しい紐付け組数、分母＝本日到着で過去滞在候補がある組数（新規作成・別の方は含めません）。
-          </p>
+          <details className="text-xs text-sky-800">
+            <summary>リピーター認識の数え方</summary>
+            <p className="mt-1">
+              分子＝過去滞在のあるお客様への正しい紐付け組数。分母＝本日到着で過去滞在候補がある組数（新規作成・別の方は含めません）。
+            </p>
+          </details>
           <p className="mt-1">
             リピーター認識済み{" "}
             <strong>
@@ -159,7 +162,7 @@ export function BriefSections({
                   {brief.recognitionMetrics.prepDone}/
                   {brief.recognitionMetrics.prepTotal}
                 </strong>
-                （チェック項目）
+                （組）
               </>
             )}
           </p>

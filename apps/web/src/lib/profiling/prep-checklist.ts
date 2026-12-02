@@ -25,7 +25,8 @@ export function prepCompletionForReservation(
 ): PrepCountableResult {
   const rows = listPrepChecklistForReservation(reservationId).filter(
     (r) =>
-      !(r.label.startsWith("ほか ") && r.sourceMomentId === COLLAPSE_SOURCE),
+      !(r.label.startsWith("ほか ") && r.sourceMomentId === COLLAPSE_SOURCE) &&
+      !r.label.startsWith("※"),
   );
   if (rows.length === 0) return { done: 0, total: 0 };
   const done = rows.filter((r) => r.checkedAt).length;

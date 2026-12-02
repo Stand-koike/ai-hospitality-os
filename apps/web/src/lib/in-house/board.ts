@@ -1,3 +1,4 @@
+import { guestCallName } from "@/lib/guests/display-name";
 import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 import { hasSafetyKeyword } from "@/lib/brief/safety-notes";
 import { getFacilityToday } from "@/lib/brief/timezone";
@@ -45,8 +46,10 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
 
   for (const r of all) {
     const guestId = r.guestId!;
-    const guest = getGuestById(guestId);
-    const displayName = guest?.displayName ?? r.bookerName;
+    const displayName =
+      r.guestId && r.guestResolutionStatus === "linked"
+        ? guestCallName(guestId, r)
+        : getGuestById(guestId)?.displayName ?? r.bookerName;
     if (inHouseIds.has(r.id)) {
       entries.push({
         section: "in_house",

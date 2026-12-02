@@ -110,12 +110,12 @@ function resolveProvider(): "openai" | "stub" {
 }
 
 export const THIN_AI_MESSAGE =
-  "記録されたゲスト・ファクト（Moment）が 3 件未満のため、出典付きの AI 提案は表示していません。予約メモと Timeline を確認し、接客後に気づきを残してください。";
+  "記録が3件未満のため、出典付きの AI 提案は表示していません。予約メモと接客メモを確認し、接客後に気づきを残してください。";
 
 export async function generateCitedSuggestions(
   guestId: string,
 ): Promise<CitedSuggestionsResult> {
-  const moments = listMomentsForGuest(guestId);
+  const moments = listMomentsForGuest(guestId).filter((m) => m.unlinkReview === 0);
   const momentCount = moments.length;
   const summary = buildGuestSummary(guestId);
 

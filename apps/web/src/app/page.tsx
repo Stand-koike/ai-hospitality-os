@@ -11,7 +11,10 @@ import { BriefSections } from "./brief-section";
 
 export { dynamic };
 
-export default async function HomePage() {
+type HomeProps = { searchParams: Promise<{ notice?: string }> };
+
+export default async function HomePage({ searchParams }: HomeProps) {
+  const notice = (await searchParams).notice;
   const brief = buildTodaysBrief();
   const session = await getSessionFromCookies();
   const staffName = staffLabelFromSession(session);
@@ -20,13 +23,21 @@ export default async function HomePage() {
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10">
       <header>
-        <p className="text-sm font-medium text-zinc-500">藍 ai · フェーズ1</p>
+        <p className="text-sm font-medium text-zinc-500">藍 ai · 第1フェーズ</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">
           今日のブリーフ
         </h1>
         <p className="mt-1 text-sm text-zinc-500">{brief.date}</p>
       </header>
 
+      {notice === "unlinked" && (
+        <p
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+          role="status"
+        >
+          紐付けを外しました
+        </p>
+      )}
       <BriefSections brief={brief} unreadCount={unreadCount} />
 
       <nav className="rounded-xl border border-zinc-200 bg-white p-4 text-sm">

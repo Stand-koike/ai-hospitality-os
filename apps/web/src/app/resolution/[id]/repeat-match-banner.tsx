@@ -135,6 +135,7 @@ export function RepeatMatchBanner(props: Props) {
           <label className="mt-2 flex gap-2">
             <input
               type="checkbox"
+              className="mt-0.5 size-11 shrink-0"
               checked={ackRisk}
               onChange={(e) => setAckRisk(e.target.checked)}
             />

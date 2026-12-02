@@ -89,7 +89,24 @@ export function draftPrepRules(
     });
   }
 
+  const tripMoments = all.filter(
+    (m) => m.categoryId === "trip_purpose" && /記念日|お祝い/.test(m.summary),
+  );
+  const mergedAnniversary = new Set<string>();
+
   for (const line of splitReservationNoteLines(reservation?.notes ?? null)) {
+    const ann = tripMoments.find((t) => line.includes(t.summary.slice(0, 6)));
+    if (ann) {
+      mergedAnniversary.add(ann.id);
+      items.push({
+        label: `記念日・目的: ${ann.summary}`,
+        sourceMomentId: ann.id,
+        sourceExcerpt: `予約メモ · ${line}`,
+        sortOrder: order++,
+        tier: "memo",
+      });
+      continue;
+    }
     items.push({
       label: `予約メモ: ${line.slice(0, 120)}`,
       sourceMomentId: RESERVATION_NOTE_SOURCE,
@@ -126,7 +143,10 @@ export function draftPrepRules(
 
   const primaryPool: PrepRuleDraft[] = [];
 
+  const safetyIds = new Set(listSafetyMoments(guestId).map((m) => m.id));
+
   for (const m of listAvoidDislikeMoments(guestId)) {
+    if (safetyIds.has(m.id)) continue;
     const food = extractAvoidFoodLabel(m.summary);
     primaryPool.push({
       label: `提供で「${food}」を出さない`,
@@ -144,6 +164,7 @@ export function draftPrepRules(
       m.categoryId === "service_style" ||
       (m.categoryId === "trip_purpose" &&
         /記念日|お祝い/.test(m.summary) &&
+        !mergedAnniversary.has(m.id) &&
         !noteText.includes(m.summary.slice(0, 8)))
     ) {
       if (

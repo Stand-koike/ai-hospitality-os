@@ -1,4 +1,8 @@
-import { getSessionFromCookies, staffLabelFromSession } from "@/lib/auth/request-session";
+import {
+  getSessionFromCookies,
+  sessionSidFromSession,
+  staffLabelFromSession,
+} from "@/lib/auth/request-session";
 import { issueLinkRiskToken } from "@/lib/resolution/risk-token";
 import { getReservationById } from "@/lib/repositories/reservations";
 
@@ -18,8 +22,15 @@ export async function GET(request: Request, { params }: Params) {
     return Response.json({ error: "guestId が必要です" }, { status: 400 });
   }
   const session = await getSessionFromCookies();
+  if (!session) {
+    return Response.json({ error: "ログインが必要です" }, { status: 401 });
+  }
   const staff = staffLabelFromSession(session);
-  const issued = issueLinkRiskToken(reservation, guestId, staff);
+  const sid = sessionSidFromSession(session);
+  if (!sid) {
+    return Response.json({ error: "セッションが無効です" }, { status: 401 });
+  }
+  const issued = issueLinkRiskToken(reservation, guestId, staff, sid);
   return Response.json({
     required: issued.required,
     riskId: issued.riskId,

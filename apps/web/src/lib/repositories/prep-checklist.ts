@@ -118,6 +118,10 @@ export function syncPrepChecklistRows(
 
   for (const d of validDrafts) {
     const storedLabel = d.collapseChild ? `※ ${d.label}` : d.label;
+    if (d.collapseChild) {
+      const parentChecked = bySourceAfter.get(`${d.sourceMomentId}::${d.label}`);
+      if (parentChecked?.checkedAt) continue;
+    }
     const prev = bySourceAfter.get(`${d.sourceMomentId}::${storedLabel}`);
     if (!prev) {
       getDb()
@@ -146,6 +150,23 @@ export function syncPrepChecklistRows(
           sortOrder: d.sortOrder,
         })
         .where(eq(prepChecklistItems.id, prev.id))
+        .run();
+    }
+  }
+
+  const orderMap = new Map(
+    validDrafts.map((d) => {
+      const lbl = d.collapseChild ? `※ ${d.label}` : d.label;
+      return [`${d.sourceMomentId}::${lbl}`, d.sortOrder] as const;
+    }),
+  );
+  for (const row of listPrepChecklistForReservation(reservationId)) {
+    const want = orderMap.get(`${row.sourceMomentId}::${row.label}`);
+    if (want != null && row.sortOrder !== want) {
+      getDb()
+        .update(prepChecklistItems)
+        .set({ sortOrder: want })
+        .where(eq(prepChecklistItems.id, row.id))
         .run();
     }
   }

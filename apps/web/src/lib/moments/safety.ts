@@ -1,84 +1,94 @@
 import type { guestMoments } from "@/db/schema";
 
-const NEGATION_HARD = /ではない|ではなく|じゃない|ではありません/;
-const NEGATION_SOFT = /ない|なし/;
-const ALLERGY_PHRASE_SAFE = /アレルギー(なし|ない|はない|無し)/;
-const ALLERGY_CAVEAT = /アレルギー(はない|なし).*(可|少量|わずか)/;
-const TEMPORAL_OK =
-  /以前は.{0,24}(だった|でした).*(今は|現在は).*(大丈夫|問題なし|食べられる)|今は大丈夫|以前はアレルギーでしたが/;
-
-const PREFERENCE =
-  /好き|大好き|本人の好み|が好み|好みで|の好み|得意料理|よく注文/;
-
-const ALLERGY_WORDS =
-  /アレルギー|アナフィラキシー|じんましん|蕁麻疹|食物アレルギー|そば|甲殻類|エビ|カニ|落花生|小麦|卵|くるみ|ナッツ|ごま|大豆|果物|ピーナッツ/;
-const SYMPTOM =
-  /じんましん|蕁麻疹|アナフィラキシー|呼吸苦|アレルギー|かゆ|痒|腫れ|息苦しい|蕁麻疹/;
-
-/** 単独の「乳」など1文字キーワードは除外 */
-function hasAllergyKeyword(text: string): boolean {
-  if (/乳製品|牛乳|乳糖|乳アレルギー/.test(text)) return true;
-  if (/\b乳\b|乳[^製品牛乳糖]/u.test(text) && text.length > 2) {
-    return /乳/.test(text) && !/^乳$/u.test(text.trim());
-  }
-  if (ALLERGY_WORDS.test(text)) return true;
-  return SYMPTOM.test(text);
-}
-
 type Moment = typeof guestMoments.$inferSelect;
 
-export function isNegatedSafety(summary: string): boolean {
-  const s = summary.trim();
-  if (TEMPORAL_OK.test(s)) return true;
-  if (ALLERGY_CAVEAT.test(s)) return false;
-  if (/アレルギーではないが|アレルギーではないけど|アレルギーではなく/.test(s)) {
-    return true;
-  }
-  if (/出さない|提供しない|避ける|食べない/.test(s)) return false;
-  if (ALLERGY_PHRASE_SAFE.test(s)) return true;
-  if (NEGATION_HARD.test(s)) return true;
-  if (NEGATION_SOFT.test(s) && ALLERGY_WORDS.test(s) && !SYMPTOM.test(s)) {
-    return true;
-  }
-  return false;
-}
+const PREFERENCE =
+  /好き|大好き|好む|本人の好み|が好み|好みで|の好み|よく頼む|よく注文|希望/;
 
-export function isFoodPreferenceOnly(summary: string): boolean {
+const ALLERGY_EXPLICIT =
+  /アレルギー|アナフィラキシー|エピペン|じんましん|蕁麻疹|喘息|息苦しい|口がかゆ|かゆくなる|唇が腫れ|唇が腹れ/;
+
+const AVOID_STRONG =
+  /一切だめ|一切ダメ|食べられない|食べられません/;
+
+/** 全文が否定のみ（例: アレルギーなし / ○○アレルギーはない） */
+export function isExactAllergyNegationOnly(summary: string): boolean {
   const s = summary.trim();
-  if (PREFERENCE.test(s) && !hasAllergyKeyword(s) && !SYMPTOM.test(s)) {
-    return true;
+  if (/^アレルギー(なし|ない|無し)\.?$/u.test(s)) return true;
+  const m = s.match(/^(.+?)アレルギー(はない|ではない|ではありません|ない|無し)\.?$/u);
+  if (!m) return false;
+  const head = m[1].replace(/[（()）\s、。・]/gu, "").trim();
+  if (head.length > 12) return false;
+  if (/重度|症状|エピ|じんま|蕁麻|喘息|息苦|食べられ|一切|大丈夫|以前|最近|今は|カニ|エビ|そば|卵|ナッツ/u.test(s)) {
+    return false;
   }
-  return false;
+  return true;
 }
 
 export function isSafetyMoment(m: Moment): boolean {
-  if (m.unlinkReview === 1) return false;
+  if (m.visibility !== "normal") return false;
+  if (m.categoryId !== "health_allergy") return false;
+  return !isExactAllergyNegationOnly(m.summary);
+}
+
+export function isNegatedSafety(summary: string): boolean {
+  return isExactAllergyNegationOnly(summary);
+}
+
+/** health_allergy 以外で、アレルギー疑いの一文（【安全】ではなく要確認行） */
+export function allergySuspectLine(m: Moment): string | null {
+  if (m.categoryId === "health_allergy") return null;
+  if (m.visibility !== "normal") return null;
   const s = m.summary.trim();
-  if (isNegatedSafety(s)) return false;
-  if (m.categoryId === "food_drink" && isFoodPreferenceOnly(s)) return false;
-  if (m.categoryId === "health_allergy") {
-    return !isNegatedSafety(s);
+  if (PREFERENCE.test(s) && !ALLERGY_EXPLICIT.test(s)) return null;
+  if (isExactAllergyNegationOnly(s)) return null;
+  if (/アレルギーではないが|アレルギーではないけど|アレルギーではなく/u.test(s)) {
+    return null;
   }
+  let hit = false;
+  if (ALLERGY_EXPLICIT.test(s)) hit = true;
   if (
-    m.categoryId === "avoid_dislikes" ||
-    m.categoryId === "food_drink" ||
-    m.categoryId === "other_notable"
+    m.categoryId === "avoid_dislikes" &&
+    (AVOID_STRONG.test(s) || ALLERGY_EXPLICIT.test(s))
   ) {
-    return hasAllergyKeyword(s) || SYMPTOM.test(s);
+    hit = true;
   }
-  return false;
+  if (!hit) return null;
+  const prefix = safetySubjectPrefix({ subjectWho: m.subjectWho });
+  return `要確認: アレルギーの可能性${prefix}${s}`;
+}
+
+export function unlinkReviewSafetyLine(m: Moment): string | null {
+  if (m.unlinkReview !== 1) return null;
+  if (m.categoryId !== "health_allergy") return null;
+  if (isExactAllergyNegationOnly(m.summary)) return null;
+  const prefix = safetySubjectPrefix({ subjectWho: m.subjectWho });
+  return `要確認（紐付け解除後）${prefix}${m.summary}`;
+}
+
+export function normalizeSubjectWho(raw: string | null | undefined): string | null {
+  if (!raw?.trim()) return null;
+  let w = raw.trim();
+  if (w.startsWith("（") && w.endsWith("）")) {
+    w = w.slice(1, -1);
+  }
+  w = w.replace(/（([^）]+)）/gu, "・$1");
+  return w.trim() || null;
 }
 
 export function safetySubjectPrefix(
   m: Pick<Moment, "subjectWho"> | { subjectWho?: string | null },
 ): string {
-  const who = m.subjectWho?.trim();
+  const who = normalizeSubjectWho(m.subjectWho);
   if (!who || who === "代表者" || who === "不明") return "";
-  const normalized = who.startsWith("（") ? who : `（${who}）`;
-  return normalized.endsWith("）") ? normalized : `${normalized}）`;
+  return `（${who}）`;
 }
 
-/** 提供回避ラベル用 — 出さない文から食材名を抽出 */
+export function isFoodPreferenceOnly(summary: string): boolean {
+  return PREFERENCE.test(summary.trim()) && !ALLERGY_EXPLICIT.test(summary);
+}
+
+/** 提供回避ラベル用 — 食材名を文から抽出（単語キーワード推論はしない） */
 export function extractAvoidFoodLabel(summary: string): string {
   const s = summary.trim();
   const m = s.match(
@@ -93,4 +103,9 @@ export function extractAvoidFoodLabel(summary: string): string {
     if (stripped.length >= 2 && stripped.length <= 24) return stripped;
   }
   return s.slice(0, 40);
+}
+
+/** 同一 moment を【安全】prep と avoid の両方に載せない */
+export function momentHasFormalSafetyRow(m: Moment): boolean {
+  return isSafetyMoment(m);
 }
