@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import {
   guestMoments,
   guests,
@@ -14,6 +14,7 @@ import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById, listReservations } from "@/lib/repositories/reservations";
 import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { listStaysForGuest } from "@/lib/repositories/stays";
+import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
 import { parseLinkSnapshot } from "./link-snapshot";
 import { ResolutionError } from "./errors";
 import { revertGuestFieldsAfterUnlink } from "./guest-restore";
@@ -40,10 +41,20 @@ function deleteOrphanGuestIfNeeded(guestId: string) {
   db.delete(guests).where(eq(guests.id, guestId)).run();
 }
 
+function linkActiveSince(reservationId: string): string | null {
+  const snap = parseLinkSnapshot(
+    getReservationById(reservationId)?.identitySnapshotAtLink ?? null,
+  );
+  if (snap?.linkedAt) return snap.linkedAt;
+  const row = listDecisionLogForReservation(reservationId).find(
+    (r) => r.action === "confirmed_same" || r.action === "created_new",
+  );
+  return row?.decidedAt ?? null;
+}
+
 export function unlinkReservationFromGuest(
   reservationId: string,
   decidedBy: string,
-  options?: { actorName?: string },
 ) {
   const reservation = getReservationById(reservationId);
   if (!reservation) {
@@ -53,11 +64,12 @@ export function unlinkReservationFromGuest(
     throw new ResolutionError("未紐付けの予約です", "invalid");
   }
 
-  assertCanUnlinkReservation(reservationId, decidedBy, options?.actorName);
+  assertCanUnlinkReservation(reservationId, decidedBy);
 
   const guestId = reservation.guestId;
   const guest = getGuestById(guestId);
   const linkSnap = parseLinkSnapshot(reservation.identitySnapshotAtLink);
+  const linkedSince = linkActiveSince(reservationId);
 
   withTransaction(() => {
     const db = getDb();
@@ -67,8 +79,11 @@ export function unlinkReservationFromGuest(
       .from(guestMoments)
       .where(
         and(
-          eq(guestMoments.relatedReservationId, reservationId),
+          eq(guestMoments.guestId, guestId),
           eq(guestMoments.createdOrigin, "link_auto"),
+          linkedSince
+            ? gte(guestMoments.recordedAt, linkedSince)
+            : eq(guestMoments.relatedReservationId, reservationId),
         ),
       )
       .all();
@@ -87,15 +102,28 @@ export function unlinkReservationFromGuest(
         .run();
     }
 
-    db.update(guestMoments)
-      .set({ unlinkReview: 1 })
-      .where(
-        and(
-          eq(guestMoments.relatedReservationId, reservationId),
-          eq(guestMoments.createdOrigin, "staff"),
-        ),
-      )
-      .run();
+  if (linkedSince) {
+      db.update(guestMoments)
+        .set({ unlinkReview: 1 })
+        .where(
+          and(
+            eq(guestMoments.guestId, guestId),
+            eq(guestMoments.createdOrigin, "staff"),
+            gte(guestMoments.recordedAt, linkedSince),
+          ),
+        )
+        .run();
+    } else {
+      db.update(guestMoments)
+        .set({ unlinkReview: 1 })
+        .where(
+          and(
+            eq(guestMoments.relatedReservationId, reservationId),
+            eq(guestMoments.createdOrigin, "staff"),
+          ),
+        )
+        .run();
+    }
 
     db.delete(reservationParty)
       .where(eq(reservationParty.reservationId, reservationId))
@@ -112,7 +140,12 @@ export function unlinkReservationFromGuest(
       .run();
 
     if (guest && linkSnap?.guest) {
-      const patch = revertGuestFieldsAfterUnlink(guest, linkSnap.guest, reservation);
+      const patch = revertGuestFieldsAfterUnlink(
+        guest,
+        linkSnap.guest,
+        reservation,
+        linkSnap.guestAfterLink,
+      );
       if (Object.keys(patch).length > 0) {
         updateGuest(guestId, patch);
       }
@@ -122,7 +155,7 @@ export function unlinkReservationFromGuest(
       reservationId,
       candidateGuestId: guestId,
       action: "unlinked",
-      decidedBy: options?.actorName?.trim() || decidedBy,
+      decidedBy,
       detail: { reason: "undo_or_manual_unlink" },
     });
   });

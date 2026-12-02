@@ -31,5 +31,5 @@ export function repeatMatchBannerHeadline(input: {
     return `前回いらした　${input.candidateName}様かもしれません`;
   }
 
-  return `登録済みのお名前と近いです（${input.candidateName}様）`;
+  return `登録済みのお名前と一致する可能性があります（${input.candidateName}様）`;
 }

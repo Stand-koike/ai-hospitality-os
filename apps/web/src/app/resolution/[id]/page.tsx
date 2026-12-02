@@ -11,6 +11,7 @@ import {
   partitionNameWarnings,
 } from "@/lib/resolution/warning-display";
 import { isProxyReservation } from "@/lib/guests/display-name";
+import { duplicateGuestIdHint } from "@/lib/resolution/duplicate-guest-hints";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
@@ -124,26 +125,35 @@ export default async function ResolutionDetailPage({ params }: Props) {
       )}
       {nameWarnings.length > 0 &&
         (() => {
-          const { danger, similarGroups } = partitionNameWarnings(nameWarnings);
+          const { dangerLines, similarGroups } =
+            partitionNameWarnings(nameWarnings);
           const title = nameWarningsSectionTitle(nameWarnings);
           return (
             <>
-              {danger.length > 0 && (
+              {dangerLines.length > 0 && (
                 <section className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">
                   <h2 className="font-medium">{title}</h2>
                   <ul className="mt-2 space-y-2">
-                    {danger.map((w) => (
-                      <li key={w.guestId}>
-                        <strong>{w.displayName}</strong> — {w.detail}
-                      </li>
-                    ))}
+                    {dangerLines.map((line) =>
+                      line.kind === "collapsed" ? (
+                        <li key={`c-${line.displayName}`}>
+                          <strong>{line.displayName}</strong> — 同じお名前が{" "}
+                          {line.count} 件あります。{line.detail}
+                        </li>
+                      ) : (
+                        <li key={line.warning.guestId}>
+                          <strong>{line.warning.displayName}</strong> —{" "}
+                          {line.warning.detail}
+                        </li>
+                      ),
+                    )}
                   </ul>
                 </section>
               )}
               {similarGroups.length > 0 && (
                 <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
                   <h2 className="font-medium">
-                    {danger.length > 0
+                    {dangerLines.length > 0
                       ? "同姓同名・表記ゆれ"
                       : nameWarningsSectionTitle(nameWarnings)}
                   </h2>
@@ -190,6 +200,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
                   guestDisplayName={c.displayName}
                   bookerName={reservation.bookerName}
                   requireDeliberateConfirm={c.requireDeliberateConfirm}
+                  duplicateHint={duplicateGuestIdHint(c.guestId)}
                 />
               </li>
             ))}

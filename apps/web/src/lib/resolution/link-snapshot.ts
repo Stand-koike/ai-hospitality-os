@@ -16,6 +16,8 @@ export type GuestStateSnapshot = {
 export type ReservationLinkSnapshot = {
   reservation: IdentitySnapshot;
   guest?: GuestStateSnapshot;
+  guestAfterLink?: GuestStateSnapshot;
+  linkedAt?: string;
 };
 
 export function captureGuestState(guest: typeof guests.$inferSelect): GuestStateSnapshot {

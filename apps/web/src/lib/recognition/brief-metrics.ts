@@ -1,7 +1,10 @@
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { guestCallName } from "@/lib/guests/display-name";
 import { isReturningGuest } from "@/lib/guests/repeat";
-import { prepCompletionForReservation } from "@/lib/profiling/prep-checklist";
+import {
+  prepCompletionForReservation,
+  type PrepCountableResult,
+} from "@/lib/profiling/prep-checklist";
 import {
   getRepeatMatchForReservation,
   listDifferentMarkedForBrief,
@@ -13,6 +16,7 @@ export type RecognitionBriefMetrics = {
   confirmPendingNames: string[];
   prepRemainingNames: string[];
   differentMarkedNames: string[];
+  confirmProcessed: number;
   repeatRecognized: number;
   repeatTotal: number;
   prepDone: number;
@@ -24,6 +28,20 @@ function arrivalGroupKey(
 ): string {
   if (r.guestId) return `g:${r.guestId}`;
   return `r:${r.id}`;
+}
+
+function groupHasPriorStayArrival(
+  rows: ReturnType<typeof listReservations>,
+): boolean {
+  for (const r of rows) {
+    if (r.guestId && isReturningGuest(r.guestId)) return true;
+    const m = getRepeatMatchForReservation(r.id);
+    if (m?.reasons?.includes("past_stay")) return true;
+    if (m?.status === "confirmed_same" && m.candidateGuestId) {
+      if (isReturningGuest(m.candidateGuestId)) return true;
+    }
+  }
+  return false;
 }
 
 export function buildRecognitionBriefMetrics(
@@ -41,35 +59,45 @@ export function buildRecognitionBriefMetrics(
   const confirmPending = listPendingRepeatMatchesForBrief(today);
   const differentMarked = listDifferentMarkedForBrief(today);
 
-  const repeatTotal = groups.size;
-
+  let repeatTotal = 0;
   let repeatRecognized = 0;
+  let confirmProcessed = 0;
+
   for (const [, rows] of groups) {
-    const anyLinked = rows.some((r) => r.guestResolutionStatus === "linked");
     const anyDifferent = rows.some((r) => {
       const m = getRepeatMatchForReservation(r.id);
       return m?.status === "confirmed_different";
     });
-    const anyReturningLinked = rows.some(
+    const allSettled = rows.every((r) => {
+      const m = getRepeatMatchForReservation(r.id);
+      return (
+        r.guestResolutionStatus === "linked" ||
+        m?.status === "confirmed_different" ||
+        (m && m.status !== "pending")
+      );
+    });
+    if (allSettled) confirmProcessed++;
+
+    if (!groupHasPriorStayArrival(rows)) continue;
+    repeatTotal++;
+
+    const returningLinked = rows.some(
       (r) =>
         r.guestResolutionStatus === "linked" &&
         r.guestId &&
-        isReturningGuest(r.guestId),
+        isReturningGuest(r.guestId) &&
+        !anyDifferent,
     );
-    const noPending = rows.every((r) => {
+    const pending = rows.some((r) => {
       const m = getRepeatMatchForReservation(r.id);
-      return !m || m.status !== "pending";
+      return m?.status === "pending";
     });
-    if (
-      anyDifferent ||
-      (anyLinked && noPending) ||
-      (anyReturningLinked && noPending)
-    ) {
+    if (returningLinked && !pending && !anyDifferent) {
       repeatRecognized++;
     }
   }
 
-  type GroupPrep = { done: number; total: number; name: string };
+  type GroupPrep = PrepCountableResult & { name: string };
   const prepByGroup = new Map<string, GroupPrep>();
 
   for (const r of arrivals) {
@@ -104,6 +132,7 @@ export function buildRecognitionBriefMetrics(
     confirmPendingNames: [...new Set(confirmPending.map((p) => p.bookerName))],
     prepRemainingNames: [...new Set(prepRemainingNames)],
     differentMarkedNames: differentMarked.map((d) => d.bookerName),
+    confirmProcessed,
     repeatRecognized,
     repeatTotal,
     prepDone,

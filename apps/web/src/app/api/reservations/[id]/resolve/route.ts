@@ -35,14 +35,13 @@ export async function POST(request: Request, { params }: Params) {
     riskToken?: string;
     actorName?: string;
   };
+  void body.actorName;
   const session = await getSessionFromCookies();
   const staff = staffLabelFromSession(session);
 
   try {
     if (body.action === "unlink") {
-      unlinkReservationFromGuest(id, staff, {
-        actorName: body.actorName,
-      });
+      unlinkReservationFromGuest(id, staff);
       return Response.json({ ok: true });
     }
     if (body.action === "defer") {
@@ -67,7 +66,6 @@ export async function POST(request: Request, { params }: Params) {
         decidedBy: staff,
         recognition: body.recognition ?? "confirmed_same",
         riskToken: body.riskToken,
-        actorName: body.actorName,
       });
       return Response.json(result);
     }

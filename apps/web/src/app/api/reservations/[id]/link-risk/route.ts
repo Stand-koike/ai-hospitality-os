@@ -1,3 +1,4 @@
+import { getSessionFromCookies, staffLabelFromSession } from "@/lib/auth/request-session";
 import { issueLinkRiskToken } from "@/lib/resolution/risk-token";
 import { getReservationById } from "@/lib/repositories/reservations";
 
@@ -16,7 +17,9 @@ export async function GET(request: Request, { params }: Params) {
   if (!guestId) {
     return Response.json({ error: "guestId が必要です" }, { status: 400 });
   }
-  const issued = issueLinkRiskToken(reservation, guestId);
+  const session = await getSessionFromCookies();
+  const staff = staffLabelFromSession(session);
+  const issued = issueLinkRiskToken(reservation, guestId, staff);
   return Response.json({
     required: issued.required,
     riskId: issued.riskId,

@@ -141,7 +141,7 @@ export function BriefSections({
         brief.recognitionMetrics.prepTotal > 0) && (
         <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
           <p className="text-xs text-sky-800">
-            定義: 本日到着の1組（予約1件）につきリピート認識・準備を数えます（二重カウントなし）。
+            リピーター認識: 分子＝過去滞在のあるお客様への正しい紐付け組数、分母＝本日到着で過去滞在候補がある組数（新規作成・別の方は含めません）。
           </p>
           <p className="mt-1">
             リピーター認識済み{" "}
@@ -149,7 +149,8 @@ export function BriefSections({
               {brief.recognitionMetrics.repeatRecognized}/
               {brief.recognitionMetrics.repeatTotal}
             </strong>
-            （組）
+            （組） · 確認処理済み{" "}
+            <strong>{brief.recognitionMetrics.confirmProcessed}</strong> 組
             {brief.recognitionMetrics.prepTotal > 0 && (
               <>
                 {" "}

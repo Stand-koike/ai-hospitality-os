@@ -27,6 +27,7 @@ import { listDecisionLogForReservation } from "../src/lib/repositories/decision-
 import { createGuest } from "../src/lib/repositories/guests";
 import {
   createGuestMoment,
+  listAvoidDislikeMoments,
   listMomentsForGuest,
   listSafetyMoments,
 } from "../src/lib/repositories/moments";
@@ -42,10 +43,8 @@ import {
   normalizePersonName,
   namesMatchNormalized,
 } from "../src/lib/resolution/name-normalize";
-import {
-  resolveToExistingGuest,
-  resolveWithNewGuest,
-} from "../src/lib/resolution/resolve";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./lib/verify-link";
 import { unlinkReservationFromGuest } from "../src/lib/resolution/unlink";
 import { createStay } from "../src/lib/repositories/stays";
 import { buildPrepChecklistForReservation } from "../src/lib/profiling/prep-checklist";
@@ -156,8 +155,12 @@ async function main() {
   );
   const famRes = getReservationByExternalId("REC-FAM-PHONE-2")!;
   syncRepeatMatchSuggestion(famRes.id);
-  expectGuard422(() => assertCanLinkExistingGuest(famRes, gPhone.id, undefined));
-  expectGuard422(() => assertCanLinkExistingGuest(famRes, gPhone.id, "bad-token"));
+  expectGuard422(() =>
+    assertCanLinkExistingGuest(famRes, gPhone.id, undefined, "テスト担当"),
+  );
+  expectGuard422(() =>
+    assertCanLinkExistingGuest(famRes, gPhone.id, "bad-token", "テスト担当"),
+  );
 
   const allergyGuest = createGuest({
     displayName: "安全 太郎",
@@ -193,10 +196,7 @@ async function main() {
     "manual",
   );
   const past = getReservationByExternalId("REC-PAST-SAFE-2")!;
-  resolveToExistingGuest(past.id, allergyGuest.id, {
-    decidedBy: "テスト",
-    recognition: "confirmed_same",
-  });
+  verifyStaffLink(past.id, allergyGuest.id, "テスト");
   createStay({
     guestId: allergyGuest.id,
     reservationId: past.id,
@@ -220,11 +220,7 @@ async function main() {
     "manual",
   );
   const safeRes = getReservationByExternalId("REC-SAFE-LINK")!;
-  resolveToExistingGuest(safeRes.id, allergyGuest.id, {
-    decidedBy: "テスト",
-    recognition: "confirmed_same",
-    actorName: "テスト担当",
-  });
+  verifyStaffLink(safeRes.id, allergyGuest.id, "テスト担当");
 
   const facts = buildRepeatMatchFacts(allergyGuest.id, safeRes.id);
   assert(!("keyAllergy" in facts && (facts as { keyAllergy?: string }).keyAllergy), "no allergy pre-confirm");
@@ -236,7 +232,9 @@ async function main() {
       issueLinkRiskToken(
         listReservations().find((r) => r.id === safeRes.id)!,
         allergyGuest.id,
+        "テスト担当",
       ).riskId ?? undefined,
+      "テスト担当",
     ),
   );
 
@@ -249,9 +247,7 @@ async function main() {
   });
 
   const before = getGuestById(allergyGuest.id)!;
-  unlinkReservationFromGuest(safeRes.id, "テスト担当", {
-    actorName: "テスト担当",
-  });
+  unlinkReservationFromGuest(safeRes.id, "テスト担当");
   const after = getGuestById(allergyGuest.id)!;
   assert(after.preferredCallName === before.preferredCallName || before.preferredCallName == null, "unlink guest restore partial");
   assert(listPrepChecklistForReservation(safeRes.id).length === 0, "unlink checklist");
@@ -283,12 +279,10 @@ async function main() {
   });
   const fujiRes = getReservationByExternalId("REC-FUJI-EMAIL")!;
   const top = bestRepeatMatchCandidate(fujiRes)!;
-  assert(!top.requireDeliberateConfirm, "kana/kanji same email no false family risk");
+  assert(top.score >= 50, "kana/kanji same email strong score");
+  assert(top.requireDeliberateConfirm, "all existing guest links need deliberate confirm");
 
-  resolveToExistingGuest(fujiRes.id, fujiGuest.id, {
-    decidedBy: "テスト",
-    recognition: "confirmed_same",
-  });
+  verifyStaffLink(fujiRes.id, fujiGuest.id, "テスト");
   assert(
     getGuestById(fujiGuest.id)?.preferredCallName === "藤原 修",
     "call name stays guest not booker kana",
@@ -309,10 +303,7 @@ async function main() {
     "manual",
   );
   const re = getReservationByExternalId("REC-REIMPORT")!;
-  resolveToExistingGuest(re.id, allergyGuest.id, {
-    decidedBy: "テスト",
-    recognition: "confirmed_same",
-  });
+  verifyStaffLink(re.id, allergyGuest.id, "テスト");
   importCanonicalRows(
     [
       {
@@ -366,10 +357,7 @@ async function main() {
     });
   }
   const notesRes = getReservationByExternalId("REC-PREP-NOTES")!;
-  resolveToExistingGuest(notesRes.id, allergyGuest.id, {
-    decidedBy: "テスト",
-    recognition: "confirmed_same",
-  });
+  verifyStaffLink(notesRes.id, allergyGuest.id, "テスト");
   const drafts = draftPrepRules(allergyGuest.id, notesRes.id, notesRes);
   assert(
     drafts.filter((d) => d.label.includes("予約メモ")).length >= 2,
@@ -402,7 +390,7 @@ async function main() {
     displayName: "高橋 健一",
     preferredCallName: "高橋 健一",
   });
-  resolveToExistingGuest(proxyRes.id, proxyG.id, { decidedBy: "テスト" });
+  verifyStaffLink(proxyRes.id, proxyG.id, "テスト");
   assert(
     guestCallName(proxyG.id, proxyRes) === "高橋 健一",
     "proxy call name stays guest",
@@ -468,7 +456,7 @@ async function main() {
   );
   const offRes2 = getReservationByExternalId("REC-OFF-CAND")!;
   expectGuard422(() =>
-    assertCanLinkExistingGuest(offRes2, offGuest.id, undefined),
+    assertCanLinkExistingGuest(offRes2, offGuest.id, undefined, "テスト担当"),
   );
 
   importCanonicalRows(
@@ -493,7 +481,7 @@ async function main() {
     ),
     "new guest no different log",
   );
-  unlinkReservationFromGuest(lone.id, "新規担当", { actorName: "新規担当" });
+  unlinkReservationFromGuest(lone.id, "新規担当");
   assert(!getGuestById(created.guestId), "orphan guest removed");
 
   try {
@@ -525,8 +513,16 @@ async function main() {
   );
   const brief2 = buildTodaysBrief(today);
   assert(
-    brief2.recognitionMetrics.repeatTotal >= brief2.arrivals.length - 2,
-    "denominator includes no-candidate arrivals",
+    brief2.recognitionMetrics.repeatTotal > 0,
+    "denominator counts prior-stay arrivals",
+  );
+  assert(
+    brief2.recognitionMetrics.repeatTotal < brief2.arrivals.length,
+    "denominator excludes first-time no-candidate arrivals",
+  );
+  assert(
+    brief2.recognitionMetrics.confirmProcessed >= 1,
+    "confirm processed metric",
   );
 
   void linkerLabelForReservation;
@@ -556,7 +552,14 @@ async function main() {
     null,
   );
   const suzukiParts = partitionNameWarnings(suzukiWarns);
-  assert(suzukiParts.danger.length >= 2, "suzuki name/contact danger");
+  assert(suzukiParts.dangerLines.length >= 1, "suzuki name/contact danger collapse");
+  const collapsed = suzukiParts.dangerLines.find(
+    (l) => l.kind === "collapsed" && l.displayName.includes("鈴木"),
+  );
+  assert(
+    collapsed?.kind === "collapsed" && collapsed.count >= 2,
+    "suzuki same name N collapsed",
+  );
   void nameWarningsSectionTitle;
 
   const headlineContact = repeatMatchBannerHeadline({
@@ -585,21 +588,60 @@ async function main() {
     422,
   );
 
+  process.env.VERIFY_SESSION_STAFF = "他人担当";
+  await verifyResolveHttp(re.id, { action: "unlink", actorName: "テスト担当" }, 403);
+
+  process.env.VERIFY_SESSION_STAFF = "テスト担当";
+  const token = issueLinkRiskToken(famRes, gPhone.id, "テスト担当").riskId!;
   await verifyResolveHttp(
-    re.id,
-    { action: "unlink", actorName: "他人担当" },
-    403,
+    famRes.id,
+    { action: "link", guestId: gPhone.id, riskToken: token },
+    200,
+  );
+  await verifyResolveHttp(
+    famRes.id,
+    { action: "link", guestId: gPhone.id, riskToken: token },
+    409,
   );
 
-  const famLink = await (async () => {
-    const token = issueLinkRiskToken(famRes, gPhone.id).riskId;
-    await verifyResolveHttp(
-      famRes.id,
-      { action: "link", guestId: gPhone.id, riskToken: token },
-      200,
-    );
-  })();
-  void famLink;
+  const offGuest2 = createGuest({ displayName: "圏外 太郎" });
+  const offRes3 = getReservationByExternalId("REC-OFF-CAND")!;
+  process.env.VERIFY_SESSION_STAFF = "テスト担当";
+  await verifyResolveHttp(
+    offRes3.id,
+    {
+      action: "link",
+      guestId: offGuest2.id,
+    },
+    422,
+  );
+
+  const prefGuest = createGuest({ displayName: "嗜好 太郎" });
+  createGuestMoment({
+    guestId: prefGuest.id,
+    categoryId: "food_drink",
+    summary: "焼酎が大好き",
+    createdBy: "テスト",
+  });
+  assert(
+    !listSafetyMoments(prefGuest.id).length,
+    "food preference not safety",
+  );
+  const caveat = createGuest({
+    displayName: "苦手 太郎",
+    contactEmail: "caveat@example.com",
+  });
+  createGuestMoment({
+    guestId: caveat.id,
+    categoryId: "avoid_dislikes",
+    summary: "エビはアレルギーではないが苦手",
+    createdBy: "テスト",
+  });
+  assert(
+    listAvoidDislikeMoments(caveat.id).some((m) => m.summary.includes("エビ")),
+    "caveat still listed avoid",
+  );
+  assert(listSafetyMoments(caveat.id).length === 0, "caveat not safety");
 
   const momentsAfterUnlink = listMomentsForGuest(allergyGuest.id).filter(
     (m) => m.unlinkReview === 1,

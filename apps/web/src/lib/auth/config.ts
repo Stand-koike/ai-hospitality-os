@@ -19,7 +19,40 @@ export function isAuthBypassed(): boolean {
 /** Call at boot in production — throws if misconfigured. */
 const WEAK_SECRET = /^(change-me|aaaa|test|password|1234)/i;
 
+const FORBIDDEN_SECRETS = new Set([
+  "dev-only-insecure-auth-secret",
+  "change-me-minimum-16-characters",
+  "verify-test-secret-key-32chars",
+]);
+
+const FORBIDDEN_PINS = new Set([
+  "123456",
+  "121212",
+  "abcdef",
+  "000000",
+  "111111",
+  "654321",
+  "123123",
+  "dev-pin",
+  "change-me-to-a-strong-shared-pin",
+]);
+
+function isSequentialPin(pin: string): boolean {
+  if (!/^\d+$/.test(pin) || pin.length < 6) return false;
+  let asc = true;
+  let desc = true;
+  for (let i = 1; i < pin.length; i++) {
+    const d = Number(pin[i]) - Number(pin[i - 1]);
+    if (d !== 1) asc = false;
+    if (d !== -1) desc = false;
+  }
+  return asc || desc;
+}
+
 export function assertStrongSecret(secret: string, name: string) {
+  if (FORBIDDEN_SECRETS.has(secret)) {
+    throw new Error(`${name} はリポジトリのサンプル値のままでは使えません。`);
+  }
   if (secret.length < 16) {
     throw new Error(`${name} は16文字以上で設定してください。`);
   }
@@ -36,8 +69,14 @@ export function assertStrongPin(pin: string) {
   if (pin.length < 6) {
     throw new Error("STAFF_ACCESS_PIN は6桁以上にしてください。");
   }
-  if (/^(\d)\1+$/.test(pin)) {
+  if (FORBIDDEN_PINS.has(pin)) {
+    throw new Error("STAFF_ACCESS_PIN が辞書的に弱すぎます。");
+  }
+  if (/^(\d)\1+$/.test(pin) || /^(.)\1+$/.test(pin)) {
     throw new Error("STAFF_ACCESS_PIN が単調すぎます。");
+  }
+  if (isSequentialPin(pin)) {
+    throw new Error("STAFF_ACCESS_PIN が連続桁のままでは使えません。");
   }
 }
 

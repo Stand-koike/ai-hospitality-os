@@ -8,6 +8,7 @@ export function revertGuestFieldsAfterUnlink(
   current: Guest,
   snap: GuestStateSnapshot,
   reservation: Reservation,
+  afterLink?: GuestStateSnapshot | null,
 ): Partial<{
   displayName: string;
   nameKana: string | null;
@@ -22,33 +23,42 @@ export function revertGuestFieldsAfterUnlink(
   }> = {};
 
   const booker = reservation.bookerName.trim();
+  const written = afterLink ?? null;
 
-  if (snap.displayName !== booker && current.displayName === booker) {
+  const fieldEq = (
+    key: keyof GuestStateSnapshot,
+    cur: string | null | undefined,
+  ) => {
+    if (!written) return cur === booker || cur === reservation.guestNameKana;
+    return cur === written[key as keyof GuestStateSnapshot];
+  };
+
+  if (written && fieldEq("displayName", current.displayName)) {
     patch.displayName = snap.displayName;
-  } else if (current.displayName === snap.displayName) {
-    // unchanged since link — do not touch
+  } else if (!written && snap.displayName !== booker && current.displayName === booker) {
+    patch.displayName = snap.displayName;
   }
 
-  if (
+  if (written && fieldEq("preferredCallName", current.preferredCallName)) {
+    if (snap.preferredCallName != null) patch.preferredCallName = snap.preferredCallName;
+  } else if (
     snap.preferredCallName &&
     current.preferredCallName === booker &&
     snap.preferredCallName !== booker
   ) {
     patch.preferredCallName = snap.preferredCallName;
-  } else if (current.preferredCallName === snap.preferredCallName) {
-    // unchanged
   }
 
-  if (current.nameKana === snap.nameKana || !snap.nameKana) {
-    // ok
+  if (written && fieldEq("nameKana", current.nameKana) && snap.nameKana) {
+    patch.nameKana = snap.nameKana;
   } else if (current.nameKana === reservation.guestNameKana && snap.nameKana) {
     patch.nameKana = snap.nameKana;
   }
 
-  if (snap.nameAliases != null && current.nameAliases === snap.nameAliases) {
-    // unchanged
+  if (written && fieldEq("nameAliases", current.nameAliases) && snap.nameAliases != null) {
+    patch.nameAliases = snap.nameAliases;
   } else if (current.nameAliases !== snap.nameAliases && snap.nameAliases) {
-    const likelyFromLink =
+  const likelyFromLink =
       current.preferredCallName === booker || current.displayName === booker;
     if (likelyFromLink) patch.nameAliases = snap.nameAliases;
   }

@@ -137,8 +137,6 @@ export function scoreRepeatMatchCandidates(
 
     if (!hasStrongIdentity || score < MIN_SCORE_CAUTION) continue;
 
-    const cautionOnly = score < MIN_SCORE_TO_SUGGEST;
-
     if (hasPastStays) {
       reasons.push("past_stay");
     }
@@ -149,8 +147,7 @@ export function scoreRepeatMatchCandidates(
       .at(-1);
 
     const risk = assessMatchRisk(reservation, guest, reasons);
-    const requireDeliberateConfirm =
-      risk.requireDeliberateConfirm || cautionOnly;
+    const requireDeliberateConfirm = true;
 
     scored.push({
       guestId: guest.id,

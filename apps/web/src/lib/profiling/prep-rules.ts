@@ -8,6 +8,7 @@ import {
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
+import { extractAvoidFoodLabel } from "@/lib/moments/safety";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export const RESERVATION_NOTE_SOURCE = "reservation-note";
@@ -73,7 +74,8 @@ export function draftPrepRules(
   reservationId: string,
   reservation?: typeof reservations.$inferSelect | null,
 ): PrepRuleDraft[] {
-  const all = listMomentsForGuest(guestId);
+  const all = listMomentsForGuest(guestId).filter((m) => m.unlinkReview === 0);
+  const noteText = reservation?.notes ?? "";
   const items: PrepRuleDraft[] = [];
   let order = 0;
 
@@ -125,8 +127,9 @@ export function draftPrepRules(
   const primaryPool: PrepRuleDraft[] = [];
 
   for (const m of listAvoidDislikeMoments(guestId)) {
+    const food = extractAvoidFoodLabel(m.summary);
     primaryPool.push({
-      label: `提供で「${m.summary}」を出さない`,
+      label: `提供で「${food}」を出さない`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: 0,
@@ -139,7 +142,9 @@ export function draftPrepRules(
       m.categoryId === "food_drink" ||
       m.categoryId === "room_bedding" ||
       m.categoryId === "service_style" ||
-      (m.categoryId === "trip_purpose" && /記念日|お祝い/.test(m.summary))
+      (m.categoryId === "trip_purpose" &&
+        /記念日|お祝い/.test(m.summary) &&
+        !noteText.includes(m.summary.slice(0, 8)))
     ) {
       if (
         m.categoryId === "food_drink" &&

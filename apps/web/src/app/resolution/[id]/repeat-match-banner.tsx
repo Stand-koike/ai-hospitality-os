@@ -35,14 +35,11 @@ export function RepeatMatchBanner(props: Props) {
   async function sameGuest() {
     if (props.requireDeliberateConfirm && !ackRisk) return;
     setLoading(true);
-    let riskToken: string | undefined;
-    if (props.requireDeliberateConfirm) {
-      const riskRes = await fetch(
-        `/api/reservations/${props.reservationId}/link-risk?guestId=${props.candidateGuestId}`,
-      );
-      const riskData = (await riskRes.json()) as { riskId?: string };
-      riskToken = riskData.riskId;
-    }
+    const riskRes = await fetch(
+      `/api/reservations/${props.reservationId}/link-risk?guestId=${props.candidateGuestId}`,
+    );
+    const riskData = (await riskRes.json()) as { riskId?: string };
+    const riskToken = riskData.riskId;
     const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -100,9 +97,7 @@ export function RepeatMatchBanner(props: Props) {
           <button
             type="button"
             disabled={loading}
-            onClick={() =>
-              props.requireDeliberateConfirm ? setShowConfirm(true) : void sameGuest()
-            }
+            onClick={() => setShowConfirm(true)}
             className="min-h-11 rounded-lg bg-sky-900 px-5 py-2 text-sm text-white disabled:opacity-50"
           >
             同じ方

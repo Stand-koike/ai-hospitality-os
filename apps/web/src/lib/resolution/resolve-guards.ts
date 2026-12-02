@@ -1,8 +1,11 @@
 import type { reservations } from "@/db/schema";
 import { getGuestById } from "@/lib/repositories/guests";
-import { assessMatchRisk } from "@/lib/recognition/match-risk";
 import { buildLinkReasons } from "./link-reasons";
-import { issueLinkRiskToken } from "./risk-token";
+import {
+  issueLinkRiskToken,
+  linkRequiresDeliberateConfirm,
+  verifyAndConsumeLinkRiskToken,
+} from "./risk-token";
 import { ResolutionError } from "./errors";
 
 type Reservation = typeof reservations.$inferSelect;
@@ -32,7 +35,8 @@ export class ResolveGuardError extends ResolutionError {
 export function assertCanLinkExistingGuest(
   reservation: Reservation,
   guestId: string,
-  riskToken?: string,
+  riskToken: string | undefined,
+  sessionStaff: string,
 ) {
   if (!reservation) {
     throw new ResolveGuardError("予約が見つかりません", "not_found");
@@ -55,18 +59,36 @@ export function assertCanLinkExistingGuest(
     throw new ResolveGuardError("お客様が見つかりません", "not_found");
   }
 
-  const reasons = buildLinkReasons(reservation, guest);
-  const risk = assessMatchRisk(reservation, guest, reasons);
-  if (risk.requireDeliberateConfirm) {
-    const issued = issueLinkRiskToken(reservation, guestId);
-    if (!riskToken || riskToken !== issued.riskId) {
-      throw new ResolveGuardError(
-        risk.line ??
-          "連絡先や名前の食い違いがあります。サーバーが返した riskId が必要です。",
-        "risk_ack_required",
-        issued.riskId,
-      );
-    }
+  const staff = sessionStaff.trim();
+  if (!staff || staff === "スタッフ") {
+    throw new ResolveGuardError(
+      "ログイン時に表示名を入力してから紐付けしてください。",
+      "invalid",
+    );
+  }
+
+  void buildLinkReasons(reservation, guest);
+  const gate = linkRequiresDeliberateConfirm(reservation, guestId);
+  const issued = issueLinkRiskToken(reservation, guestId, staff);
+  if (!riskToken) {
+    throw new ResolveGuardError(
+      gate.line ?? issued.line ?? "確認用トークンが必要です。",
+      "risk_ack_required",
+      issued.riskId,
+    );
+  }
+  try {
+    verifyAndConsumeLinkRiskToken(reservation.id, guestId, riskToken, staff);
+  } catch (e) {
+    const msg =
+      e instanceof Error && e.message === "expired"
+        ? "確認トークンの有効期限が切れています。もう一度取得してください。"
+        : e instanceof Error && e.message === "used"
+          ? "確認トークンは既に使用済みです。もう一度取得してください。"
+          : e instanceof Error && e.message === "session"
+            ? "確認トークンは取得したログイン者のみ使えます。"
+            : "確認トークンが無効です。";
+    throw new ResolveGuardError(msg, "risk_ack_required", issued.riskId);
   }
 }
 

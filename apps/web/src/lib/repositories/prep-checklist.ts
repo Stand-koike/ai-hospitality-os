@@ -79,15 +79,46 @@ export function syncPrepChecklistRows(
     }
   }
 
-  const existingAfter = listPrepChecklistForReservation(reservationId);
-  const bySource = new Map(
-    existingAfter.map((e) => [`${e.sourceMomentId}::${e.label}`, e]),
-  );
+  let existingAfter = listPrepChecklistForReservation(reservationId);
   const now = nowIso();
+
+  const validKeys = new Set(
+    validDrafts.map((d) => {
+      const storedLabel = d.collapseChild ? `※ ${d.label}` : d.label;
+      return `${d.sourceMomentId}::${storedLabel}`;
+    }),
+  );
+  const KEEP_CAP = 40;
+  if (existingAfter.length > KEEP_CAP) {
+    for (const row of [...existingAfter].sort((a, b) => b.sortOrder - a.sortOrder)) {
+      if (existingAfter.length <= KEEP_CAP) break;
+      if (!row.checkedAt) {
+        getDb()
+          .delete(prepChecklistItems)
+          .where(eq(prepChecklistItems.id, row.id))
+          .run();
+        existingAfter = existingAfter.filter((e) => e.id !== row.id);
+      }
+    }
+  }
+  for (const row of existingAfter) {
+    const key = `${row.sourceMomentId}::${row.label}`;
+    if (!row.checkedAt && !validKeys.has(key)) {
+      getDb()
+        .delete(prepChecklistItems)
+        .where(eq(prepChecklistItems.id, row.id))
+        .run();
+    }
+  }
+
+  const existingSynced = listPrepChecklistForReservation(reservationId);
+  const bySourceAfter = new Map(
+    existingSynced.map((e) => [`${e.sourceMomentId}::${e.label}`, e]),
+  );
 
   for (const d of validDrafts) {
     const storedLabel = d.collapseChild ? `※ ${d.label}` : d.label;
-    const prev = bySource.get(`${d.sourceMomentId}::${storedLabel}`);
+    const prev = bySourceAfter.get(`${d.sourceMomentId}::${storedLabel}`);
     if (!prev) {
       getDb()
         .insert(prepChecklistItems)

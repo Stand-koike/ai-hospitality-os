@@ -57,8 +57,8 @@ export function findSimilarNameWarnings(
         displayName: guest.displayName,
         reason: "contact_match_different_name",
         detail: emailMatch
-          ? "同じメールの Guest がいますが氏名が異なります。同一人物か確認してください。"
-          : "同じ電話番号の Guest がいますが氏名が異なります。同一人物か確認してください。",
+          ? "前回の記録と連絡先が一致していますが、お名前の表記が異なります。同一人物か確認してください。"
+          : "前回の記録と電話番号が一致していますが、お名前の表記が異なります。同一人物か確認してください。",
       });
     }
 
@@ -71,7 +71,7 @@ export function findSimilarNameWarnings(
           guestId: guest.id,
           displayName: guest.displayName,
           reason: "kana_name_match",
-          detail: `予約かな「${guestNameKana}」が既存 Guest「${guest.displayName}」と読みが近いです。`,
+          detail: `予約かな「${guestNameKana}」が登録済みの「${guest.displayName}」と読みが一致する可能性があります。`,
         });
         continue;
       }
@@ -91,7 +91,7 @@ export function findSimilarNameWarnings(
         guestId: guest.id,
         displayName: guest.displayName,
         reason: "name_exact_different_contact",
-        detail: "同じ氏名の Guest がいますが、連絡先が異なります。別人の可能性を確認してください。",
+        detail: "同じお名前の登録がありますが、連絡先が異なります。別人の可能性を確認してください。",
       });
       continue;
     }

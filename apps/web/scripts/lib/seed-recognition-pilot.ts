@@ -10,9 +10,7 @@ import {
   getReservationByExternalId,
   listReservations,
 } from "../../src/lib/repositories/reservations";
-import {
-  resolveToExistingGuest,
-} from "../../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./verify-link";
 import { refreshCompletedStays } from "../../src/lib/brief/stay-status";
 import { syncRepeatMatchSuggestion } from "../../src/lib/repositories/repeat-match";
 import { scoreRepeatMatchCandidates } from "../../src/lib/recognition/match-score";
@@ -63,7 +61,7 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
   importCanonicalRows([pastRow], "manual");
   const pastRes = getReservationByExternalId(pastResExt);
   if (!pastRes) throw new Error("past res missing");
-  resolveToExistingGuest(pastRes.id, marriedGuest.id);
+  verifyStaffLink(pastRes.id, marriedGuest.id, "seed");
   createStay({
     guestId: marriedGuest.id,
     reservationId: pastRes.id,
@@ -152,7 +150,7 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
   };
   importCanonicalRows([fujiPastRow], "manual");
   const fujiPastRes = getReservationByExternalId(fujiPastExt)!;
-  resolveToExistingGuest(fujiPastRes.id, repeatFujiwara.id);
+  verifyStaffLink(fujiPastRes.id, repeatFujiwara.id, "seed");
   createStay({
     guestId: repeatFujiwara.id,
     reservationId: fujiPastRes.id,
@@ -282,10 +280,13 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
     cases.find((c) => c.key === "umikao_arrival")!.row.external_reservation_id,
   );
   if (umikaoRes) {
-    resolveToExistingGuest(umikaoRes.id, umikao.id, {
-      decidedBy: "seed",
-      recognition: "confirmed_same",
-      actorName: "seed",
+    verifyStaffLink(umikaoRes.id, umikao.id, "seed");
+    createGuestMoment({
+      guestId: umikao.id,
+      categoryId: "avoid_dislikes",
+      summary: "甲殻類は出さない（代表者）",
+      createdBy: "キッチン",
+      subjectWho: "代表者",
     });
     createHandoffNote({
       guestId: umikao.id,
@@ -293,6 +294,13 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
       body: "甲殻類アレルギー — 厨房・フロントへ必ず伝える",
       priority: "action_required",
       createdBy: "キッチン",
+    });
+    createHandoffNote({
+      guestId: umikao.id,
+      reservationId: umikaoRes.id,
+      body: "到着時にアレルギー申告の再確認をお願いします",
+      priority: "info",
+      createdBy: "フロント",
     });
   }
 

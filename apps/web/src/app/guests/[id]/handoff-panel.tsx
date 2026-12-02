@@ -71,7 +71,7 @@ export function HandoffPanel({
     <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
       <h2 className="font-medium text-amber-950">シフト申し送り</h2>
       <p className="mt-1 text-xs text-amber-900/80">
-        次の担当が PMS メモだけでなく、ここで「要対応」と記録者を確認できます。
+        次の担当が予約メモだけでなく、ここで「要対応」と記録者を確認できます。
       </p>
       {pending.length > 0 && (
         <p className="mt-2 text-sm font-medium text-red-800">

@@ -28,5 +28,6 @@ export function syncCompanionMomentFromParty(
     summary: partyInputToCompanionSummary(input),
     presetKey: "party_sync",
     relatedReservationId: reservationId,
+    createdOrigin: "link_auto",
   });
 }

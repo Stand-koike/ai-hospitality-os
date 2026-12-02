@@ -12,10 +12,8 @@ import { getFacilityToday } from "../src/lib/brief/timezone";
 import { buildRepeatPrepBrief } from "../src/lib/profiling/repeat-prep";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
-import {
-  resolveToExistingGuest,
-  resolveWithNewGuest,
-} from "../src/lib/resolution/resolve";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./lib/verify-link";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import { createGuestMoment } from "../src/lib/repositories/moments";
 import { upsertParty } from "../src/lib/repositories/party";
@@ -92,7 +90,7 @@ async function main() {
   importCanonicalRows([raw2], "manual");
   const res2 = getReservationByExternalId(ext2);
   assert(!!res2, "res2");
-  resolveToExistingGuest(res2!.id, guestId);
+  verifyStaffLink(res2!.id, guestId);
 
   const prep = buildRepeatPrepBrief(guestId, res2!.id);
   assert(prep.eligible, "prep eligible");

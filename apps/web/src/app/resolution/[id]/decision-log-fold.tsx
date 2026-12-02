@@ -5,6 +5,7 @@ import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 const ACTION_JA: Record<string, string> = {
   suggested: "候補提示",
+  created_new: "新規のお客様として登録",
   confirmed_same: "同一人物として紐付け",
   confirmed_different: "別の方",
   unlinked: "紐付け解除",

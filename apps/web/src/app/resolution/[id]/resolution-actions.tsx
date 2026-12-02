@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-
 type Props =
   | {
       reservationId: string;
@@ -11,6 +10,7 @@ type Props =
       guestDisplayName: string;
       bookerName: string;
       requireDeliberateConfirm?: boolean;
+      duplicateHint?: string | null;
     }
   | {
       reservationId: string;
@@ -24,7 +24,9 @@ export function ResolutionActions(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [riskAck, setRiskAck] = useState(false);
-  const [actorName, setActorName] = useState("");
+
+  const duplicateHint =
+    props.mode === "link" ? props.duplicateHint : null;
 
   const confirmLabel =
     props.mode === "create"
@@ -35,25 +37,26 @@ export function ResolutionActions(props: Props) {
     setLoading(true);
     setError(null);
     let token: string | undefined;
-    if (
-      props.mode === "link" &&
-      props.requireDeliberateConfirm &&
-      props.guestId
-    ) {
+    if (props.mode === "link") {
       const riskRes = await fetch(
         `/api/reservations/${props.reservationId}/link-risk?guestId=${props.guestId}`,
       );
-      const riskData = (await riskRes.json()) as { riskId?: string };
+      const riskData = (await riskRes.json()) as { riskId?: string; error?: string };
+      if (!riskRes.ok) {
+        setError(riskData.error ?? "確認トークンを取得できませんでした");
+        setLoading(false);
+        setPending(false);
+        return;
+      }
       token = riskData.riskId;
     }
     const body =
       props.mode === "create"
-        ? { action: "create", actorName: actorName.trim() || undefined }
+        ? { action: "create" }
         : {
             action: "link",
             guestId: props.guestId,
             riskToken: token,
-            actorName: actorName.trim() || undefined,
           };
     const res = await fetch(`/api/reservations/${props.reservationId}/resolve`, {
       method: "POST",
@@ -90,15 +93,12 @@ export function ResolutionActions(props: Props) {
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
           <p className="font-medium">確認</p>
           <p className="mt-1">{confirmLabel}</p>
-          <label className="mt-2 block text-xs">
-            判断者名（共有 PIN 時は必須）
-            <input
-              className="mt-1 w-full min-h-11 rounded border border-zinc-300 px-2"
-              value={actorName}
-              onChange={(e) => setActorName(e.target.value)}
-            />
-          </label>
-          {props.mode === "link" && props.requireDeliberateConfirm && (
+          {duplicateHint && (
+            <p className="mt-2 rounded border border-red-200 bg-red-50 px-2 py-1 text-red-900">
+              {duplicateHint}
+            </p>
+          )}
+          {props.mode === "link" && (
             <label className="mt-2 flex min-h-11 items-center gap-2">
               <input
                 type="checkbox"
@@ -113,10 +113,7 @@ export function ResolutionActions(props: Props) {
             <button
               type="button"
               disabled={
-                loading ||
-                (props.mode === "link" &&
-                  props.requireDeliberateConfirm &&
-                  !riskAck)
+                loading || (props.mode === "link" && !riskAck)
               }
               onClick={execute}
               className="rounded bg-zinc-900 px-3 py-1 text-white disabled:opacity-40"

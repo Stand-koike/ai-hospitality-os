@@ -23,7 +23,7 @@ export async function AiSummarySection({ guestId }: Props) {
           {cited.thinMessage ?? legacy.text}
         </p>
         <p className="mt-2 text-xs text-zinc-500">
-          ファクト {cited.momentCount} / {cited.minRequired} 件
+          記録 {cited.momentCount} / {cited.minRequired} 件（AI 提案に必要）
         </p>
       </section>
     );

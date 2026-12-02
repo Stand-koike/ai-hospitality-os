@@ -1,10 +1,8 @@
 "use client";
 
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
-import {
-  formatUnlinkReviewLine,
-  type ProfileCareMomentLine,
-} from "@/lib/guests/profile-display-format";
+import { formatUnlinkReviewLine } from "@/lib/guests/profile-display-format";
+import { UnlinkReviewActions } from "./unlink-review-actions";
 import { QuickCapture } from "./quick-capture";
 import { TimelineNoteForm } from "./timeline-note-form";
 import { MOMENT_CATEGORIES } from "@/lib/moments/categories";
@@ -29,7 +27,6 @@ type Props = {
   relatedReservationId: string | null;
   safetyLines: string[];
   unlinkReviewLines: UnlinkReviewLine[];
-  careMealMoments: ProfileCareMomentLine[];
   latestByCategory: {
     categoryId: string;
     label: string;
@@ -47,7 +44,6 @@ export function ProfileGapsPanel({
   relatedReservationId,
   safetyLines,
   unlinkReviewLines,
-  careMealMoments,
   latestByCategory,
 }: Props) {
   const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
@@ -82,38 +78,17 @@ export function ProfileGapsPanel({
               className="rounded border border-amber-200 bg-amber-50/80 px-2 py-1"
             >
               {formatUnlinkReviewLine(m)}
+              <UnlinkReviewActions
+                guestId={guestId}
+                momentId={m.id}
+                summary={m.summary}
+              />
             </li>
           ))}
         </ul>
       )}
 
-      {careMealMoments.length > 0 && (
-        <div className="mt-3">
-          <h3 className="text-xs font-medium text-violet-900">
-            配慮・食事（記録一覧）
-          </h3>
-          <ul className="mt-1 space-y-1 text-sm text-zinc-800">
-            {careMealMoments.map((m) => (
-              <li key={m.id}>
-                {m.safetyLabel ? (
-                  <span className="font-medium text-red-900">{m.safetyLabel}</span>
-                ) : (
-                  <>
-                    <span className="text-xs text-zinc-500">{m.categoryLabel}: </span>
-                    {m.summary}
-                  </>
-                )}
-                <span className="ml-2 text-xs text-zinc-400">
-                  （{formatFacilityDateTime(m.recordedAt)}
-                  {m.createdBy ? ` · ${m.createdBy}` : ""}）
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {!gaps.isNewGuest && nonCareLatest.length === 0 && careMealMoments.length === 0 && (
+      {!gaps.isNewGuest && nonCareLatest.length === 0 && (
         <p className="mt-2 text-sm text-violet-900">
           リピートのお客様です。気づきをカテゴリ付きで残すと準備と AI 提案に使えます。
         </p>

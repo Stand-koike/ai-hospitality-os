@@ -18,7 +18,9 @@ import {
   captureGuestState,
   reservationIdentityFromRow,
   serializeLinkSnapshot,
+  type GuestStateSnapshot,
 } from "./link-snapshot";
+import { nowIso } from "@/lib/time";
 
 import { ResolutionError } from "./errors";
 export { ResolutionError } from "./errors";
@@ -111,13 +113,19 @@ function persistKanaFromReservation(
   return { backfilled: false, value: guest?.nameKana ?? null };
 }
 
-function markReservationLinked(reservationId: string, guestId: string) {
+function markReservationLinked(
+  reservationId: string,
+  guestId: string,
+  guestBefore: GuestStateSnapshot,
+  guestAfter: GuestStateSnapshot,
+) {
   const reservation = getReservationById(reservationId);
-  const guest = getGuestById(guestId);
-  if (!reservation || !guest) return;
+  if (!reservation) return;
   const snapshot = serializeLinkSnapshot({
     reservation: reservationIdentityFromRow(reservation),
-    guest: captureGuestState(guest),
+    guest: guestBefore,
+    guestAfterLink: guestAfter,
+    linkedAt: nowIso(),
   });
   const db = getDb();
   db.update(reservations)
@@ -137,7 +145,6 @@ export function resolveToExistingGuest(
     decidedBy?: string;
     recognition?: "confirmed_same" | "confirmed_different";
     riskToken?: string;
-    actorName?: string;
   },
 ) {
   const reservation = getReservationById(reservationId);
@@ -145,7 +152,13 @@ export function resolveToExistingGuest(
     throw new ResolutionError("予約が見つかりません", "not_found");
   }
 
-  assertCanLinkExistingGuest(reservation, guestId, options?.riskToken);
+  const decidedBy = options?.decidedBy?.trim() || "スタッフ";
+  assertCanLinkExistingGuest(
+    reservation,
+    guestId,
+    options?.riskToken,
+    decidedBy,
+  );
 
   const guest = getGuestById(guestId);
   if (!guest) {
@@ -153,14 +166,10 @@ export function resolveToExistingGuest(
   }
 
   const isProxy = isProxyReservation(reservation);
-  const decidedBy =
-    options?.actorName?.trim() ||
-    options?.decidedBy?.trim() ||
-    "（未入力）";
+  const guestBefore = captureGuestState(guest);
 
   let stayId = "";
   withTransaction(() => {
-    markReservationLinked(reservationId, guestId);
     const kana = persistKanaFromReservation(guestId, reservation.guestNameKana);
     applyGuestCallNameOnLink(
       guestId,
@@ -168,6 +177,8 @@ export function resolveToExistingGuest(
       guest.displayName,
       isProxy,
     );
+    const guestAfter = captureGuestState(getGuestById(guestId)!);
+    markReservationLinked(reservationId, guestId, guestBefore, guestAfter);
 
     if (options?.decidedBy && options.recognition) {
       recordRepeatMatchDecision({
@@ -181,7 +192,7 @@ export function resolveToExistingGuest(
         candidateGuestId: guestId,
         action: options.recognition,
         decidedBy,
-        detail: { kanaBackfill: kana, riskToken: options.riskToken },
+        detail: { kanaBackfill: kana, riskAcknowledged: true },
       });
     }
 
@@ -220,17 +231,18 @@ export function resolveWithNewGuest(
     });
     guestId = guest.id;
 
+    const before = captureGuestState(guest);
     if (options?.decidedBy) {
       appendRepeatMatchDecisionLog({
         reservationId,
         candidateGuestId: guest.id,
-        action: "confirmed_same",
+        action: "created_new",
         decidedBy: options.decidedBy,
         detail: { newGuest: true },
       });
     }
 
-    markReservationLinked(reservationId, guest.id);
+    markReservationLinked(reservationId, guest.id, before, captureGuestState(guest));
     const stay = ensureStayForReservation(
       reservationId,
       guest.id,

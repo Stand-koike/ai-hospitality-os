@@ -6,6 +6,7 @@ import { nowIso } from "@/lib/time";
 
 export type DecisionAction =
   | "suggested"
+  | "created_new"
   | "confirmed_same"
   | "confirmed_different"
   | "unlinked"

@@ -1,5 +1,9 @@
 import { AUTH_COOKIE_NAME } from "@/lib/auth/config";
 import {
+  checkLoginRateLimit,
+  clientKeyFromRequest,
+} from "@/lib/auth/login-rate-limit";
+import {
   MAX_AGE_SECONDS,
   createSessionToken,
 } from "@/lib/auth/session-crypto";
@@ -9,6 +13,12 @@ import { ensureStaffProfileOnLogin } from "@/lib/repositories/staff-read";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!checkLoginRateLimit(clientKeyFromRequest(request))) {
+    return Response.json(
+      { error: "試行回数が多すぎます。しばらく待ってから再度お試しください。" },
+      { status: 429 },
+    );
+  }
   let body: unknown;
   try {
     body = await request.json();

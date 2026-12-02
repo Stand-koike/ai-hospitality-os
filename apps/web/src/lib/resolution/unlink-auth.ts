@@ -3,7 +3,7 @@ import { ResolutionError } from "./errors";
 
 function linkerForReservation(reservationId: string): string | null {
   const row = listDecisionLogForReservation(reservationId).find(
-    (r) => r.action === "confirmed_same",
+    (r) => r.action === "confirmed_same" || r.action === "created_new",
   );
   return row?.decidedBy ?? null;
 }
@@ -16,19 +16,27 @@ function isAdmin(actor: string): boolean {
   return list.includes(actor);
 }
 
+function isUnnamedLinker(name: string | null): boolean {
+  if (!name?.trim()) return true;
+  const n = name.trim();
+  return n === "スタッフ" || n === "（未入力）";
+}
+
 export function assertCanUnlinkReservation(
   reservationId: string,
   sessionStaff: string,
-  actorName?: string,
 ) {
-  const actor = actorName?.trim() || sessionStaff.trim();
+  const actor = sessionStaff.trim();
   if (!actor || actor === "スタッフ") {
     throw new ResolutionError(
-      "共有 PIN 利用時は解除の判断者名を入力してください。",
+      "ログイン時に表示名を入力してから解除してください。",
       "invalid",
     );
   }
   const linker = linkerForReservation(reservationId);
+  if (isUnnamedLinker(linker)) {
+    return;
+  }
   if (linker && linker !== actor && !isAdmin(actor)) {
     throw new ResolutionError(
       `${linker} さんが紐付けを確定済みです。解除するには本人または管理者のみ可能です。`,

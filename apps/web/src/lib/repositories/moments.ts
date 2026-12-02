@@ -27,6 +27,7 @@ export type NewMomentInput = {
   relatedReservationId?: string | null;
   relatedStayId?: string | null;
   subjectWho?: string | null;
+  createdOrigin?: "staff" | "link_auto";
 };
 
 export function createGuestMoment(input: NewMomentInput) {
@@ -59,7 +60,7 @@ export function createGuestMoment(input: NewMomentInput) {
     supersedesMomentId: null,
     visibility: "normal",
     subjectWho: input.subjectWho?.trim() || null,
-    createdOrigin: "staff",
+    createdOrigin: input.createdOrigin ?? "staff",
     unlinkReview: 0,
   };
   db.insert(guestMoments).values(row).run();
@@ -83,7 +84,9 @@ export function listMomentsForGuest(guestId: string) {
 
 /** Safety moments for prep and Brief (allergy / symptom text in any category). */
 export function listSafetyMoments(guestId: string) {
-  return listMomentsForGuest(guestId).filter((m) => isSafetyMoment(m));
+  return listMomentsForGuest(guestId)
+    .filter((m) => m.unlinkReview === 0)
+    .filter((m) => isSafetyMoment(m));
 }
 
 export function listSuspectedSafety(guestId: string) {
@@ -102,8 +105,22 @@ export function formatSafetyLabel(
 
 export function listAvoidDislikeMoments(guestId: string) {
   return listMomentsForGuest(guestId).filter(
-    (m) => m.categoryId === "avoid_dislikes" && !isSafetyMoment(m),
+    (m) =>
+      m.unlinkReview === 0 &&
+      m.categoryId === "avoid_dislikes" &&
+      !isSafetyMoment(m),
   );
+}
+
+export function setMomentUnlinkReview(
+  momentId: string,
+  unlinkReview: boolean,
+) {
+  getDb()
+    .update(guestMoments)
+    .set({ unlinkReview: unlinkReview ? 1 : 0 })
+    .where(eq(guestMoments.id, momentId))
+    .run();
 }
 
 /** Latest moment per category (by occurred_at). */
@@ -127,5 +144,5 @@ export function countDistinctCategoriesWithMoments(guestId: string): number {
 }
 
 export function totalMomentCount(guestId: string): number {
-  return listMomentsForGuest(guestId).length;
+  return listMomentsForGuest(guestId).filter((m) => m.unlinkReview === 0).length;
 }
