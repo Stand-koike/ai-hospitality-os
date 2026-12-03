@@ -15,6 +15,13 @@
       "when": 1796195000000,
       "tag": "0001_drop_handoff_and_read",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796400000000,
+      "tag": "0002_stay_purpose",
+      "breakpoints": true
     }
   ]
 }

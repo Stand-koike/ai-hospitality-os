@@ -48,6 +48,11 @@ function InHouseRow({ row }: { row: InHouseGuestRow }) {
         >
           {row.displayName}
         </Link>
+        {row.isRepeatGuest && (
+          <span className="rounded bg-sky-800 px-2 py-0.5 text-xs font-semibold text-white">
+            リピーター
+          </span>
+        )}
         {row.roomLabel && (
           <span className="text-xs text-zinc-600">{row.roomLabel}</span>
         )}
@@ -67,12 +72,20 @@ function InHouseRow({ row }: { row: InHouseGuestRow }) {
           ))}
         </ul>
       )}
-      <Link
-        href={`/guests/${row.guestId}`}
-        className="mt-2 inline-block text-xs text-blue-700 underline"
-      >
-        お客様情報を開く
-      </Link>
+      <span className="mt-2 flex flex-wrap gap-3 text-xs">
+        <Link
+          href={`/guests/${row.guestId}`}
+          className="font-medium text-blue-800 underline"
+        >
+          見る
+        </Link>
+        <Link
+          href={`/guests/${row.guestId}/record`}
+          className="text-zinc-700 underline"
+        >
+          記録する
+        </Link>
+      </span>
     </li>
   );
 }

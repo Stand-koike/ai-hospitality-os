@@ -1,0 +1,93 @@
+import { formatFacilityDate } from "@/lib/time/format-facility";
+import { listMomentsForGuest } from "@/lib/repositories/moments";
+import { avoidItemLabel } from "@/lib/avoid/catalog";
+import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
+import {
+  duplicatePeerSafetyConfirmMeta,
+  duplicatePeerSafetyContentLine,
+} from "@/lib/resolution/duplicate-guest-hints";
+
+export type FoodAttentionItem = {
+  kind: "food";
+  id: string;
+  label: string;
+  allergyConfirmed: boolean;
+  subjectWho: string | null;
+};
+
+export type CautionAttentionItem = {
+  kind: "caution";
+  id: string;
+  summary: string;
+  recordedAt: string;
+  createdBy: string | null;
+  recordedOn: string;
+};
+
+export type MetaAttentionLine = {
+  kind: "meta";
+  id: string;
+  text: string;
+};
+
+export type GuestAttention = {
+  food: FoodAttentionItem[];
+  caution: CautionAttentionItem[];
+  meta: MetaAttentionLine[];
+  hasAny: boolean;
+};
+
+/** 接客で認識すべき NG（食事チップ＋注意・NG 記録＋同名警告） */
+export function buildGuestAttention(guestId: string): GuestAttention {
+  const food = listGuestAvoidances(guestId)
+    .sort(
+      (a, b) =>
+        b.allergyConfirmed - a.allergyConfirmed ||
+        b.recordedAt.localeCompare(a.recordedAt),
+    )
+    .map(
+      (r): FoodAttentionItem => ({
+        kind: "food",
+        id: r.id,
+        label: avoidItemLabel(r.itemCode ?? "other", r.otherText),
+        allergyConfirmed: r.allergyConfirmed === 1,
+        subjectWho: r.subjectWho,
+      }),
+    );
+
+  const caution = listMomentsForGuest(guestId)
+    .filter(
+      (m) =>
+        m.categoryId === "caution" &&
+        m.visibility === "normal" &&
+        m.unlinkReview === 0,
+    )
+    .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
+    .map(
+      (m): CautionAttentionItem => ({
+        kind: "caution",
+        id: m.id,
+        summary: m.summary,
+        recordedAt: m.recordedAt,
+        createdBy: m.createdBy,
+        recordedOn: formatFacilityDate(m.recordedAt),
+      }),
+    );
+
+  const meta: MetaAttentionLine[] = [];
+  const peerContent = duplicatePeerSafetyContentLine(guestId);
+  if (peerContent) {
+    meta.push({ kind: "meta", id: "peer-content", text: peerContent });
+  }
+  const peerConfirm = duplicatePeerSafetyConfirmMeta(guestId);
+  if (peerConfirm) {
+    meta.push({ kind: "meta", id: "peer-confirm", text: peerConfirm.label });
+  }
+
+  return {
+    food,
+    caution,
+    meta,
+    hasAny: food.length > 0 || caution.length > 0 || meta.length > 0,
+  };
+}

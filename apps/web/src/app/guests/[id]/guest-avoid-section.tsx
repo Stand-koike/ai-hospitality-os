@@ -18,6 +18,7 @@ type Props = {
   initialAvoidances: GuestAvoidanceRow[];
   viewerIsAdmin?: boolean;
   partyMemberNames?: string[];
+  allowEdit?: boolean;
 };
 
 export function GuestAvoidSection({
@@ -25,6 +26,7 @@ export function GuestAvoidSection({
   initialAvoidances,
   viewerIsAdmin = false,
   partyMemberNames = [],
+  allowEdit = true,
 }: Props) {
   const [avoidances, setAvoidances] = useState(initialAvoidances);
   const [showMore, setShowMore] = useState(false);
@@ -35,7 +37,9 @@ export function GuestAvoidSection({
   const [otherText, setOtherText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(() => avoidances.length === 0);
+  const [formOpen, setFormOpen] = useState(
+    () => allowEdit && avoidances.length === 0,
+  );
 
   const subjectWho = useMemo(() => {
     if (subjectMode === "named") {
@@ -177,7 +181,7 @@ export function GuestAvoidSection({
     >
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-stone-800">食べられない・避けたいもの</h2>
-        {!formOpen && (
+        {allowEdit && !formOpen && (
           <button
             type="button"
             className="text-sm text-teal-700 underline"
@@ -188,6 +192,9 @@ export function GuestAvoidSection({
         )}
       </div>
 
+      {avoidances.length === 0 && (
+        <p className="mb-3 text-sm text-zinc-500">まだ登録がありません。</p>
+      )}
       <ul className="mb-3 space-y-2">
         {avoidances.map((a) => (
           <li
@@ -204,7 +211,7 @@ export function GuestAvoidSection({
               {a.subjectWho && a.subjectWho !== "本人" ? `（${a.subjectWho}）` : ""}
             </span>
             <span className="flex gap-2">
-              {a.allergyConfirmed === 0 && (
+              {allowEdit && a.allergyConfirmed === 0 && (
                 <button
                   type="button"
                   disabled={busy}
@@ -214,7 +221,7 @@ export function GuestAvoidSection({
                   アレルギー確認済にする
                 </button>
               )}
-              {viewerIsAdmin && (
+              {allowEdit && viewerIsAdmin && (
                 <button
                   type="button"
                   disabled={busy}
@@ -229,7 +236,7 @@ export function GuestAvoidSection({
         ))}
       </ul>
 
-      {formOpen && (
+      {allowEdit && formOpen && (
         <div className="space-y-3 border-t border-stone-100 pt-3">
           <p className="text-xs text-stone-500">チップから選ぶ（自由文からの推測はしません）</p>
           <div className="flex flex-wrap gap-2">

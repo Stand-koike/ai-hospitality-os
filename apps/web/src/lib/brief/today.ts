@@ -14,6 +14,7 @@ import {
 } from "@/lib/recognition/brief-metrics";
 import { listPendingRepeatMatchesForBrief, type PendingRepeatMatchBriefRow } from "@/lib/repositories/repeat-match";
 import { listInHouseReservations } from "./in-house";
+import { sortBriefRows } from "./sort-rows";
 import { refreshCompletedStays } from "./stay-status";
 import { getFacilityToday } from "./timezone";
 
@@ -99,11 +100,6 @@ function linkedGuestIdsForDay(
   return [...ids];
 }
 
-function sortByName(rows: BriefRow[]): BriefRow[] {
-  return [...rows].sort((a, b) =>
-    a.displayName.localeCompare(b.displayName, "ja"),
-  );
-}
 
 function dedupeArrivalGroups(rows: BriefRow[]): BriefRow[] {
   const seen = new Set<string>();
@@ -119,10 +115,12 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
   refreshCompletedStays(today);
 
   const all = listReservations();
-  const arrivals = dedupeArrivalGroups(
-    sortByName(all.filter((r) => r.checkInDate === today).map(toBriefRow)),
+  const arrivals = sortBriefRows(
+    dedupeArrivalGroups(
+      all.filter((r) => r.checkInDate === today).map(toBriefRow),
+    ),
   );
-  const departures = sortByName(
+  const departures = sortBriefRows(
     all.filter((r) => r.checkOutDate === today).map(toBriefRow),
   );
   const unresolvedCount = all.filter(

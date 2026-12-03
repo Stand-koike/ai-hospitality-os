@@ -103,6 +103,7 @@ export const stays = sqliteTable(
     checkInDate: text("check_in_date").notNull(),
     checkOutDate: text("check_out_date").notNull(),
     status: text("status").notNull().$type<StayStatus>(),
+    purpose: text("purpose"),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
@@ -113,6 +114,7 @@ export const stays = sqliteTable(
 );
 
 export const momentCategories = [
+  "caution",
   "favorite",
   "memory",
   "place",

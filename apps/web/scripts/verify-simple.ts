@@ -32,10 +32,16 @@ import { buildShortPrep } from "../src/lib/profiling/prep-short";
 import { createGuestMoment } from "../src/lib/repositories/moments";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { getFacilityToday } from "../src/lib/brief/timezone";
+import { addFacilityDays } from "../src/lib/import/parse-date";
 import { listGuests } from "../src/lib/repositories/guests";
 import { DETACHED_GUEST_ID } from "../src/lib/guests/detached-guest";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { buildGuestKnowledge } from "../src/lib/guests/knowledge";
+import { buildGuestAttention } from "../src/lib/guests/attention";
+import { buildStayHistory, recordsForStay } from "../src/lib/guests/stay-history";
+import { upsertStayPurpose } from "../src/lib/repositories/stays";
+import { normalizeStayPurpose } from "../src/lib/stays/purpose-presets";
 
 function assert(cond: unknown, msg: string) {
   if (!cond) throw new Error(msg);
@@ -119,6 +125,28 @@ const prep = buildShortPrep(guest.id);
 assert(prep.avoidLine?.includes("食べられない"), "prep order: avoid first");
 assert(prep.priorRecordsLine.length > 5, "prep includes prior records");
 
+assert(normalizeStayPurpose("  夫婦旅行  ") === "夫婦旅行", "purpose trim");
+const knowledge = buildGuestKnowledge(guest.id);
+assert(
+  knowledge.some((g) => g.categoryLabel === "思い出" && g.items[0]?.summary === "庭の桜が好き"),
+  "knowledge groups moments",
+);
+assert(
+  !knowledge.some((g) => g.categoryId === "caution"),
+  "caution excluded from knowledge accordion data",
+);
+createGuestMoment({
+  guestId: guest.id,
+  categoryId: "caution",
+  summary: "騒音が苦手",
+  createdBy: "verify",
+});
+const attn = buildGuestAttention(guest.id);
+assert(
+  attn.caution.some((c) => c.summary === "騒音が苦手"),
+  "attention lists caution moments",
+);
+
 const aiForbidden =
   /api\.openai\.com|OPENAI_API_KEY|OPENAI_MODEL|chat\/completions/i;
 const handoffForbidden =
@@ -137,7 +165,7 @@ importCanonicalRows(
       external_reservation_id: extUnconf,
       guest_name: "未確認 太郎",
       check_in: today,
-      check_out: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      check_out: addFacilityDays(today, 1),
       email: "unconf@example.com",
       phone: "090-9999-8888",
     },
@@ -160,6 +188,52 @@ assert(
 );
 
 assert(!listGuests().some((g) => g.id === DETACHED_GUEST_ID), "detached guest hidden from list");
+
+const purposeExt = `STAY-PURPOSE-${Date.now()}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: purposeExt,
+      guest_name: "目的 花子",
+      check_in: today,
+      check_out: addFacilityDays(today, 1),
+      email: "purpose@example.com",
+      phone: "090-2222-1111",
+    },
+  ],
+  "manual",
+);
+const purposeRes = getReservationByExternalId(purposeExt)!;
+const { guestId: purposeGuestId } = resolveWithNewGuest(purposeRes.id, {
+  decidedBy: "verify-admin",
+});
+createGuestMoment({
+  guestId: purposeGuestId,
+  categoryId: "favorite",
+  summary: "朝風呂が好き",
+  createdBy: "verify",
+  relatedReservationId: purposeRes.id,
+});
+upsertStayPurpose({
+  guestId: purposeGuestId,
+  reservationId: purposeRes.id,
+  checkInDate: purposeRes.checkInDate,
+  checkOutDate: purposeRes.checkOutDate,
+  purpose: "静養",
+});
+const history = buildStayHistory(purposeGuestId, today);
+assert(history[0]?.purpose === "静養", "stay history purpose");
+assert(history[0]?.checkInDate === today, "stay history date");
+const stayRecords = recordsForStay(
+  purposeGuestId,
+  purposeRes.id,
+  purposeRes.checkInDate,
+  purposeRes.checkOutDate,
+);
+assert(
+  stayRecords.some((e) => e.kind === "guest_moment" && e.summary === "朝風呂が好き"),
+  "stay records include related moment",
+);
 
 console.log("verify-simple: ok");
 closeDb();

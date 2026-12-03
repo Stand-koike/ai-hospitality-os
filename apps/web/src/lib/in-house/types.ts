@@ -22,6 +22,7 @@ export type InHouseGuestRow = {
   hasSafetyFlag: boolean;
   safetyHint: string | null;
   safetyLines: string[];
+  isRepeatGuest: boolean;
 };
 
 export type InHouseBoard = {

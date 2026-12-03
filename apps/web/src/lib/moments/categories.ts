@@ -9,6 +9,19 @@ export type MomentCategoryDef = {
 
 export const MOMENT_CATEGORIES: MomentCategoryDef[] = [
   {
+    id: "caution",
+    label: "注意・NG",
+    includeInGapNudges: true,
+    presets: [
+      { key: "cau_noise", summary: "大きな声・騒音が苦手" },
+      { key: "cau_stairs", summary: "階段・段差が苦手" },
+      { key: "cau_pet", summary: "ペット・動物アレルギー" },
+      { key: "cau_scent", summary: "煙・香り・匂いに弱い" },
+      { key: "cau_contact", summary: "過度な接触を避けたい" },
+      { key: "cau_photo", summary: "撮影・SNS掲載を控えてほしい" },
+    ],
+  },
+  {
     id: "favorite",
     label: "好きなもの",
     includeInGapNudges: true,

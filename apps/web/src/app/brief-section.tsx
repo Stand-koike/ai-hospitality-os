@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { BriefRow, TodaysBrief } from "@/lib/brief/today";
+import { splitRepeatRows } from "@/lib/brief/sort-rows";
 import { matchReasonLabel } from "@/lib/recognition/match-reasons";
 import { BriefNoteLine } from "./brief-note-line";
 
@@ -7,83 +8,40 @@ function BriefList({
   title,
   rows,
   emptyMessage,
+  emphasizeRepeats,
 }: {
   title: string;
   rows: BriefRow[];
   emptyMessage: string;
+  emphasizeRepeats?: boolean;
 }) {
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white">
-      <h2 className="border-b border-zinc-100 px-4 py-3 font-medium">{title}</h2>
+    <section
+      className={
+        emphasizeRepeats
+          ? "rounded-xl border-2 border-sky-700 bg-sky-50"
+          : "rounded-xl border border-zinc-200 bg-white"
+      }
+    >
+      <h2
+        className={
+          emphasizeRepeats
+            ? "border-b border-sky-200 px-4 py-3 font-semibold text-sky-950"
+            : "border-b border-zinc-100 px-4 py-3 font-medium"
+        }
+      >
+        {title}
+      </h2>
       {rows.length === 0 ? (
         <p className="px-4 py-6 text-sm text-zinc-500">{emptyMessage}</p>
       ) : (
         <ul className="divide-y divide-zinc-100">
           {rows.map((row) => (
-            <li key={row.reservationId} className="px-4 py-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={row.primaryHref}
-                  className="font-medium text-blue-800 hover:underline"
-                >
-                  {row.displayName}
-                </Link>
-                {row.proxyLine && (
-                  <span className="text-xs text-zinc-600">{row.proxyLine}</span>
-                )}
-                {row.guestResolutionStatus === "unresolved" && (
-                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
-                    紐付け待ち
-                  </span>
-                )}
-                {row.isRepeatGuest && (
-                  <span className="rounded bg-sky-100 px-1.5 py-0.5 text-xs text-sky-900">
-                    再予約
-                  </span>
-                )}
-                {row.profileGapCount > 0 && (
-                  <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-900">
-                    未記録 {row.profileGapCount}
-                  </span>
-                )}
-                {row.repeatPrepAvailable && (
-                  <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900">
-                    リピート準備
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-xs text-zinc-500">
-                {row.checkInDate} – {row.checkOutDate}
-                {row.roomLabel ? ` · ${row.roomLabel}` : ""}
-                {row.source ? ` · ${row.source}` : ""}
-              </p>
-              {row.notes && (
-                <BriefNoteLine notes={row.notes} hasSafetyNote={row.hasSafetyNote} />
-              )}
-              {row.safetyLines.length > 0 && (
-                <ul className="mt-1 space-y-0.5 text-xs text-red-900">
-                  {row.safetyLines.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              )}
-              {row.guestId && (
-                <span className="mt-1 flex flex-wrap gap-2 text-xs">
-                  <Link
-                    href={`/guests/${row.guestId}`}
-                    className="text-blue-700 underline"
-                  >
-                    お客様情報
-                  </Link>
-                  <Link
-                    href={`/guests/${row.guestId}/capture`}
-                    className="text-violet-800 underline"
-                  >
-                    クイック記録
-                  </Link>
-                </span>
-              )}
-            </li>
+            <BriefRowItem
+              key={row.reservationId}
+              row={row}
+              emphasizeRepeat={emphasizeRepeats && row.isRepeatGuest}
+            />
           ))}
         </ul>
       )}
@@ -91,7 +49,95 @@ function BriefList({
   );
 }
 
+function BriefRowItem({
+  row,
+  emphasizeRepeat,
+}: {
+  row: BriefRow;
+  emphasizeRepeat?: boolean;
+}) {
+  return (
+    <li
+      className={
+        emphasizeRepeat
+          ? "border-l-4 border-sky-700 bg-sky-50 px-4 py-4 text-sm"
+          : "px-4 py-3 text-sm"
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          href={row.primaryHref}
+          className={
+            emphasizeRepeat
+              ? "text-base font-semibold text-sky-950 hover:underline"
+              : "font-medium text-blue-800 hover:underline"
+          }
+        >
+          {row.displayName}
+        </Link>
+        {row.proxyLine && (
+          <span className="text-xs text-zinc-600">{row.proxyLine}</span>
+        )}
+        {row.isRepeatGuest && (
+          <span className="rounded bg-sky-800 px-2 py-0.5 text-xs font-semibold text-white">
+            リピーター
+          </span>
+        )}
+        {row.guestResolutionStatus === "unresolved" && (
+          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+            紐付け待ち
+          </span>
+        )}
+        {row.profileGapCount > 0 && (
+          <span className="rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-900">
+            未記録 {row.profileGapCount}
+          </span>
+        )}
+        {row.repeatPrepAvailable && (
+          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900">
+            リピート準備
+          </span>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-zinc-500">
+        {row.checkInDate} – {row.checkOutDate}
+        {row.roomLabel ? ` · ${row.roomLabel}` : ""}
+        {row.source ? ` · ${row.source}` : ""}
+      </p>
+      {row.notes && (
+        <BriefNoteLine notes={row.notes} hasSafetyNote={row.hasSafetyNote} />
+      )}
+      {row.safetyLines.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-xs text-red-900">
+          {row.safetyLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
+      {row.guestId && (
+        <span className="mt-2 flex flex-wrap gap-3 text-xs">
+          <Link
+            href={`/guests/${row.guestId}`}
+            className="font-medium text-blue-800 underline"
+          >
+            見る
+          </Link>
+          <Link
+            href={`/guests/${row.guestId}/record`}
+            className="text-zinc-700 underline"
+          >
+            記録する
+          </Link>
+        </span>
+      )}
+    </li>
+  );
+}
+
 export function BriefSections({ brief }: { brief: TodaysBrief }) {
+  const arrivalSplit = splitRepeatRows(brief.arrivals);
+  const departureSplit = splitRepeatRows(brief.departures);
+
   return (
     <div className="flex flex-col gap-6">
       {brief.avoidUnconfirmedLine && (
@@ -193,14 +239,38 @@ export function BriefSections({ brief }: { brief: TodaysBrief }) {
           </Link>
         </p>
       )}
+      {arrivalSplit.repeats.length > 0 && (
+        <BriefList
+          title={`リピーター到着（${arrivalSplit.repeats.length}）`}
+          rows={arrivalSplit.repeats}
+          emptyMessage=""
+          emphasizeRepeats
+        />
+      )}
       <BriefList
-        title={`到着（${brief.arrivals.length}）`}
-        rows={brief.arrivals}
+        title={
+          arrivalSplit.repeats.length > 0
+            ? `その他の到着（${arrivalSplit.others.length}）`
+            : `到着（${brief.arrivals.length}）`
+        }
+        rows={arrivalSplit.others}
         emptyMessage="本日の到着はありません。"
       />
+      {departureSplit.repeats.length > 0 && (
+        <BriefList
+          title={`リピーター出発（${departureSplit.repeats.length}）`}
+          rows={departureSplit.repeats}
+          emptyMessage=""
+          emphasizeRepeats
+        />
+      )}
       <BriefList
-        title={`出発（${brief.departures.length}）`}
-        rows={brief.departures}
+        title={
+          departureSplit.repeats.length > 0
+            ? `その他の出発（${departureSplit.others.length}）`
+            : `出発（${brief.departures.length}）`
+        }
+        rows={departureSplit.others}
         emptyMessage="本日の出発はありません。"
       />
       {brief.arrivals.length === 0 && brief.departures.length === 0 && (

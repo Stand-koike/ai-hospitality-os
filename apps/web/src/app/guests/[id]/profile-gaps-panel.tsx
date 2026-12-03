@@ -21,6 +21,7 @@ type Props = {
     createdBy?: string | null;
     recordedAt?: string;
   }[];
+  recordedPresetKeys?: string[];
 };
 
 const ALL_CATEGORIES = MOMENT_CATEGORIES;
@@ -31,8 +32,13 @@ export function ProfileGapsPanel({
   relatedReservationId,
   safetyLines,
   latestByCategory,
+  recordedPresetKeys = [],
 }: Props) {
-  const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
+  const captureCategories = [...ALL_CATEGORIES].sort((a, b) => {
+    if (a.id === "caution") return -1;
+    if (b.id === "caution") return 1;
+    return 0;
+  });
 
   const nonCareLatest = latestByCategory.filter(
     (m) =>
@@ -53,7 +59,7 @@ export function ProfileGapsPanel({
 
       {!gaps.isNewGuest && nonCareLatest.length === 0 && (
         <p className="mt-2 text-sm text-zinc-600">
-          気づきをカテゴリ付きで残すと、準備リストと前回までの記録に反映されます。
+          気づきをカテゴリ付きで残すと、お客様のナレッジと滞在の記録に残ります。
         </p>
       )}
       {gaps.isNewGuest && gaps.profileGapCount > 0 && (
@@ -66,6 +72,7 @@ export function ProfileGapsPanel({
         guestId={guestId}
         categories={captureCategories}
         relatedReservationId={relatedReservationId}
+        recordedPresetKeys={recordedPresetKeys}
       />
     </section>
   );
