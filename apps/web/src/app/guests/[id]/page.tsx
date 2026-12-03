@@ -8,17 +8,15 @@ import { latestMomentsByCategory } from "@/lib/repositories/moments";
 import { getCapturePromptForReservation } from "@/lib/repositories/capture-prompts";
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
-import { AiSummarySection } from "./ai-summary-section";
+import { PriorRecordsSection } from "./prior-records-section";
 import { ProfileGapsPanel } from "./profile-gaps-panel";
 import { CapturePromptBanner } from "./capture-prompt-banner";
 import { CheckInCompleteButton } from "./check-in-complete-button";
 import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionForm } from "./party-composition-form";
 import { getPartyByReservationId } from "@/lib/repositories/party";
-import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { getGuestById } from "@/lib/repositories/guests";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
-import { HandoffPanel } from "./handoff-panel";
 import { GuestClientShell } from "./guest-client-shell";
 import { UnlinkReservationButton } from "./unlink-reservation-button";
 import {
@@ -141,20 +139,6 @@ export default async function GuestDetailPage({ params }: Props) {
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
 
-      <HandoffPanel
-        guestId={id}
-        reservationId={current?.id ?? null}
-        initialNotes={listHandoffForGuest(id).map((n) => ({
-          id: n.id,
-          body: n.body,
-          priority: n.priority,
-          createdBy: n.createdBy,
-          recordedAt: n.recordedAt,
-          acknowledgedAt: n.acknowledgedAt,
-          acknowledgedBy: n.acknowledgedBy,
-        }))}
-      />
-
       <RepeatPrepSection
         guestId={id}
         reservationId={current?.id ?? null}
@@ -240,7 +224,7 @@ export default async function GuestDetailPage({ params }: Props) {
         )}
       </section>
 
-      <AiSummarySection guestId={id} />
+      <PriorRecordsSection guestId={id} />
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">記録の時系列（直近）</h2>

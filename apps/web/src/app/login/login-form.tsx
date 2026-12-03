@@ -34,7 +34,7 @@ export function LoginForm() {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <label className="text-sm">
-        <span className="text-zinc-600">表示名（申し送り・記録に使用）</span>
+        <span className="text-zinc-600">表示名（記録の記入者）</span>
         <input
           type="text"
           autoComplete="name"

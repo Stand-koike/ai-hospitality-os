@@ -13,7 +13,6 @@ import {
   type RecognitionBriefMetrics,
 } from "@/lib/recognition/brief-metrics";
 import { listPendingRepeatMatchesForBrief, type PendingRepeatMatchBriefRow } from "@/lib/repositories/repeat-match";
-import { buildHandoffAlerts, type HandoffAlertRow } from "./handoff-alerts";
 import { listInHouseReservations } from "./in-house";
 import { refreshCompletedStays } from "./stay-status";
 import { getFacilityToday } from "./timezone";
@@ -45,7 +44,6 @@ export type TodaysBrief = {
   arrivals: BriefRow[];
   departures: BriefRow[];
   inHouseCount: number;
-  pendingHandoffs: HandoffAlertRow[];
   recognitionMetrics: RecognitionBriefMetrics;
   pendingRepeatMatches: PendingRepeatMatchBriefRow[];
   /** 食べられない・避けたいものが1件もない紐付け済みお客様 */
@@ -153,7 +151,6 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     arrivals,
     departures,
     inHouseCount: inHouseGroups,
-    pendingHandoffs: buildHandoffAlerts(),
     recognitionMetrics: buildRecognitionBriefMetrics(today),
     pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),
     avoidUnconfirmedNames,

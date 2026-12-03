@@ -60,7 +60,7 @@ npm run dev             # http://localhost:3000 → /login
 npm run verify:all      # foundation · import · resolution · recognition · simple
 ```
 
-**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`, `STAFF_ADMIN_NAMES`（食べられないものの削除は管理者のみ）。AI は任意（`AI_PROVIDER=stub` で API キー不要）。**後回し**: 個人 PIN、APPI、再訪ナッジ、月次メトリクス、音声入力。詳細は [apps/web/README.md](apps/web/README.md)。
+**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`, `STAFF_ADMIN_NAMES`（食べられないものの削除は管理者のみ）。外部 AI API は使いません。**後回し**: 個人 PIN、APPI、再訪ナッジ、月次メトリクス、音声入力。詳細は [apps/web/README.md](apps/web/README.md)。
 
 ## ライセンス
 

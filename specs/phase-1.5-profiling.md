@@ -3,7 +3,7 @@
 **ステータス**: **v0.1 確定**（Batch α 実装中）  
 **バージョン**: v0.1  
 **前提**: [phase-1-implementation.md](./phase-1-implementation.md) · [phase-1-exit-criteria.md](./phase-1-exit-criteria.md) · [docs/02](../docs/02_PRODUCT_DEFINITION.md)〜[05](../docs/05_UI_UX.md) · [ADR: 構造化ファクトと Timeline](../decision-log/20261201-structured-facts-vs-timeline.md)  
-**後続**: Batch β（リピート準備ブリーフ・同行メタ・出典付き AI）— 本仕様 §10 で入力とする
+**後続**: Batch β（リピート準備ブリーフ・同行メタ）— §9 の obsolete 節を除き本仕様で入力とする
 
 ---
 
@@ -12,7 +12,7 @@
 | 項目 | 内容 |
 |------|------|
 | **主目的** | **リピーター**にワンランク上のもてなしを可能にする **ゲスト・プロファイリングの土台**を置く。**新規**では、現場が **細かい気づきを 30 秒以内に残し、残したいと感じる** 行動を起こせるようにする |
-| **差別化の線引き** | アレルギー・申し送り・予約メモの可視化は **テーブルステークス**（Phase 1 の Brief メモ表示等）。藍 ai の差別化は **人に紐づく構造化ファクト（Guest Moment）の蓄積**と、それに基づく将来のリピート準備・AI（Batch β） |
+| **差別化の線引き** | アレルギー・予約メモの可視化は **テーブルステークス**。差別化は **人に紐づく構造化ファクト（Guest Moment）の蓄積**と **決定的な「前回までの記録」表示**（外部 AI・申し送り機能は採用しない） |
 | **行動ループ（拡張）** | 理解 → 接客 → **気づきをカテゴリ付きで残す** → 共有 → 次の接客。**自由メモ（Timeline）** は残し、**構造化 Moment** と併用する |
 
 ---
@@ -252,9 +252,11 @@ gaps = targetCategories - recordedCategories
 
 ---
 
-## 9. Batch β — Repeat Prep・同行・出典付き AI（v0.1）
+## 9. Batch β — Repeat Prep・同行（v0.1）
 
-**目的**: リピーター向け **到着前準備**と、蓄積 **≥3 Moment** のときだけの **出典付き AI 提案**。
+**目的**: リピーター向け **到着前準備**と同行メタの記録。
+
+> **obsolete（2026-12）**: §9.3 出典付き AI・§9.9–9.10 申し送り／既読は **実装しない**。コードベースから削除済み。
 
 ### 9.1 リピート準備ブリーフ
 
@@ -269,12 +271,9 @@ gaps = targetCategories - recordedCategories
 - **API**: `GET/PUT /api/reservations/:id/party`。
 - **UI**: Guest Summary で今回予約向け編集フォーム。準備ブリーフに **過去の同行** をリスト表示。
 
-### 9.3 出典付き AI 提案（F10 含む）
+### 9.3 出典付き AI 提案（F10 含む）— **obsolete**
 
-- **ゲート**: `guest_moments` 件数 **≥ 3** のときのみ `suggestions[]` を返す。
-- **各提案**: 本文 + `citations[]`（`sourceKind`, `sourceId`, `occurredAt`, `excerpt`）。**スタブも同一形状**。
-- **薄いとき**: 長いスタブ要約は出さず、固定の短い案内のみ（F10）。
-- **季節**: 下田・CI 月からルールベースラベル（提案文は必ず少なくとも 1 Moment を引用）。
+廃止。Moment は **前回までの記録**（決定的一覧）としてのみ表示する。
 
 ### 9.4 Acceptance（β）
 
@@ -282,9 +281,8 @@ gaps = targetCategories - recordedCategories
 |----|------|
 | B1 | リピート Guest の `repeat-prep` に優先カテゴリ Moment と直前滞在日が含まれる |
 | B2 | `PUT party` 後、準備ブリーフの「過去同行」に反映 |
-| B3 | Moment &lt; 3 で citations 付き提案なし・薄い案内あり |
-| B4 | Moment ≥ 3 で各提案に citation ≥1 |
-| B5 | `verify:beta` が B1–B4 をカバー |
+| B3–B4 | **obsolete**（AI 提案廃止） |
+| B5 | `verify:beta` が B1–B2 をカバー |
 
 ## 9.5 Batch γ-1（確定 2026-12-02）
 
@@ -303,7 +301,7 @@ gaps = targetCategories - recordedCategories
 ### 9.7 Batch γ-3 — 季節ルール（下田・伊豆）
 
 - `seasonal-rules.ts`（月ベース・決定論）
-- リピート準備・AI 提案で `seasonal_rule` 引用
+- リピート準備で季節ラベル（決定論）
 - `verify:gamma3`
 
 ### 9.8 Batch γ-4 — モバイルキャプチャ
@@ -311,26 +309,13 @@ gaps = targetCategories - recordedCategories
 - ルート `/guests/:id/capture`、Brief から「クイック記録」
 - `verify:gamma4`
 
-### 9.9 シフト申し送り（Handoff）
+### 9.9 シフト申し送り（Handoff）— **obsolete**
 
-| 項目 | 決定 |
-|------|------|
-| ログイン表示名 | PIN に加え **スタッフ表示名** をセッションに保持（Moment / Timeline / 申し送りの `created_by`） |
-| 申し送り | `handoff_notes` — **要対応** / **参考**、記録者・時刻、**確認しました**（`acknowledged_by` / `acknowledged_at`） |
-| Brief | 未確認の **要対応** 申し送りを一覧（館内滞在組数の表示） |
-| Guest Summary | 「シフト申し送り」パネル（作成・確認） |
-| Verify | `verify:handoff` · 下田パイロット seed（`scripts/lib/seed-shimoda-pilot.ts`） |
+廃止。情報共有は **お客様ページと前回までの記録の閲覧**で代替する。スタッフ表示名は **記録の `created_by`** のみに使用。
 
-### 9.10 申し送り Phase 2（館内一覧・既読）
+### 9.10 申し送り Phase 2（館内一覧・既読）— **obsolete**
 
-| 領域 | 仕様 |
-|------|------|
-| DB | `staff_profiles`（`first_login_at`）· `staff_read_marks`（表示名 × handoff/moment × id） |
-| 既読 | 他担当の記録で、初回ログイン**以降**に作成されたもののみ未読。個別「既読にする」・「すべて既読」。**確認しました** は要対応の運用確認（同時に既読扱い） |
-| 未読 UI | `/unread` — 要対応を上に表示。Brief に未読件数（0 ならリンク非表示） |
-| 館内一覧 | `/in-house` — 軽量：要対応件数・アレルギーフラグ・「確認しました」のみ（申し送り入力は Summary へ） |
-| シフト | **なし**（開始/終了/サマリーは実装しない） |
-| Verify | `verify:handoff2` |
+`handoff_notes` / `staff_read_marks` / `staff_profiles` / `/unread` は削除済み（migration `0001_drop_handoff_and_read`）。
 
 ---
 
@@ -345,7 +330,7 @@ gaps = targetCategories - recordedCategories
 | M5 | Timeline API が staff_note と guest_moment を **時系列マージ**して返す |
 | M6 | `after_check_in` プロンプトが CI 当日に **pending** となり、完了 or dismiss で `status` が更新される |
 | M7 | 既存 `verify:all` が **壊れない**（回帰）。`verify:profiling` が M1–M6 をカバー |
-| M8 | AI 要約は **既存挙動を維持**（Moment を入力に含めるのは Batch β） |
+| M8 | **obsolete** — 外部 AI 要約は採用しない |
 
 ---
 
@@ -354,9 +339,7 @@ gaps = targetCategories - recordedCategories
 | スクリプト | 内容 |
 |------------|------|
 | `npm run verify:profiling` | 専用 DB で Guest 作成 → Moment CRUD → gaps 断言 → capture_prompt 遷移 → timeline マージ件数 |
-| `npm run verify:handoff` | 下田 seed → Brief 要対応申し送り → ack → リピート準備・記録者 |
-| `npm run verify:handoff2` | 既読 · 初回ログイン境界 · 館内一覧 |
-| CI | `verify:all`（handoff + handoff2 含む） |
+| CI | `verify:all`（handoff 系は含めない） |
 
 **手動（パイロット前）**
 

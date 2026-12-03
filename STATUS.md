@@ -13,8 +13,8 @@
 |----------|------|------|
 | **Phase 0** プロダクト定義 | **完了** | `docs/`（01〜09）・`decision-log/` |
 | **Phase 1** 仕様 | **完了（Ready）** | `specs/phase-1-implementation.md` §15 · `phase-1-exit-criteria.md` |
-| **Phase 1.5** Batch β | **実装済（PR 待ち）** | リピート準備・同行・出典付き AI · `verify:beta` |
-| **Phase 1** 実装（`apps/web`） | **Step 8 完了**（PR #4: UX F1–F5 はマージ待ち） | Brief〜Timeline + 共有 PIN 認証 + AI 参考要約 |
+| **Phase 1.5** Batch β | **実装済** | リピート準備・同行 · `verify:beta` |
+| **Phase 1** 実装（`apps/web`） | **Step 8 完了** | Brief〜Timeline + 共有 PIN 認証 + 前回までの記録（決定的表示） |
 | **CI** | **あり** | `.github/workflows/ci.yml`（lint · build · verify） |
 | パイロット施設 | 未決定 | 7 室・1 施設（名称・地域・OTA は未決） |
 
@@ -46,7 +46,7 @@ ai-hospitality-os/
 1. **PO 確認**: [specs/phase-1.5-profiling.md](specs/phase-1.5-profiling.md) のファクトカテゴリ・Open Questions
 2. **Batch α 実装**: Guest Moment + クイックキャプチャ + ナッジ + CI 後プロンプト（Phase 1.5 仕様承認後）
 3. **Step 9**: Paper Output（Brief から印刷）
-4. 本番 `STAFF_ACCESS_PIN` / `AUTH_SESSION_SECRET` / （任意）`OPENAI_API_KEY`
+4. 本番 `STAFF_ACCESS_PIN` / `AUTH_SESSION_SECRET` / `STAFF_ADMIN_NAMES`
 5. パイロット施設決定
 6. 出口条件の最終確認: [specs/phase-1-exit-criteria.md](specs/phase-1-exit-criteria.md)
 

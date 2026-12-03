@@ -3,7 +3,6 @@ import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
 prepareIsolatedVerifyDb("gamma3");
 
 import { closeDb } from "../src/db/client";
-import { generateCitedSuggestions } from "../src/lib/ai/cited-suggestions";
 import { getSeasonalContext } from "../src/lib/profiling/seasonal-rules";
 import { getFacilityToday } from "../src/lib/brief/timezone";
 import { importCanonicalRows } from "../src/lib/import/run-import";
@@ -11,6 +10,7 @@ import { validateCanonicalFields } from "../src/lib/import/validate";
 import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import { createGuestMoment } from "../src/lib/repositories/moments";
+import { buildPriorGuestRecords } from "../src/lib/guests/prior-records";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);
@@ -22,7 +22,6 @@ function addDays(iso: string, days: number): string {
 }
 
 function main() {
-  process.env.AI_PROVIDER = "stub";
   const today = getFacilityToday();
   const ctx = getSeasonalContext(today);
   assert(ctx.rules.length >= 1, "rules");
@@ -50,15 +49,11 @@ function main() {
     createGuestMoment({ guestId, categoryId: cat, summary: `g3 ${cat}` });
   }
 
-  generateCitedSuggestions(guestId).then((r) => {
-    assert(r.eligible, "eligible");
-    const seasonSug = r.suggestions.find((s) =>
-      s.citations.some((c) => c.sourceKind === "seasonal_rule"),
-    );
-    assert(!!seasonSug, "seasonal citation");
-    console.log("verify-gamma3: ok");
-    closeDb();
-  });
+  const prior = buildPriorGuestRecords(guestId);
+  assert(prior.citations.length >= 3, "prior lists moments");
+
+  console.log("verify-gamma3: ok");
+  closeDb();
 }
 
 main();

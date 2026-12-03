@@ -208,52 +208,6 @@ export const capturePromptState = sqliteTable(
   ],
 );
 
-export const handoffPriorities = ["action_required", "info"] as const;
-export type HandoffPriority = (typeof handoffPriorities)[number];
-
-export const readItemKinds = ["handoff", "moment"] as const;
-export type ReadItemKind = (typeof readItemKinds)[number];
-
-export const staffProfiles = sqliteTable("staff_profiles", {
-  staffName: text("staff_name").primaryKey(),
-  firstLoginAt: text("first_login_at").notNull(),
-  updatedAt: text("updated_at").notNull(),
-});
-
-export const staffReadMarks = sqliteTable(
-  "staff_read_marks",
-  {
-    staffName: text("staff_name").notNull(),
-    itemKind: text("item_kind").notNull().$type<ReadItemKind>(),
-    itemId: text("item_id").notNull(),
-    readAt: text("read_at").notNull(),
-  },
-  (t) => [
-    index("staff_read_marks_staff_idx").on(t.staffName),
-  ],
-);
-
-export const handoffNotes = sqliteTable(
-  "handoff_notes",
-  {
-    id: text("id").primaryKey(),
-    guestId: text("guest_id")
-      .notNull()
-      .references(() => guests.id),
-    reservationId: text("reservation_id").references(() => reservations.id),
-    body: text("body").notNull(),
-    priority: text("priority").notNull().$type<HandoffPriority>(),
-    createdBy: text("created_by").notNull(),
-    recordedAt: text("recorded_at").notNull(),
-    acknowledgedAt: text("acknowledged_at"),
-    acknowledgedBy: text("acknowledged_by"),
-  },
-  (t) => [
-    index("handoff_guest_idx").on(t.guestId),
-    index("handoff_pending_idx").on(t.priority, t.acknowledgedAt),
-  ],
-);
-
 export const timelineEntries = sqliteTable(
   "timeline_entries",
   {

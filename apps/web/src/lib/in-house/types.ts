@@ -1,15 +1,15 @@
-import type { HandoffPriority } from "@/db/schema";
-
 export type InHouseSection = "in_house" | "arriving_today" | "departing_today";
 
-export type InHouseHandoffSnippet = {
-  id: string;
-  body: string;
-  priority: HandoffPriority;
-  createdBy: string;
-  recordedAt: string;
-  acknowledgedAt: string | null;
-};
+export function sectionTitle(section: InHouseSection): string {
+  switch (section) {
+    case "in_house":
+      return "館内";
+    case "arriving_today":
+      return "本日到着";
+    case "departing_today":
+      return "本日出発";
+  }
+}
 
 export type InHouseGuestRow = {
   section: InHouseSection;
@@ -22,23 +22,9 @@ export type InHouseGuestRow = {
   hasSafetyFlag: boolean;
   safetyHint: string | null;
   safetyLines: string[];
-  unackedActionCount: number;
-  openInfoCount: number;
-  handoffs: InHouseHandoffSnippet[];
 };
 
 export type InHouseBoard = {
   date: string;
   rows: InHouseGuestRow[];
 };
-
-export function sectionTitle(section: InHouseSection): string {
-  switch (section) {
-    case "in_house":
-      return "館内滞在";
-    case "arriving_today":
-      return "本日到着";
-    case "departing_today":
-      return "本日出発";
-  }
-}

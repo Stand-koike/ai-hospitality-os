@@ -4,7 +4,6 @@ import { hasSafetyKeyword } from "@/lib/brief/safety-notes";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { listInHouseReservations } from "@/lib/brief/in-house";
 import { getGuestById } from "@/lib/repositories/guests";
-import { listHandoffForGuestIds } from "@/lib/repositories/handoff";
 import { listReservations } from "@/lib/repositories/reservations";
 import type { InHouseBoard, InHouseGuestRow, InHouseSection } from "./types";
 
@@ -86,24 +85,7 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
     }
   }
 
-  const guestIds = [...new Set(entries.map((e) => e.guestId))];
-  const handoffMap = listHandoffForGuestIds(guestIds);
-
   const rows: InHouseGuestRow[] = entries.map((e) => {
-    const handoffs = (handoffMap.get(e.guestId) ?? []).map((n) => ({
-      id: n.id,
-      body: n.body,
-      priority: n.priority,
-      createdBy: n.createdBy,
-      recordedAt: n.recordedAt,
-      acknowledgedAt: n.acknowledgedAt,
-    }));
-    const unackedActionCount = handoffs.filter(
-      (n) => n.priority === "action_required" && !n.acknowledgedAt,
-    ).length;
-    const openInfoCount = handoffs.filter(
-      (n) => n.priority === "info" && !n.acknowledgedAt,
-    ).length;
     const safety = safetyFromGuest(e.guestId, e.notes);
     return {
       section: e.section,
@@ -116,9 +98,6 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
       hasSafetyFlag: safety.flag,
       safetyHint: safety.hint,
       safetyLines: safety.lines,
-      unackedActionCount,
-      openInfoCount,
-      handoffs,
     };
   });
 

@@ -17,7 +17,9 @@ export function MobileQuickCapture({
   categories,
 }: Props) {
   const router = useRouter();
-  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [categoryId, setCategoryId] = useState<string | null>(
+    categories[0]?.id ?? null,
+  );
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -51,23 +53,22 @@ export function MobileQuickCapture({
         ? `保存しました（${formatFacilityDateTime(at)}）`
         : "保存しました",
     );
-    setCategoryId(null);
     router.refresh();
   }
 
   return (
     <div className="mt-6 space-y-4">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         {categories.map((c) => (
           <button
             key={c.id}
             type="button"
             disabled={loading}
-            onClick={() => setCategoryId(c.id === categoryId ? null : c.id)}
-            className={`min-h-14 rounded-xl px-3 py-3 text-left text-base font-medium touch-manipulation ${
+            onClick={() => setCategoryId(c.id)}
+            className={`min-h-12 rounded-md border px-3 py-2 text-left text-sm font-medium touch-manipulation ${
               categoryId === c.id
-                ? "bg-zinc-900 text-white"
-                : "border-2 border-zinc-300 bg-white text-zinc-900"
+                ? "border-zinc-900 bg-zinc-900 text-white"
+                : "border-zinc-300 bg-white text-zinc-900"
             }`}
           >
             {c.label}
@@ -83,7 +84,7 @@ export function MobileQuickCapture({
               type="button"
               disabled={loading}
               onClick={() => save(p.summary, p.key)}
-              className="w-full min-h-14 touch-manipulation rounded-xl border-2 border-violet-300 bg-violet-50 px-4 py-3 text-left text-base text-violet-950"
+              className="w-full min-h-12 touch-manipulation rounded-md border border-zinc-300 bg-white px-4 py-3 text-left text-base text-zinc-900"
             >
               {p.summary}
             </button>
@@ -92,7 +93,7 @@ export function MobileQuickCapture({
       )}
 
       {message && (
-        <p className="text-center text-sm font-medium text-emerald-800">{message}</p>
+        <p className="text-center text-sm text-zinc-700">{message}</p>
       )}
     </div>
   );

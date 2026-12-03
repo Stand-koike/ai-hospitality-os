@@ -14,7 +14,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: file:./data/ci.db
-      AI_PROVIDER: stub
       STAFF_ACCESS_PIN: ci-test-pin
       AUTH_SESSION_SECRET: ci-github-actions-secret-32chars
     steps:
