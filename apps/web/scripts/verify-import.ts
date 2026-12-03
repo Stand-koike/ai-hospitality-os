@@ -1,5 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("import");
+
 import { closeDb } from "../src/db/client";
 import { importCsvText } from "../src/lib/import/import-csv";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
@@ -45,6 +49,18 @@ function main() {
   );
   if ("error" in bad) throw new Error(bad.error);
   if (bad.failed !== 1) throw new Error("expected contact validation failure");
+
+  const prevProfile = process.env.IMPORT_CSV_PROFILE;
+  process.env.IMPORT_CSV_PROFILE = "neppan";
+  const neppanCsv = [
+    "予約番号,宿泊者名,チェックイン,チェックアウト,メール,電話",
+    `NP-${Date.now()},ねっぱん 太郎,2026-11-05,2026-11-06,neppan@example.com,090-1234-5678`,
+  ].join("\n");
+  const neppan = importCsvText(neppanCsv, "csv_import");
+  if ("error" in neppan) throw new Error(neppan.error);
+  if (neppan.created !== 1) throw new Error("neppan import failed");
+  if (prevProfile === undefined) delete process.env.IMPORT_CSV_PROFILE;
+  else process.env.IMPORT_CSV_PROFILE = prevProfile;
 
   console.log("verify-import: ok");
   closeDb();

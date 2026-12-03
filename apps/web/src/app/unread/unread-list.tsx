@@ -36,7 +36,7 @@ export function UnreadList({ items }: Props) {
           className="rounded bg-zinc-800 px-3 py-1 text-xs text-white"
           onClick={markAll}
         >
-          すべて既読
+          すべて読んだ
         </button>
       )}
     </div>
@@ -58,7 +58,7 @@ export function UnreadList({ items }: Props) {
                   ? item.priority === "action_required"
                     ? "要対応"
                     : "申し送り"
-                  : "Moment"}
+                  : "記録"}
               </span>
               <Link
                 href={`/guests/${item.guestId}`}
@@ -78,7 +78,7 @@ export function UnreadList({ items }: Props) {
               className="mt-2 text-xs font-medium text-zinc-700 underline"
               onClick={() => markOne(item.kind, item.id)}
             >
-              既読にする
+              読んだ
             </button>
           </li>
         ))}

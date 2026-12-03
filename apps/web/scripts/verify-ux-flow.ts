@@ -1,3 +1,9 @@
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("ux-flow");
+process.env.AUTH_SESSION_SECRET =
+  process.env.AUTH_SESSION_SECRET ?? "verify-test-secret-key-32chars";
+
 import { closeDb } from "../src/db/client";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { hasSafetyKeyword } from "../src/lib/brief/safety-notes";
@@ -8,7 +14,8 @@ import { parseFlexibleDate } from "../src/lib/import/parse-date";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { manualToCanonicalRow } from "../src/lib/import/manual-to-canonical";
 import { findSimilarNameWarnings } from "../src/lib/resolution/name-warnings";
-import { resolveToExistingGuest, resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./lib/verify-link";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 
 function assert(cond: boolean, msg: string) {
@@ -95,7 +102,7 @@ function main() {
     "manual",
   );
   const y2 = getReservationByExternalId(extY2)!;
-  resolveToExistingGuest(y2.id, yid);
+  verifyStaffLink(y2.id, yid);
   assert(isReturningGuest(yid), "yamada repeat");
 
   const extS1 = `UX-S1-${Date.now()}`;

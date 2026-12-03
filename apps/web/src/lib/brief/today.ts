@@ -4,7 +4,15 @@ import { listReservations } from "@/lib/repositories/reservations";
 import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
+import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
+import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
 import { hasSafetyKeyword } from "./safety-notes";
+import {
+  buildRecognitionBriefMetrics,
+  type RecognitionBriefMetrics,
+} from "@/lib/recognition/brief-metrics";
+import { listPendingRepeatMatchesForBrief, type PendingRepeatMatchBriefRow } from "@/lib/repositories/repeat-match";
 import { buildHandoffAlerts, type HandoffAlertRow } from "./handoff-alerts";
 import { listInHouseReservations } from "./in-house";
 import { refreshCompletedStays } from "./stay-status";
@@ -15,6 +23,7 @@ type Reservation = typeof reservations.$inferSelect;
 export type BriefRow = {
   reservationId: string;
   displayName: string;
+  proxyLine: string | null;
   checkInDate: string;
   checkOutDate: string;
   roomLabel: string | null;
@@ -27,6 +36,7 @@ export type BriefRow = {
   profileGapCount: number;
   repeatPrepAvailable: boolean;
   primaryHref: string;
+  safetyLines: string[];
 };
 
 export type TodaysBrief = {
@@ -36,12 +46,21 @@ export type TodaysBrief = {
   departures: BriefRow[];
   inHouseCount: number;
   pendingHandoffs: HandoffAlertRow[];
+  recognitionMetrics: RecognitionBriefMetrics;
+  pendingRepeatMatches: PendingRepeatMatchBriefRow[];
+  /** 食べられない・避けたいものが1件もない紐付け済みお客様 */
+  avoidUnconfirmedNames: string[];
+  avoidUnconfirmedLine: string | null;
 };
 
 function toBriefRow(r: Reservation): BriefRow {
   const linked = r.guestResolutionStatus === "linked" && r.guestId;
   const guest = linked ? getGuestById(r.guestId!) : null;
-  const displayName = guest?.displayName ?? r.bookerName;
+  const arrival =
+    linked && guest
+      ? arrivalDisplayForReservation(r)
+      : { callName: r.bookerName, proxyLine: null };
+  const displayName = arrival.callName;
   const guestId = linked ? r.guestId : null;
   const isRepeat = guestId ? isReturningGuest(guestId) : false;
   const profileGapCount =
@@ -53,6 +72,7 @@ function toBriefRow(r: Reservation): BriefRow {
   return {
     reservationId: r.id,
     displayName,
+    proxyLine: linked && guest ? arrival.proxyLine : null,
     checkInDate: r.checkInDate,
     checkOutDate: r.checkOutDate,
     roomLabel: r.roomLabel,
@@ -65,7 +85,20 @@ function toBriefRow(r: Reservation): BriefRow {
     profileGapCount,
     repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
+    safetyLines: guestId ? buildConsolidatedSafetyLines(guestId) : [],
   };
+}
+
+function linkedGuestIdsForDay(
+  all: Reservation[],
+  today: string,
+  inHouse: Reservation[],
+): string[] {
+  const ids = new Set<string>();
+  for (const r of [...all.filter((x) => x.checkInDate === today), ...all.filter((x) => x.checkOutDate === today), ...inHouse]) {
+    if (r.guestResolutionStatus === "linked" && r.guestId) ids.add(r.guestId);
+  }
+  return [...ids];
 }
 
 function sortByName(rows: BriefRow[]): BriefRow[] {
@@ -74,12 +107,22 @@ function sortByName(rows: BriefRow[]): BriefRow[] {
   );
 }
 
+function dedupeArrivalGroups(rows: BriefRow[]): BriefRow[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => {
+    const key = r.guestId ?? r.reservationId;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
   refreshCompletedStays(today);
 
   const all = listReservations();
-  const arrivals = sortByName(
-    all.filter((r) => r.checkInDate === today).map(toBriefRow),
+  const arrivals = dedupeArrivalGroups(
+    sortByName(all.filter((r) => r.checkInDate === today).map(toBriefRow)),
   );
   const departures = sortByName(
     all.filter((r) => r.checkOutDate === today).map(toBriefRow),
@@ -89,13 +132,31 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
   ).length;
 
   const inHouse = listInHouseReservations(today);
+  const inHouseGroups = new Set(
+    inHouse.map((r) => r.guestId).filter(Boolean),
+  ).size;
+
+  const scopedGuestIds = linkedGuestIdsForDay(all, today, inHouse);
+  const avoidUnconfirmedNames = scopedGuestIds
+    .filter((gid) => listGuestAvoidances(gid).length === 0)
+    .map((gid) => getGuestById(gid)?.displayName ?? "（不明）")
+    .sort((a, b) => a.localeCompare(b, "ja"));
+
+  const avoidUnconfirmedLine =
+    avoidUnconfirmedNames.length > 0
+      ? `食べられない・避けたいもの未確認: ${avoidUnconfirmedNames.length}名（${avoidUnconfirmedNames.join("、")}）`
+      : null;
 
   return {
     date: today,
     unresolvedCount,
     arrivals,
     departures,
-    inHouseCount: inHouse.length,
+    inHouseCount: inHouseGroups,
     pendingHandoffs: buildHandoffAlerts(),
+    recognitionMetrics: buildRecognitionBriefMetrics(today),
+    pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),
+    avoidUnconfirmedNames,
+    avoidUnconfirmedLine,
   };
 }

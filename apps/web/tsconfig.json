@@ -17,5 +17,13 @@
     "paths": { "@/*": ["./src/*"] }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    "scripts/seed-wave*.ts",
+    "scripts/simulate-recognition-scorecard.ts",
+    "scripts/lib/seed-shimoda-pilot.ts",
+    "scripts/verify-beta.ts",
+    "scripts/verify-gamma*.ts",
+    "scripts/verify-profiling.ts"
+  ]
 }

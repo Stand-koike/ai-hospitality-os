@@ -84,7 +84,7 @@ export function buildUnreadFeed(staffName: string): UnreadFeedItem[] {
       kind: "handoff",
       id: h.id,
       guestId: h.guestId,
-      guestName: guest?.displayName ?? "Guest",
+      guestName: guest?.displayName ?? "お客様",
       body: h.body,
       priority: h.priority,
       createdBy: h.createdBy,
@@ -94,6 +94,7 @@ export function buildUnreadFeed(staffName: string): UnreadFeedItem[] {
   }
 
   for (const m of moments) {
+    if (m.visibility !== "normal") continue;
     if (
       !isContentUnread({
         staffName: staff,
@@ -110,7 +111,7 @@ export function buildUnreadFeed(staffName: string): UnreadFeedItem[] {
       kind: "moment",
       id: m.id,
       guestId: m.guestId,
-      guestName: guest?.displayName ?? "Guest",
+      guestName: guest?.displayName ?? "お客様",
       summary: m.summary,
       categoryId: m.categoryId,
       createdBy: m.createdBy ?? "スタッフ",

@@ -9,8 +9,10 @@ import { nowIso } from "@/lib/time";
 
 export type StaffProfile = typeof staffProfiles.$inferSelect;
 
+import { normalizeStaffDisplayName } from "@/lib/auth/staff-name-normalize";
+
 export function normalizeStaffName(staffName: string): string {
-  const n = staffName.trim();
+  const n = normalizeStaffDisplayName(staffName);
   if (!n) throw new Error("staff name required");
   return n;
 }

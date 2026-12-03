@@ -9,7 +9,7 @@ export default function ImportPage() {
     <main className="mx-auto flex max-w-3xl flex-col gap-8 px-6 py-10">
       <header>
         <Link href="/" className="text-sm text-blue-700 underline">
-          ← Today&apos;s Brief
+          ← 今日のブリーフ
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight">
           予約の取り込み

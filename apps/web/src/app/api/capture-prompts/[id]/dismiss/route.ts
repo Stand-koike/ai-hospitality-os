@@ -1,3 +1,4 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { getCapturePromptById, updateCapturePromptStatus } from "@/lib/repositories/capture-prompts";
 
 export const dynamic = "force-dynamic";
@@ -5,6 +6,8 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const prompt = getCapturePromptById(id);
   if (!prompt) {

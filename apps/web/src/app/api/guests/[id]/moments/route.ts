@@ -1,8 +1,6 @@
 import type { MomentCategoryId } from "@/db/schema";
-import {
-  getSessionFromCookies,
-  staffLabelFromSession,
-} from "@/lib/auth/request-session";
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
+import { staffLabelFromSession } from "@/lib/auth/request-session";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { isValidCategoryId } from "@/lib/moments/categories";
 import { getGuestById } from "@/lib/repositories/guests";
@@ -17,20 +15,24 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
   const moments = listMomentsForGuest(id);
   return Response.json({ moments });
 }
 
 export async function POST(request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
 
   let body: unknown;
@@ -52,6 +54,8 @@ export async function POST(request: Request, { params }: Props) {
     typeof o.relatedReservationId === "string"
       ? o.relatedReservationId
       : undefined;
+  const subjectWho =
+    typeof o.subjectWho === "string" ? o.subjectWho.trim() : undefined;
 
   if (!isValidCategoryId(categoryId)) {
     return Response.json({ error: "カテゴリが不正です" }, { status: 400 });
@@ -61,7 +65,6 @@ export async function POST(request: Request, { params }: Props) {
   }
 
   try {
-    const session = await getSessionFromCookies();
     const moment = createGuestMoment({
       guestId: id,
       categoryId: categoryId as MomentCategoryId,
@@ -69,7 +72,8 @@ export async function POST(request: Request, { params }: Props) {
       detail: detail || null,
       presetKey: presetKey ?? null,
       relatedReservationId: relatedReservationId ?? null,
-      createdBy: staffLabelFromSession(session),
+      createdBy: staffLabelFromSession(auth.session),
+      subjectWho: subjectWho ?? null,
     });
 
     const today = getFacilityToday();

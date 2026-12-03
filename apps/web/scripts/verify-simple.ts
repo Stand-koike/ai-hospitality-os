@@ -1,0 +1,154 @@
+/**
+ * Simplified pilot invariants: avoid model, brief safety, admin delete, AI summary, prep order.
+ */
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("simple");
+if (!process.env.AUTH_SESSION_SECRET) {
+  process.env.AUTH_SESSION_SECRET = "verify-test-secret-key-32chars";
+}
+process.env.STAFF_ADMIN_NAMES = "admin-user";
+process.env.AI_PROVIDER = "stub";
+
+import { closeDb, getDb } from "../src/db/client";
+import { createGuest } from "../src/lib/repositories/guests";
+import {
+  addGuestAvoidance,
+  buildAvoidSafetyLines,
+  listGuestAvoidances,
+  promoteGuestAvoidanceConfirmed,
+  softDeleteGuestAvoidance,
+} from "../src/lib/repositories/guest-avoid";
+import { buildTodaysBrief } from "../src/lib/brief/today";
+import { buildConsolidatedSafetyLines } from "../src/lib/guests/safety-display";
+import { guestAvoidAudit } from "../src/db/schema";
+import { eq } from "drizzle-orm";
+import {
+  validateAvoidOtherText,
+  validateAvoidSubjectWho,
+} from "../src/lib/avoid/validate-input";
+import { buildDeterministicTodaysSummary } from "../src/lib/ai/todays-guest-summary";
+import { buildShortPrep } from "../src/lib/profiling/prep-short";
+import { createGuestMoment } from "../src/lib/repositories/moments";
+import { importCanonicalRows } from "../src/lib/import/run-import";
+import { getFacilityToday } from "../src/lib/brief/timezone";
+import { listGuests } from "../src/lib/repositories/guests";
+import { DETACHED_GUEST_ID } from "../src/lib/guests/detached-guest";
+import { getReservationByExternalId } from "../src/lib/repositories/reservations";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+
+function assert(cond: unknown, msg: string) {
+  if (!cond) throw new Error(msg);
+}
+
+assert(
+  validateAvoidOtherText("【安全】えび").ok === false,
+  "other text rejects safety marker",
+);
+assert(
+  validateAvoidSubjectWho("お子さま").ok === true,
+  "subject who ok",
+);
+
+const guest = createGuest({ displayName: "簡素 テスト" });
+const row = addGuestAvoidance({
+  guestId: guest.id,
+  itemCode: "soba",
+  recordedBy: "verify",
+  allergyConfirmed: false,
+});
+assert(row.allergyConfirmed === 0, "starts unconfirmed");
+const lines = buildAvoidSafetyLines(guest.id);
+assert(lines.some((l) => l.includes("そば")), "safety line mentions soba");
+const brief = buildTodaysBrief();
+assert(brief.arrivals.length >= 0, "brief builds");
+
+const prepLines = buildConsolidatedSafetyLines(guest.id);
+assert(prepLines.length >= 1, "consolidated safety for prep/brief");
+
+let threw403 = false;
+try {
+  softDeleteGuestAvoidance(row.id, "staff-nonadmin", { guestId: guest.id });
+} catch (e) {
+  assert(e instanceof Error && e.message === "admin_required", "staff delete blocked");
+  threw403 = true;
+}
+assert(threw403, "staff 403 on delete");
+
+promoteGuestAvoidanceConfirmed(row.id, "admin-user", { guestId: guest.id });
+const audits = getDb()
+  .select()
+  .from(guestAvoidAudit)
+  .where(eq(guestAvoidAudit.guestId, guest.id))
+  .all();
+assert(audits.some((a) => a.action === "promote_confirmed"), "promote audited");
+
+assert(listGuestAvoidances(guest.id).some((a) => a.allergyConfirmed === 1), "confirmed row");
+
+const srcRoot = join(__dirname, "../src");
+function walk(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) return walk(p);
+    return p.endsWith(".ts") || p.endsWith(".tsx") ? [p] : [];
+  });
+}
+const forbidden = /registration-hint|memoCaptureHints|guess.*allerg|GUESS_PATTERNS/i;
+for (const file of walk(srcRoot)) {
+  if (file.includes("guest-avoid-section")) continue;
+  const text = readFileSync(file, "utf8");
+  assert(!forbidden.test(text), `no free-text avoid path in ${file}`);
+}
+
+createGuestMoment({
+  guestId: guest.id,
+  categoryId: "memory",
+  summary: "庭の桜が好き",
+  createdBy: "verify",
+});
+const todays = buildDeterministicTodaysSummary(guest.id);
+assert(todays.citations.some((c) => c.categoryLabel === "思い出"), "summary cites display category");
+assert(!/\bebi\b|item_code/i.test(todays.text), "summary text no internal codes");
+assert(todays.source === "deterministic", "stub without key is deterministic");
+assert(!/\bebi\b|komugi|item_code|allergen_code/i.test(todays.text), "summary output no internal codes");
+
+const prep = buildShortPrep(guest.id);
+assert(prep.avoidLine?.includes("食べられない"), "prep order: avoid first");
+assert(prep.todaysSummaryLine.length > 10, "prep includes todays summary");
+
+const today = getFacilityToday();
+const extUnconf = `AVOID-UNCONF-${Date.now()}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: extUnconf,
+      guest_name: "未確認 太郎",
+      check_in: today,
+      check_out: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      email: "unconf@example.com",
+      phone: "090-9999-8888",
+    },
+  ],
+  "manual",
+);
+const resUnconf = getReservationByExternalId(extUnconf);
+assert(resUnconf, "unconf reservation");
+resolveWithNewGuest(resUnconf!.id, { decidedBy: "verify-admin" });
+const brief2 = buildTodaysBrief(today);
+assert(
+  brief2.avoidUnconfirmedLine?.includes("未確認 太郎") ?? false,
+  "brief single line for empty avoid list",
+);
+assert(
+  !brief2.arrivals.some(
+    (a) => a.displayName.includes("未確認") && a.safetyLines.length > 0,
+  ),
+  "no per-row safety when empty",
+);
+
+assert(!listGuests().some((g) => g.id === DETACHED_GUEST_ID), "detached guest hidden from list");
+
+console.log("verify-simple: ok");
+closeDb();

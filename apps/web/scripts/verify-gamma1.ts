@@ -9,10 +9,8 @@ import { formatFacilityDateTime } from "../src/lib/time/format-facility";
 import { getFacilityToday } from "../src/lib/brief/timezone";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
-import {
-  resolveToExistingGuest,
-  resolveWithNewGuest,
-} from "../src/lib/resolution/resolve";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./lib/verify-link";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import { latestMomentsByCategory } from "../src/lib/repositories/moments";
 import { upsertParty } from "../src/lib/repositories/party";
@@ -77,7 +75,7 @@ function main() {
     "manual",
   );
   const res2 = getReservationByExternalId(ext2)!;
-  resolveToExistingGuest(res2.id, guestId);
+  verifyStaffLink(res2.id, guestId);
 
   const prep = buildRepeatPrepBrief(guestId, res2.id);
   assert(prep.lastCompletedCheckIn === addDays(today, -30), "last ci from res");

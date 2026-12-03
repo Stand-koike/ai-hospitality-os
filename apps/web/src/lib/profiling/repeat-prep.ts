@@ -11,15 +11,12 @@ import {
 } from "@/lib/repositories/party";
 import { resolveLastVisitDates } from "@/lib/profiling/last-visit";
 import { getSeasonalContext } from "./seasonal-rules";
-
 const PRIORITY_CATEGORIES: MomentCategoryId[] = [
-  "avoid_dislikes",
-  "food_drink",
-  "companions",
-  "service_style",
-  "room_bedding",
-  "trip_purpose",
-  "conversation_interests",
+  "favorite",
+  "memory",
+  "anniversary",
+  "place",
+  "other",
 ];
 
 export type RepeatPrepMoment = {
@@ -74,7 +71,7 @@ function formatMoments(map: Map<MomentCategoryId, { id: string; summary: string;
       summary: m.summary,
       momentId: m.id,
       occurredAt: m.occurredAt,
-      priority: cat === "avoid_dislikes" || cat === "food_drink",
+      priority: cat === "favorite" || cat === "anniversary",
     };
     if (entry.priority) priority.push(entry);
     else other.push(entry);

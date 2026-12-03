@@ -24,9 +24,10 @@ export function syncCompanionMomentFromParty(
 ) {
   return createGuestMoment({
     guestId,
-    categoryId: "companions",
+    categoryId: "memory",
     summary: partyInputToCompanionSummary(input),
     presetKey: "party_sync",
     relatedReservationId: reservationId,
+    createdOrigin: "link_auto",
   });
 }

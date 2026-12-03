@@ -9,7 +9,6 @@ import { getCapturePromptForReservation } from "@/lib/repositories/capture-promp
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
 import { AiSummarySection } from "./ai-summary-section";
-import { TimelineNoteForm } from "./timeline-note-form";
 import { ProfileGapsPanel } from "./profile-gaps-panel";
 import { CapturePromptBanner } from "./capture-prompt-banner";
 import { CheckInCompleteButton } from "./check-in-complete-button";
@@ -17,17 +16,46 @@ import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionForm } from "./party-composition-form";
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { listHandoffForGuest } from "@/lib/repositories/handoff";
+import { getGuestById } from "@/lib/repositories/guests";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { HandoffPanel } from "./handoff-panel";
+import { GuestClientShell } from "./guest-client-shell";
+import { UnlinkReservationButton } from "./unlink-reservation-button";
+import {
+  guestCallName,
+  proxyBookerLine,
+} from "@/lib/guests/display-name";
+import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
+import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
+import {
+  getSessionFromCookies,
+  staffLabelFromSession,
+} from "@/lib/auth/request-session";
+import { isStaffAdmin } from "@/lib/auth/staff-admin";
+import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
+import { GuestAvoidSection } from "./guest-avoid-section";
 
 export { dynamic };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+};
 
 export default async function GuestDetailPage({ params }: Props) {
   const { id } = await params;
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
+  const guestRow = getGuestById(id);
+  const currentForParty = summary.currentReservation;
+  const partyRow =
+    currentForParty?.id != null
+      ? getPartyByReservationId(currentForParty.id)
+      : null;
+  const partyMemberNames = (partyRow?.memberNames ?? "")
+    .split(/[、,\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const today = getFacilityToday();
   const gaps = buildProfileGaps(id);
@@ -59,18 +87,38 @@ export default async function GuestDetailPage({ params }: Props) {
     }
   }
 
+  const callName = guestCallName(id, current);
+  const proxyLine = proxyBookerLine(current);
+  const profileDisplay = buildGuestProfileDisplay(id);
+  const headerSafety = buildConsolidatedSafetyLines(id);
+  const session = await getSessionFromCookies();
+  const viewerIsAdmin = session
+    ? isStaffAdmin(staffLabelFromSession(session))
+    : false;
+
   return (
+    <>
+      <GuestClientShell />
     <main className="mx-auto max-w-2xl px-6 py-10">
       <Link href="/" className="text-sm text-blue-700 underline">
-        ← Today&apos;s Brief
+        ← 今日のブリーフ
       </Link>
       <Link href="/guests" className="ml-4 text-sm text-blue-700 underline">
-        Guest 一覧
+        お客様一覧
       </Link>
 
       <header className="mt-3">
-        <p className="text-sm font-medium text-zinc-500">Guest Summary</p>
-        <h1 className="text-2xl font-semibold">{summary.displayName}</h1>
+        <p className="text-sm font-medium text-zinc-500">お客様情報</p>
+        <h1 className="text-2xl font-semibold">{callName}</h1>
+        {proxyLine && (
+          <p className="mt-1 text-sm text-zinc-600">{proxyLine}</p>
+        )}
+        {guestRow?.displayName &&
+          guestRow.displayName.trim() !== summary.displayName.trim() && (
+            <p className="mt-1 text-sm text-zinc-600">
+              登録名: {guestRow.displayName}
+            </p>
+          )}
         <Link
           href={`/guests/${id}/capture`}
           className="mt-2 inline-block rounded-lg border border-zinc-400 px-4 py-2 text-sm touch-manipulation"
@@ -80,6 +128,13 @@ export default async function GuestDetailPage({ params }: Props) {
         <p className="mt-1 text-sm text-zinc-600">
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
+        {headerSafety.length > 0 && (
+          <ul className="mt-3 space-y-1 rounded-lg border border-red-200 bg-red-50/80 p-3 text-sm text-red-950">
+            {headerSafety.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
       </header>
 
       {pendingPrompt && (
@@ -113,7 +168,11 @@ export default async function GuestDetailPage({ params }: Props) {
             profileGapCount: gaps.profileGapCount,
             gaps: gaps.gaps,
           }}
-          relatedReservationId={current?.id ?? null}
+          relatedReservationId={relatedReservationIdForCapture(
+            id,
+            current?.id ?? null,
+          )}
+          safetyLines={profileDisplay.safetyLines}
           latestByCategory={latestByCategory}
         />
       </section>
@@ -121,6 +180,7 @@ export default async function GuestDetailPage({ params }: Props) {
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
         {current ? (
+          <>
           <dl className="mt-3 space-y-1 text-sm text-zinc-700">
             <div>
               <dt className="inline text-zinc-500">日程: </dt>
@@ -147,6 +207,8 @@ export default async function GuestDetailPage({ params }: Props) {
               </div>
             )}
           </dl>
+          <UnlinkReservationButton reservationId={current.id} />
+          </>
         ) : (
           <p className="mt-2 text-sm text-zinc-500">紐付け済みの予約がありません。</p>
         )}
@@ -181,7 +243,7 @@ export default async function GuestDetailPage({ params }: Props) {
       <AiSummarySection guestId={id} />
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">Timeline（直近）</h2>
+        <h2 className="font-medium text-zinc-800">記録の時系列（直近）</h2>
         {merged.length === 0 ? (
           <p className="mt-3 text-sm text-zinc-500">まだメモはありません。</p>
         ) : (
@@ -225,14 +287,18 @@ export default async function GuestDetailPage({ params }: Props) {
             href={`/guests/${id}/timeline`}
             className="mt-2 inline-block text-sm text-blue-700 underline"
           >
-            Timeline を開く
+            タイムラインを開く
           </Link>
         )}
-        <TimelineNoteForm
-          guestId={id}
-          relatedReservationId={current?.id ?? null}
-        />
       </section>
+
+      <GuestAvoidSection
+        guestId={id}
+        initialAvoidances={listGuestAvoidances(id)}
+        viewerIsAdmin={viewerIsAdmin}
+        partyMemberNames={partyMemberNames}
+      />
     </main>
+    </>
   );
 }

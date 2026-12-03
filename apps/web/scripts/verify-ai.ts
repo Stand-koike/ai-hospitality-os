@@ -46,7 +46,7 @@ async function main() {
   const result = await generateGuestAiSummary(guestId);
   if (!result.text) throw new Error("empty text");
   if (result.thinFacts !== true) throw new Error("expected F10 thin without moments");
-  if (!result.text.includes("3 件未満")) throw new Error("thin message");
+  if (!result.text.includes("記録が3件未満")) throw new Error("thin message");
 
   console.log("verify-ai: ok");
 }
