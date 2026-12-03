@@ -33,13 +33,34 @@ import {
   staffLabelFromSession,
 } from "@/lib/auth/request-session";
 import { isStaffAdmin } from "@/lib/auth/staff-admin";
+import {
+  hasConfirmedNoAllergies,
+  listGuestAllergies,
+  listPendingAllergyMomentMigrations,
+} from "@/lib/repositories/guest-allergies";
+import { GuestAllergySection } from "./guest-allergy-section";
+import { GuestDietarySection } from "./guest-dietary-section";
+import { AllergyMigrationBanner } from "./allergy-migration-banner";
+import type { AllergenCode } from "@/lib/allergies/catalog";
+import type { DietaryCode } from "@/lib/dietary/catalog";
+import { listGuestDietaryRestrictions } from "@/lib/repositories/guest-dietary";
 
 export { dynamic };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-export default async function GuestDetailPage({ params }: Props) {
+export default async function GuestDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const sp = await searchParams;
+  const prefillCode =
+    typeof sp.allergen === "string" ? (sp.allergen as AllergenCode) : null;
+  const migrationMomentId =
+    typeof sp.migration === "string" ? sp.migration : null;
+  const prefillDietary =
+    typeof sp.dietary === "string" ? (sp.dietary as DietaryCode) : null;
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
   const guestRow = getGuestById(id);
@@ -123,6 +144,26 @@ export default async function GuestDetailPage({ params }: Props) {
           </ul>
         )}
       </header>
+
+      <AllergyMigrationBanner
+        guestId={id}
+        pending={listPendingAllergyMomentMigrations(id)}
+      />
+
+      <GuestAllergySection
+        guestId={id}
+        initialAllergies={listGuestAllergies(id)}
+        noneConfirmed={hasConfirmedNoAllergies(id)}
+        openPrefill={{ code: prefillCode, severity: "unknown" }}
+        sourceMomentId={migrationMomentId}
+        viewerIsAdmin={viewerIsAdmin}
+      />
+
+      <GuestDietarySection
+        guestId={id}
+        initialRestrictions={listGuestDietaryRestrictions(id)}
+        openPrefill={prefillDietary}
+      />
 
       {pendingPrompt && (
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />

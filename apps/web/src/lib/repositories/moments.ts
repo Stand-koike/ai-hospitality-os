@@ -5,12 +5,11 @@ import { getDb } from "@/db/client";
 import { newId } from "@/lib/ids";
 import { nowIso } from "@/lib/time";
 import { isValidCategoryId } from "@/lib/moments/categories";
-import {
-  isSafetyMoment,
-  safetySubjectPrefix,
-} from "@/lib/moments/safety";
+import { safetySubjectPrefix } from "@/lib/moments/safety";
 import { syncPrepChecklistRows } from "@/lib/repositories/prep-checklist";
 import { listReservations } from "@/lib/repositories/reservations";
+import { listGuestAllergies } from "@/lib/repositories/guest-allergies";
+import { structuredLinesFromAllergy } from "@/lib/allergies/structured-lines";
 
 const DEFAULT_STAFF_LABEL = "スタッフ";
 const MAX_SUMMARY = 500;
@@ -102,17 +101,34 @@ export function setMomentHidden(momentId: string, hidden: boolean) {
     .run();
 }
 
-/** Safety moments for prep and Brief (allergy / symptom text in any category). */
+/** 構造化アレルギー（【安全】の唯一のソース） */
 export function listSafetyMoments(guestId: string) {
-  return listMomentsForGuest(guestId)
-    .filter((m) => m.unlinkReview === 0)
-    .filter((m) => isSafetyMoment(m));
+  const rows = listGuestAllergies(guestId, { includeUnlinkReview: false });
+  return rows.flatMap((row) => {
+    const lines = structuredLinesFromAllergy(row);
+    return lines.map((l) => ({
+      id: row.id,
+      guestId,
+      categoryId: "health_allergy" as const,
+      summary: l.headerLine.replace(/^【安全】/u, ""),
+      subjectWho: row.subjectWho,
+      visibility: "normal" as const,
+      unlinkReview: 0 as const,
+      occurredAt: row.recordedAt,
+      recordedAt: row.recordedAt,
+      createdBy: row.recordedBy,
+      detail: null,
+      presetKey: null,
+      relatedReservationId: null,
+      relatedStayId: null,
+      supersedesMomentId: null,
+      createdOrigin: "staff" as const,
+    }));
+  });
 }
 
 export function listSuspectedSafety(guestId: string) {
-  return listSafetyMoments(guestId).filter(
-    (m) => m.categoryId !== "health_allergy",
-  );
+  return listSafetyMoments(guestId);
 }
 
 export function formatSafetyLabel(
@@ -120,6 +136,7 @@ export function formatSafetyLabel(
   subjectWho?: string | null,
 ) {
   const prefix = safetySubjectPrefix({ subjectWho });
+  if (summary.startsWith("【安全】")) return summary;
   return `【安全】${prefix}${summary}`;
 }
 
@@ -142,7 +159,6 @@ export function setMomentUnlinkReview(
     .run();
 }
 
-/** Latest moment per category (by occurred_at). */
 export function latestMomentsByCategory(guestId: string) {
   const all = listMomentsForGuest(guestId);
   const map = new Map<MomentCategoryId, (typeof all)[0]>();

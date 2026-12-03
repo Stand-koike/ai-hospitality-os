@@ -1,5 +1,6 @@
 import { isAuthBypassed } from "./config";
 import { normalizeStaffDisplayName } from "./staff-name-normalize";
+import { isSubstantivePersonName } from "@/lib/resolution/person-name";
 
 function stripInvisibleDisplayChars(name: string): string {
   return name
@@ -42,6 +43,7 @@ function hasVisibleLetterOrDigit(name: string): boolean {
 export function isUsableStaffDisplayName(name: string | undefined | null): boolean {
   const raw = (name ?? "").trim();
   if (!raw) return false;
+  if (!isSubstantivePersonName(raw)) return false;
   if (!hasVisibleLetterOrDigit(raw)) return false;
   const visible = stripInvisibleDisplayChars(raw);
   if (visible.length < 1) return false;

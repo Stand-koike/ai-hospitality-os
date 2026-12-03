@@ -1,9 +1,8 @@
 import { listGuests } from "@/lib/repositories/guests";
 import { getGuestById } from "@/lib/repositories/guests";
-import {
-  formatSafetyLabel,
-  listSafetyMoments,
-} from "@/lib/repositories/moments";
+import { listSafetyMoments } from "@/lib/repositories/moments";
+import { buildStructuredSafetyHeaderLines } from "@/lib/allergies/structured-lines";
+import { listGuestAllergies } from "@/lib/repositories/guest-allergies";
 import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
 import { listReservations } from "@/lib/repositories/reservations";
 import { getRepeatMatchForReservation } from "@/lib/repositories/repeat-match";
@@ -14,9 +13,12 @@ import {
   normalizePhone,
 } from "./name-normalize";
 import {
+  contactsOverlapOnUsableFields,
   hasUsableContactPair,
   isPlaceholderEmail,
   isPlaceholderPhone,
+  usableNormalizedEmail,
+  usableNormalizedPhone,
 } from "./contact-placeholders";
 
 function staySummary(guestId: string): { count: number; lastOut: string | null } {
@@ -77,15 +79,36 @@ function contactUsableForPeerMatch(
   return hasUsableContactPair(guest.contactEmail, guest.contactPhone);
 }
 
-/** 連絡先が完全一致（ダミー除外） */
+/** 実連絡先のみで矛盾なく重なる（片方ダミー可） */
+function guestsUsableContactsAlign(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  if (
+    normalizePersonName(a.displayName) !== normalizePersonName(b.displayName)
+  ) {
+    return false;
+  }
+  const emA = usableNormalizedEmail(a.contactEmail);
+  const emB = usableNormalizedEmail(b.contactEmail);
+  const phA = usableNormalizedPhone(a.contactPhone);
+  const phB = usableNormalizedPhone(b.contactPhone);
+  if (emA && emB && emA !== emB) return false;
+  if (phA && phB && phA !== phB) return false;
+  return contactsOverlapOnUsableFields(
+    a.contactEmail,
+    a.contactPhone,
+    b.contactEmail,
+    b.contactPhone,
+  );
+}
+
+/** @deprecated alias */
 function guestsHaveMatchingContacts(
   a: NonNullable<ReturnType<typeof getGuestById>>,
   b: NonNullable<ReturnType<typeof getGuestById>>,
 ): boolean {
-  if (!contactUsableForPeerMatch(a) || !contactUsableForPeerMatch(b)) {
-    return false;
-  }
-  return guestsAreExactSameRecord(a, b);
+  return guestsUsableContactsAlign(a, b);
 }
 
 function contactsFullyDifferent(
@@ -104,9 +127,19 @@ function contactsPartiallyAlign(
   a: NonNullable<ReturnType<typeof getGuestById>>,
   b: NonNullable<ReturnType<typeof getGuestById>>,
 ): boolean {
-  if (guestsHaveMatchingContacts(a, b)) return false;
+  if (guestsUsableContactsAlign(a, b)) return false;
   if (contactsFullyDifferent(a, b)) return false;
   if (!peerHasConfirmedSafety(b.id)) return false;
+  if (
+    contactsOverlapOnUsableFields(
+      a.contactEmail,
+      a.contactPhone,
+      b.contactEmail,
+      b.contactPhone,
+    )
+  ) {
+    return true;
+  }
   if (!hasUsableContactPair(b.contactEmail, b.contactPhone)) return true;
   const emA = a.contactEmail ? normalizeEmail(a.contactEmail) : null;
   const emB = b.contactEmail ? normalizeEmail(b.contactEmail) : null;
@@ -133,11 +166,9 @@ export function duplicatePeerSafetyContentLine(guestId: string): string | null {
   for (const peer of dupes) {
     if (guestsJudgedDifferentPeople(guestId, peer.id)) continue;
     if (!guestsHaveMatchingContacts(guest, peer)) continue;
-    const safety = listSafetyMoments(peer.id)[0];
-    if (!safety) continue;
-    const body = formatSafetyLabel(safety.summary, safety.subjectWho)
-      .replace(/^【安全】/u, "")
-      .trim();
+    const lines = buildStructuredSafetyHeaderLines(listGuestAllergies(peer.id));
+    if (!lines[0]) continue;
+    const body = lines[0].replace(/^【安全】/u, "").trim();
     if (body) return `別の記録にも【安全】: ${body.slice(0, 96)}`;
   }
   return null;

@@ -1,7 +1,11 @@
 import type { guestMoments } from "@/db/schema";
 import { normalizeSafetyText } from "./safety-text";
+import { allergyRegistrationHint } from "@/lib/allergies/registration-hint";
 
 type Moment = typeof guestMoments.$inferSelect;
+
+/** Round 17: 【安全】・要確認は構造化アレルギーのみ。自由文は判定しない。 */
+const FREE_TEXT_OFFICIAL_SAFETY = false;
 
 const PREFERENCE =
   /好き|大好き|好む|本人の好み|が好み|好みで|の好み|よく頼む|よく注文|希望|苦手/;
@@ -318,6 +322,7 @@ const DIETARY_CONFIRM_TOPIC =
   /豚肉|ぶたにく|ハラール|はらーる|halal|アルコール|あるこーる|お酒|ビール|びーる|牡蠣|ほたて|帆立|ベジタリアン|清真/u;
 
 export function dietaryRestrictionConfirmLabel(summary: string): string | null {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return null;
   const raw = summary.trim();
   const n = norm(raw);
   if (OPERATIONAL_AVOID_ONLY.test(n)) return null;
@@ -343,6 +348,7 @@ function lifeThreatWithFoodInSameSentence(sentence: string): boolean {
 export function healthAllergySuspectLine(
   m: Pick<Moment, "categoryId" | "summary" | "visibility" | "unlinkReview" | "subjectWho">,
 ): string | null {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return null;
   if (m.categoryId !== "health_allergy") return null;
   if (m.visibility !== "normal" || m.unlinkReview === 1) return null;
   const full = { ...m, unlinkReview: 0 } as Moment;
@@ -416,6 +422,7 @@ function foodSymptomHit(body: string): boolean {
 function isSuspectMomentBody(
   m: Pick<Moment, "categoryId" | "summary" | "visibility">,
 ): boolean {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return false;
   if (m.categoryId === "health_allergy") return false;
   if (m.visibility !== "normal") return false;
   const s = m.summary.trim();
@@ -452,6 +459,7 @@ function wouldBeSafetyMomentCore(
     subjectWho?: Moment["subjectWho"];
   },
 ): boolean {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return false;
   if (m.visibility !== "normal") return false;
   const s = m.summary.trim();
   if (isSummarySafetyFalsePositive(s)) return false;
@@ -503,6 +511,7 @@ export function isNegatedSafety(summary: string): boolean {
 }
 
 export function allergySuspectLine(m: Moment): string | null {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return null;
   if (m.categoryId === "health_allergy") return null;
   if (m.visibility !== "normal") return null;
   if (m.unlinkReview === 1) return null;
@@ -515,6 +524,7 @@ export function allergySuspectLine(m: Moment): string | null {
 }
 
 export function safetyLineForFreeMemo(body: string): string | null {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return null;
   const t = body.trim();
   if (isExactAllergyNegationOnly(t) || isSpecificAllergenNegationOnly(t)) return null;
   if (dietaryRestrictionConfirmLabel(t)) return null;
@@ -650,6 +660,7 @@ export function isFoodPreferenceOnly(summary: string): boolean {
 export function avoidDislikeConfirmPrepLabel(
   m: Pick<Moment, "categoryId" | "summary" | "visibility" | "unlinkReview" | "subjectWho">,
 ): string | null {
+  if (!FREE_TEXT_OFFICIAL_SAFETY) return null;
   if (m.categoryId !== "avoid_dislikes") return null;
   if (m.visibility !== "normal") return null;
   if (m.unlinkReview === 1) return null;
@@ -718,33 +729,19 @@ export function discardRequiresAdmin(
 }
 
 export function saveHintForText(summary: string): string | null {
-  if (isExactAllergyNegationOnly(summary)) return null;
-  const pseudo = {
-    categoryId: "other_notable",
-    summary,
-    visibility: "normal",
-    unlinkReview: 0,
-    subjectWho: null,
-  } as Moment;
-  if (allergySuspectLine(pseudo) || isSafetyMoment(pseudo)) {
-    return "アレルギー・安全の可能性があります。カテゴリ「アレルギー・安全」での記録をご検討ください。";
-  }
-  return null;
+  return allergyRegistrationHint(summary)?.message ?? null;
 }
 
 export function saveHintAllergyCategory(
   m: Pick<Moment, "categoryId" | "summary">,
 ): string | null {
+  return saveHintAllergyCategoryDetail(m)?.message ?? null;
+}
+
+export function saveHintAllergyCategoryDetail(
+  m: Pick<Moment, "categoryId" | "summary">,
+) {
   if (isExactAllergyNegationOnly(m.summary)) return null;
   if (m.categoryId === "health_allergy") return null;
-  const pseudo = {
-    ...m,
-    visibility: "normal",
-    unlinkReview: 0,
-    subjectWho: null,
-  } as Moment;
-  if (allergySuspectLine(pseudo) || isSafetyMoment(pseudo)) {
-    return "アレルギー・安全の可能性があります。カテゴリ「アレルギー・安全」での記録をご検討ください。";
-  }
-  return null;
+  return allergyRegistrationHint(m.summary);
 }

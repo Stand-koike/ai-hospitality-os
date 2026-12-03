@@ -7,12 +7,11 @@ import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { getPartyByReservationId, listPastPartiesForGuest } from "@/lib/repositories/party";
 import { buildGuestSummary } from "@/lib/guests/summary";
 import {
-  allergySuspectLine,
   isExactAllergyNegationOnly,
   isSpecificAllergenNegationOnly,
-  isSafetyMoment,
-  wouldBeSafetyMoment,
 } from "@/lib/moments/safety";
+import { buildStructuredSafetyHeaderLines } from "@/lib/allergies/structured-lines";
+import { listGuestAllergies } from "@/lib/repositories/guest-allergies";
 
 export type CitationRef = {
   sourceKind: "guest_moment" | "staff_note" | "seasonal_rule";
@@ -56,9 +55,6 @@ function momentEligibleForPreferenceSuggestion(
   if (isExactAllergyNegationOnly(m.summary) || isSpecificAllergenNegationOnly(m.summary)) {
     return false;
   }
-  const pseudo = { ...m, unlinkReview: 0 };
-  if (isSafetyMoment(pseudo) || wouldBeSafetyMoment(pseudo)) return false;
-  if (allergySuspectLine(pseudo)) return false;
   return true;
 }
 
@@ -70,6 +66,21 @@ function buildStubSuggestions(
   const byCategory = new Map(moments.map((m) => [m.categoryId, m]));
   const out: CitedSuggestion[] = [];
   const salt = createHash("sha256").update(guestId).digest("hex").slice(0, 6);
+
+  const allergyRows = listGuestAllergies(guestId);
+  const allergyLines = buildStructuredSafetyHeaderLines(allergyRows);
+  if (allergyLines.length > 0) {
+    out.push({
+      id: `s-${salt}-structured-allergy`,
+      text: `配慮すべき点（構造化アレルギー）: ${allergyLines.join(" / ")}`,
+      citations: allergyRows.slice(0, 3).map((a) => ({
+        sourceKind: "guest_moment",
+        sourceId: a.id,
+        occurredAt: a.recordedAt,
+        excerpt: a.allergenCode ?? a.otherText ?? "アレルギー",
+      })),
+    });
+  }
 
   const avoid = [...moments].find(
     (m) => m.categoryId === "avoid_dislikes" && momentEligibleForPreferenceSuggestion(m),

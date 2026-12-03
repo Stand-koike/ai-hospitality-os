@@ -16,6 +16,12 @@ import { syncRepeatMatchSuggestion } from "../../src/lib/repositories/repeat-mat
 import { scoreRepeatMatchCandidates } from "../../src/lib/recognition/match-score";
 import { createStay } from "../../src/lib/repositories/stays";
 import { createHandoffNote } from "../../src/lib/repositories/handoff";
+import {
+  seedFujiwaraStructuredAllergies,
+  seedLegacyAllergyTextDemo,
+  seedSameNameCaseStructuredAllergies,
+  seedUmikaoStructuredAllergies,
+} from "./seed-structured-allergies-pilot";
 
 function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -82,7 +88,7 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
     contactEmail: "taro.b@example.com",
     contactPhone: "080-2000-0002",
   });
-  void sameNameB;
+  seedSameNameCaseStructuredAllergies(sameNameB.id);
 
   const repeatFujiwara = createGuest({
     displayName: "藤原 修",
@@ -97,6 +103,8 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
     summary: "蒸し蟹は苦手",
     createdBy: "昼番",
   });
+  seedFujiwaraStructuredAllergies(repeatFujiwara.id);
+  seedLegacyAllergyTextDemo(repeatFujiwara.id);
   createGuestMoment({
     guestId: repeatFujiwara.id,
     categoryId: "food_drink",
@@ -117,13 +125,7 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
     contactPhone: "080-3000-4000",
     preferredCallName: "海香",
   });
-  createGuestMoment({
-    guestId: umikao.id,
-    categoryId: "health_allergy",
-    summary: "甲殻類アレルギー",
-    createdBy: "キッチン",
-    subjectWho: "代表者",
-  });
+  seedUmikaoStructuredAllergies(umikao.id);
 
   const takahashiStay = createGuest({
     displayName: "高橋 健一",

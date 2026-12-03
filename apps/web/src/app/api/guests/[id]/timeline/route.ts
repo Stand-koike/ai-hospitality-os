@@ -67,7 +67,6 @@ export async function POST(request: Request, { params }: Props) {
   if (!session) {
     return Response.json({ error: "認証が必要です" }, { status: 401 });
   }
-  const { saveHintForText } = await import("@/lib/moments/safety");
   const entry = createTimelineEntry({
     guestId: id,
     body: text,
@@ -75,6 +74,8 @@ export async function POST(request: Request, { params }: Props) {
     createdBy: staffLabelFromSession(session),
   });
 
-  const saveHint = saveHintForText(text);
-  return Response.json({ entry, saveHint }, { status: 201 });
+  const { memoCaptureHints } = await import("@/lib/dietary/registration-hint");
+  const captureHints = memoCaptureHints(text);
+  const saveHint = captureHints.allergy?.message ?? captureHints.dietary?.message ?? null;
+  return Response.json({ entry, saveHint, captureHints }, { status: 201 });
 }

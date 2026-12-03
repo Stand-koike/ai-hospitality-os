@@ -99,6 +99,20 @@
       "when": 1796183000000,
       "tag": "0013_timeline_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796184000000,
+      "tag": "0014_structured_allergies",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796185000000,
+      "tag": "0015_guest_dietary_restrictions",
+      "breakpoints": true
     }
   ]
 }

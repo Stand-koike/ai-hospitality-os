@@ -60,6 +60,14 @@ function BriefList({
                     解除後レビュー {row.unlinkReviewCount}
                   </Link>
                 )}
+                {row.allergyMigrationPendingCount > 0 && row.guestId && (
+                  <Link
+                    href={`/guests/${row.guestId}#guest-allergies`}
+                    className="rounded bg-orange-200 px-1.5 py-0.5 text-xs font-medium text-orange-950"
+                  >
+                    移し替え待ち {row.allergyMigrationPendingCount}
+                  </Link>
+                )}
               </div>
               <p className="mt-1 text-xs text-zinc-500">
                 {row.checkInDate} – {row.checkOutDate}

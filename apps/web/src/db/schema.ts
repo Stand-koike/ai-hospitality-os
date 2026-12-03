@@ -299,3 +299,96 @@ export const timelineEntries = sqliteTable(
   },
   (t) => [index("timeline_guest_id_idx").on(t.guestId)],
 );
+
+export const allergySeverities = ["life", "symptoms", "unknown"] as const;
+export type AllergySeverity = (typeof allergySeverities)[number];
+
+export const allergySources = [
+  "profile",
+  "capture",
+  "migration",
+  "resolution",
+] as const;
+export type AllergySource = (typeof allergySources)[number];
+
+export const guestAllergies = sqliteTable(
+  "guest_allergies",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    allergenCode: text("allergen_code"),
+    otherText: text("other_text"),
+    severity: text("severity").notNull().$type<AllergySeverity>(),
+    subjectWho: text("subject_who"),
+    recordedBy: text("recorded_by").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    source: text("source").notNull().$type<AllergySource>(),
+    sourceMomentId: text("source_moment_id"),
+    unlinkReview: integer("unlink_review").notNull().default(0),
+    deletedAt: text("deleted_at"),
+  },
+  (t) => [index("guest_allergies_guest_idx").on(t.guestId)],
+);
+
+export const guestAllergyNone = sqliteTable("guest_allergy_none", {
+  guestId: text("guest_id")
+    .primaryKey()
+    .references(() => guests.id),
+  recordedBy: text("recorded_by").notNull(),
+  recordedAt: text("recorded_at").notNull(),
+  deletedAt: text("deleted_at"),
+});
+
+export const guestAllergyAudit = sqliteTable(
+  "guest_allergy_audit",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    allergyId: text("allergy_id"),
+    action: text("action").notNull(),
+    actor: text("actor").notNull(),
+    at: text("at").notNull(),
+    detailJson: text("detail_json"),
+  },
+  (t) => [index("guest_allergy_audit_guest_idx").on(t.guestId)],
+);
+
+export const allergyMigrationStatuses = ["pending", "migrated", "dismissed"] as const;
+export type AllergyMigrationStatus = (typeof allergyMigrationStatuses)[number];
+
+export const guestAllergyMomentMigration = sqliteTable(
+  "guest_allergy_moment_migration",
+  {
+    momentId: text("moment_id")
+      .primaryKey()
+      .references(() => guestMoments.id),
+    status: text("status").notNull().$type<AllergyMigrationStatus>(),
+    migratedAllergyId: text("migrated_allergy_id"),
+    decidedBy: text("decided_by"),
+    decidedAt: text("decided_at"),
+  },
+);
+
+export const dietarySources = ["profile", "capture"] as const;
+export type DietarySource = (typeof dietarySources)[number];
+
+export const guestDietaryRestrictions = sqliteTable(
+  "guest_dietary_restrictions",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    restrictionCode: text("restriction_code").notNull(),
+    subjectWho: text("subject_who"),
+    recordedBy: text("recorded_by").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    source: text("source").notNull().$type<DietarySource>(),
+    deletedAt: text("deleted_at"),
+  },
+  (t) => [index("guest_dietary_guest_idx").on(t.guestId)],
+);

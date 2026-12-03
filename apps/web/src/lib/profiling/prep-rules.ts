@@ -1,6 +1,5 @@
 import type { reservations } from "@/db/schema";
 import {
-  formatSafetyLabel,
   listAvoidDislikeMoments,
   listMomentsForGuest,
   listSafetyMoments,
@@ -9,29 +8,34 @@ import { getPartyByReservationId } from "@/lib/repositories/party";
 import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import {
-  allergySuspectLine,
-  avoidDislikeConfirmPrepLabel,
-  dietaryRestrictionConfirmLabel,
-  extractAvoidFoodLabel,
-  healthAllergySuspectLine,
   isExactAllergyNegationOnly,
-  isSafetyMoment,
-  safetyLineForFreeMemo,
   unlinkReviewDisplay,
   unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
 import {
+  buildStructuredPrepLabels,
+  migrationPrepLabel,
+} from "@/lib/allergies/structured-lines";
+import { freeTextMayMentionAllergy } from "@/lib/allergies/catalog";
+import {
+  buildDietaryPrepLabel,
+  type DietaryCode,
+} from "@/lib/dietary/catalog";
+import { listGuestDietaryRestrictions } from "@/lib/repositories/guest-dietary";
+import {
+  listGuestAllergies,
+  listPendingAllergyMomentMigrations,
+} from "@/lib/repositories/guest-allergies";
+import {
   duplicatePeerSafetyConfirmMeta,
   duplicatePeerSafetyContentLine,
 } from "@/lib/resolution/duplicate-guest-hints";
-import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import {
   normalizePrepDedupeKey,
   prepSafetyRank,
 } from "@/lib/profiling/prep-label-rank";
 
-const SAFETY_MIRROR_SOURCE = "safety-mirror";
 export const PEER_SAFETY_CONTENT_SOURCE = "peer-safety-content";
 export const PEER_SAFETY_CONFIRM_SOURCE = "peer-safety-confirm";
 
@@ -102,7 +106,6 @@ export function draftPrepRules(
   const all = allMoments.filter((m) => m.unlinkReview === 0);
   const noteText = reservation?.notes ?? "";
   const items: PrepRuleDraft[] = [];
-  const avoidConfirmMomentIds = new Set<string>();
   let order = 0;
 
   const peerContent = duplicatePeerSafetyContentLine(guestId);
@@ -126,62 +129,43 @@ export function draftPrepRules(
     });
   }
 
-  for (const m of listSafetyMoments(guestId)) {
+  const allergyRows = listGuestAllergies(guestId, { includeUnlinkReview: true });
+  const structuredLines = buildStructuredPrepLabels(allergyRows);
+  for (const line of structuredLines.filter((l) => !l.unlinkReview)) {
     items.push({
-      label: `${formatSafetyLabel(m.summary, m.subjectWho)} — 厨房・客室に必ず伝える`,
-      sourceMomentId: m.id,
-      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      label: line.prepLabel,
+      sourceMomentId: line.allergyId,
+      sourceExcerpt: "構造化アレルギー",
       sortOrder: order++,
       tier: "safety",
     });
   }
-  for (const m of all) {
-    if (m.categoryId === "health_allergy") {
-      const hSuspect = healthAllergySuspectLine(m);
-      if (hSuspect) {
-        items.push({
-          label: `${hSuspect} — 厨房・客室に必ず伝える`,
-          sourceMomentId: m.id,
-          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
-          sortOrder: order++,
-          tier: "safety",
-        });
-        continue;
-      }
-      const dietary = dietaryRestrictionConfirmLabel(m.summary);
-      if (dietary && !isSafetyMoment(m)) {
-        items.push({
-          label: `${dietary} — 厨房・客室に必ず伝える`,
-          sourceMomentId: m.id,
-          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
-          sortOrder: order++,
-          tier: "safety",
-        });
-        continue;
-      }
-    }
-    if (m.categoryId === "avoid_dislikes") {
-      const avoidConfirm = avoidDislikeConfirmPrepLabel(m);
-      if (avoidConfirm) {
-        avoidConfirmMomentIds.add(m.id);
-        items.push({
-          label: `${avoidConfirm} — 厨房・客室に必ず伝える`,
-          sourceMomentId: m.id,
-          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
-          sortOrder: order++,
-          tier: "safety",
-        });
-        continue;
-      }
-    }
-    const suspect = allergySuspectLine(m);
-    if (!suspect) continue;
+  for (const pending of listPendingAllergyMomentMigrations(guestId)) {
     items.push({
-      label: `${suspect} — 厨房・客室に必ず伝える`,
-      sourceMomentId: m.id,
-      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      label: `${migrationPrepLabel(pending.summary)} — 厨房・客室に必ず伝える`,
+      sourceMomentId: pending.momentId,
+      sourceExcerpt: attribution(pending.createdBy, pending.occurredAt),
       sortOrder: order++,
       tier: "safety",
+    });
+  }
+  for (const line of structuredLines.filter((l) => l.unlinkReview)) {
+    items.push({
+      label: line.prepLabel,
+      sourceMomentId: line.allergyId,
+      sourceExcerpt: "構造化アレルギー（紐付け解除後）",
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
+
+  for (const d of listGuestDietaryRestrictions(guestId)) {
+    items.push({
+      label: buildDietaryPrepLabel(d.restrictionCode as DietaryCode, d.subjectWho),
+      sourceMomentId: d.id,
+      sourceExcerpt: "構造化・食事の制限",
+      sortOrder: order++,
+      tier: "memo",
     });
   }
 
@@ -247,35 +231,6 @@ export function draftPrepRules(
       });
       continue;
     }
-    const memoSafety = safetyLineForFreeMemo(body);
-    if (memoSafety) {
-      items.push({
-        label: `${memoSafety} — 厨房・客室に必ず伝える`,
-        sourceMomentId: t.id,
-        sourceExcerpt: attribution(t.createdBy, t.occurredAt),
-        sortOrder: order++,
-        tier: "safety",
-      });
-      continue;
-    }
-    if (isExactAllergyNegationOnly(body)) continue;
-    const timelineSuspect = allergySuspectLine({
-      categoryId: "other_notable",
-      summary: body,
-      visibility: "normal",
-      unlinkReview: 0,
-      subjectWho: null,
-    } as (typeof allMoments)[0]);
-    if (timelineSuspect) {
-      items.push({
-        label: `${timelineSuspect} — 厨房・客室に必ず伝える`,
-        sourceMomentId: t.id,
-        sourceExcerpt: attribution(t.createdBy, t.occurredAt),
-        sortOrder: order++,
-        tier: "safety",
-      });
-      continue;
-    }
     if (isExactAllergyNegationOnly(body)) continue;
     items.push({
       label: `メモより: ${body.slice(0, 100)}`,
@@ -322,12 +277,8 @@ export function draftPrepRules(
     if (safetyIds.has(m.id)) continue;
     if (m.unlinkReview === 1) continue;
     if (isExactAllergyNegationOnly(m.summary)) continue;
-    if (avoidConfirmMomentIds.has(m.id) || avoidDislikeConfirmPrepLabel(m)) {
-      continue;
-    }
-    const food = extractAvoidFoodLabel(m.summary);
     primaryPool.push({
-      label: `提供で「${food}」を出さない`,
+      label: `避けたい・好み: ${m.summary.slice(0, 80)}`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: 0,
@@ -337,7 +288,7 @@ export function draftPrepRules(
 
   for (const m of all) {
     if (partyCollapsed && collapsedCompanionIds.has(m.id)) continue;
-    if (isSafetyMoment(m) || allergySuspectLine(m)) continue;
+    if (m.categoryId === "health_allergy") continue;
     if (
       m.categoryId === "food_drink" ||
       m.categoryId === "room_bedding" ||
@@ -362,6 +313,12 @@ export function draftPrepRules(
         continue;
       }
       if (m.categoryId === "food_drink" && SMOKING_ROOM.test(m.summary)) continue;
+      if (
+        m.categoryId === "food_drink" &&
+        freeTextMayMentionAllergy(m.summary)
+      ) {
+        continue;
+      }
       primaryPool.push({
         label: momentPrimaryLabel(m),
         sourceMomentId: m.id,
@@ -428,28 +385,21 @@ export function draftPrepRules(
     });
   }
 
-  for (const line of safetyHighlightLines(guestId)) {
-    if (line.startsWith("別の記録にも")) continue;
-    if (line.includes("同名の別記録に安全情報あり")) continue;
-    const short = line.slice(0, 16);
-    if (items.some((i) => i.label.includes(short))) continue;
-    const kitchen = line.includes("【安全】") || line.startsWith("要確認");
-    items.push({
-      label: kitchen ? `${line} — 厨房・客室に必ず伝える` : line,
-      sourceMomentId: SAFETY_MIRROR_SOURCE,
-      sourceExcerpt: "安全上の注意と同期",
-      sortOrder: order++,
-      tier: kitchen ? "safety" : "memo",
-    });
-  }
-
   const safetyTextSeen = new Set<string>();
   const dedupedItems: PrepRuleDraft[] = [];
+  const confirmSeen = new Set<string>();
   for (const it of items) {
     if (it.label.includes("【安全】")) {
       const key = normalizePrepDedupeKey(it.label);
       if (safetyTextSeen.has(key)) continue;
       safetyTextSeen.add(key);
+    }
+    if (it.label.startsWith("要確認")) {
+      const key = normalizePrepDedupeKey(
+        it.label.replace(/^要確認[（(:]\s*/u, "").replace(/[）)]\s*$/, ""),
+      );
+      if (confirmSeen.has(key)) continue;
+      confirmSeen.add(key);
     }
     dedupedItems.push(it);
   }

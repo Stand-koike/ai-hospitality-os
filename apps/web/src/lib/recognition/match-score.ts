@@ -9,6 +9,11 @@ import {
   normalizePersonName,
   normalizePhone,
 } from "@/lib/resolution/name-normalize";
+import {
+  isPlaceholderEmail,
+  isPlaceholderPhone,
+} from "@/lib/resolution/contact-placeholders";
+import { isSubstantivePersonName } from "@/lib/resolution/person-name";
 import type { RepeatMatchReason } from "./match-reasons";
 import { duplicatePeerGuests } from "@/lib/resolution/duplicate-guest-hints";
 import {
@@ -81,14 +86,30 @@ export function scoreRepeatMatchCandidates(
     const gEmail = normalizeEmail(guest.contactEmail);
     const gPhone = normalizePhone(guest.contactPhone);
 
-    if (resEmail && gEmail && resEmail === gEmail) {
+    if (
+      resEmail &&
+      gEmail &&
+      resEmail === gEmail &&
+      !isPlaceholderEmail(reservation.contactEmail) &&
+      !isPlaceholderEmail(guest.contactEmail)
+    ) {
       score = addStrongReason(reasons, "email_match", score, 100);
     }
-    if (resPhone && gPhone && resPhone === gPhone) {
+    if (
+      resPhone &&
+      gPhone &&
+      resPhone === gPhone &&
+      !isPlaceholderPhone(reservation.contactPhone) &&
+      !isPlaceholderPhone(guest.contactPhone)
+    ) {
       score = addStrongReason(reasons, "phone_match", score, 90);
     }
 
-    if (reservation.bookerName.trim() === guest.displayName.trim()) {
+    if (
+      isSubstantivePersonName(reservation.bookerName) &&
+      isSubstantivePersonName(guest.displayName) &&
+      reservation.bookerName.trim() === guest.displayName.trim()
+    ) {
       score = addStrongReason(reasons, "name_exact", score, 50);
     }
 
@@ -100,7 +121,11 @@ export function scoreRepeatMatchCandidates(
       score = addStrongReason(reasons, "kana_exact", score, 45);
     }
 
-    if (namesMatchNormalized(reservation.bookerName, guest.displayName)) {
+    if (
+      isSubstantivePersonName(reservation.bookerName) &&
+      isSubstantivePersonName(guest.displayName) &&
+      namesMatchNormalized(reservation.bookerName, guest.displayName)
+    ) {
       if (!reasons.includes("name_exact")) {
         score = addStrongReason(reasons, "name_normalized", score, 45);
       }
