@@ -24,9 +24,12 @@ export function QuickCapture({
   recordedPresetKeys = [],
 }: Props) {
   const router = useRouter();
-  const [categoryId, setCategoryId] = useState<string | null>(
-    initialCategoryId ?? categories[0]?.id ?? null,
-  );
+  const defaultCategory =
+    initialCategoryId ??
+    categories.find((c) => c.id === "caution")?.id ??
+    categories[0]?.id ??
+    null;
+  const [categoryId, setCategoryId] = useState<string | null>(defaultCategory);
   const [selectedPresetKeys, setSelectedPresetKeys] = useState<string[]>([]);
   const [draftSummary, setDraftSummary] = useState("");
   const [loading, setLoading] = useState(false);
@@ -87,6 +90,7 @@ export function QuickCapture({
       <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="記録カテゴリ">
         {categories.map((c) => {
           const selected = categoryId === c.id;
+          const isCaution = c.id === "caution";
           return (
             <button
               key={c.id}
@@ -100,8 +104,12 @@ export function QuickCapture({
               }}
               className={`min-h-10 touch-manipulation rounded-md border px-3 py-2 text-left text-sm ${
                 selected
-                  ? "border-zinc-900 bg-zinc-900 text-white"
-                  : "border-zinc-300 bg-white text-zinc-800"
+                  ? isCaution
+                    ? "border-red-800 bg-red-800 text-white"
+                    : "border-zinc-900 bg-zinc-900 text-white"
+                  : isCaution
+                    ? "border-red-300 bg-red-50 text-red-950"
+                    : "border-zinc-300 bg-white text-zinc-800"
               }`}
             >
               {selected && (
@@ -116,6 +124,11 @@ export function QuickCapture({
       </div>
       {active && (
         <>
+          {active.id === "caution" && (
+            <p className="mt-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-950">
+              接客で守るべき NG です。保存するとお客様閲覧画面の「配慮・注意」に赤枠で表示されます（料理以外も含みます）。
+            </p>
+          )}
           {active.presets.length > 0 && (
             <div className="mt-4">
               <p className="text-sm font-medium text-zinc-800">

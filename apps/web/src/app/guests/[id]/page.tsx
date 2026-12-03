@@ -5,7 +5,6 @@ import { buildGuestSummary } from "@/lib/guests/summary";
 import { getCapturePromptForReservation } from "@/lib/repositories/capture-prompts";
 import { dynamic } from "@/lib/route-segment-config";
 import { CapturePromptBanner } from "./capture-prompt-banner";
-import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionRead } from "./party-composition-read";
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { getStayByReservationId } from "@/lib/repositories/stays";
@@ -15,19 +14,13 @@ import {
   guestCallName,
   proxyBookerLine,
 } from "@/lib/guests/display-name";
-import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { isReturningGuest } from "@/lib/guests/repeat";
-import {
-  getSessionFromCookies,
-  staffLabelFromSession,
-} from "@/lib/auth/request-session";
-import { isStaffAdmin } from "@/lib/auth/staff-admin";
-import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
-import { GuestAvoidSection } from "./guest-avoid-section";
 import { buildGuestKnowledge } from "@/lib/guests/knowledge";
-import { KnowledgeList } from "./knowledge-list";
+import { KnowledgeAccordion } from "./knowledge-accordion";
 import { buildStayHistory } from "@/lib/guests/stay-history";
 import { StayHistoryList } from "./stay-history-list";
+import { buildGuestAttention } from "@/lib/guests/attention";
+import { GuestAttentionSection } from "./guest-attention-section";
 
 export { dynamic };
 
@@ -49,6 +42,7 @@ export default async function GuestDetailPage({ params }: Props) {
   const isRepeat = isReturningGuest(id);
   const knowledge = buildGuestKnowledge(id);
   const stayHistory = buildStayHistory(id, today);
+  const attention = buildGuestAttention(id);
 
   let pendingPrompt: { id: string; promptKind: string } | null = null;
   if (current?.guestId && current.checkInDate === today) {
@@ -65,11 +59,6 @@ export default async function GuestDetailPage({ params }: Props) {
 
   const callName = guestCallName(id, current);
   const proxyLine = proxyBookerLine(current);
-  const headerSafety = buildConsolidatedSafetyLines(id);
-  const session = await getSessionFromCookies();
-  const viewerIsAdmin = session
-    ? isStaffAdmin(staffLabelFromSession(session))
-    : false;
 
   return (
     <>
@@ -104,13 +93,6 @@ export default async function GuestDetailPage({ params }: Props) {
         <p className="mt-1 text-sm text-zinc-600">
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
-        {headerSafety.length > 0 && (
-          <ul className="mt-3 space-y-1 rounded-lg border border-red-200 bg-red-50/80 p-3 text-sm text-red-950">
-            {headerSafety.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
         <Link
           href={`/guests/${id}/record`}
           className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white touch-manipulation"
@@ -123,7 +105,9 @@ export default async function GuestDetailPage({ params }: Props) {
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
 
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4">
+      <GuestAttentionSection guestId={id} attention={attention} />
+
+      <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
         {current ? (
           <>
@@ -174,17 +158,12 @@ export default async function GuestDetailPage({ params }: Props) {
         )}
       </section>
 
-      <RepeatPrepSection
-        guestId={id}
-        reservationId={current?.id ?? null}
-      />
-
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">このお客様について</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          滞在をまたいだナレッジです。日付と記入者は小さく表示します。
+          カテゴリと日付で折りたたんで整理します（注意・NG は上の赤枠に表示）。
         </p>
-        <KnowledgeList groups={knowledge} />
+        <KnowledgeAccordion groups={knowledge} />
       </section>
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
@@ -194,13 +173,6 @@ export default async function GuestDetailPage({ params }: Props) {
         </p>
         <StayHistoryList guestId={id} rows={stayHistory} />
       </section>
-
-      <GuestAvoidSection
-        guestId={id}
-        initialAvoidances={listGuestAvoidances(id)}
-        viewerIsAdmin={viewerIsAdmin}
-        allowEdit={false}
-      />
     </main>
     </>
   );

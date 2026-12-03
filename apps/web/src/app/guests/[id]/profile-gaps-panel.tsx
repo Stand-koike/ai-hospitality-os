@@ -34,7 +34,11 @@ export function ProfileGapsPanel({
   latestByCategory,
   recordedPresetKeys = [],
 }: Props) {
-  const captureCategories = ALL_CATEGORIES;
+  const captureCategories = [...ALL_CATEGORIES].sort((a, b) => {
+    if (a.id === "caution") return -1;
+    if (b.id === "caution") return 1;
+    return 0;
+  });
 
   const nonCareLatest = latestByCategory.filter(
     (m) =>

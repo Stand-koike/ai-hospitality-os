@@ -1,6 +1,10 @@
 import { getCategoryDef, MOMENT_CATEGORIES } from "@/lib/moments/categories";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
 
+const KNOWLEDGE_CATEGORY_IDS = new Set(
+  MOMENT_CATEGORIES.filter((c) => c.id !== "caution").map((c) => c.id),
+);
+
 export type KnowledgeItem = {
   id: string;
   categoryId: string;
@@ -24,6 +28,7 @@ export function buildGuestKnowledge(guestId: string): KnowledgeGroup[] {
   );
   const byCategory = new Map<string, KnowledgeItem[]>();
   for (const m of moments) {
+    if (!KNOWLEDGE_CATEGORY_IDS.has(m.categoryId)) continue;
     const item: KnowledgeItem = {
       id: m.id,
       categoryId: m.categoryId,
@@ -37,7 +42,9 @@ export function buildGuestKnowledge(guestId: string): KnowledgeGroup[] {
     bucket.push(item);
     byCategory.set(m.categoryId, bucket);
   }
-  return MOMENT_CATEGORIES.filter((c) => byCategory.has(c.id)).map((c) => ({
+  return MOMENT_CATEGORIES.filter(
+    (c) => c.id !== "caution" && byCategory.has(c.id),
+  ).map((c) => ({
     categoryId: c.id,
     categoryLabel: c.label,
     items: (byCategory.get(c.id) ?? []).sort((a, b) =>

@@ -38,6 +38,7 @@ import { DETACHED_GUEST_ID } from "../src/lib/guests/detached-guest";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
 import { buildGuestKnowledge } from "../src/lib/guests/knowledge";
+import { buildGuestAttention } from "../src/lib/guests/attention";
 import { buildStayHistory, recordsForStay } from "../src/lib/guests/stay-history";
 import { upsertStayPurpose } from "../src/lib/repositories/stays";
 import { normalizeStayPurpose } from "../src/lib/stays/purpose-presets";
@@ -129,6 +130,21 @@ const knowledge = buildGuestKnowledge(guest.id);
 assert(
   knowledge.some((g) => g.categoryLabel === "思い出" && g.items[0]?.summary === "庭の桜が好き"),
   "knowledge groups moments",
+);
+assert(
+  !knowledge.some((g) => g.categoryId === "caution"),
+  "caution excluded from knowledge accordion data",
+);
+createGuestMoment({
+  guestId: guest.id,
+  categoryId: "caution",
+  summary: "騒音が苦手",
+  createdBy: "verify",
+});
+const attn = buildGuestAttention(guest.id);
+assert(
+  attn.caution.some((c) => c.summary === "騒音が苦手"),
+  "attention lists caution moments",
 );
 
 const aiForbidden =

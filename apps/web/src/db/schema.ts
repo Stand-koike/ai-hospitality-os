@@ -114,6 +114,7 @@ export const stays = sqliteTable(
 );
 
 export const momentCategories = [
+  "caution",
   "favorite",
   "memory",
   "place",
