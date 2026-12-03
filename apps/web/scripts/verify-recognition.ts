@@ -1577,13 +1577,16 @@ async function main() {
   assert(forbidJson.error === ADMIN_DISCARD_FORBIDDEN_MESSAGE, "r12-5 403 message");
   delete process.env.VERIFY_SESSION_STAFF;
 
+  const sharedMail = "dup-peer@example.com";
   const dupA = createGuest({
     displayName: "重複 安全",
+    contactEmail: sharedMail,
     contactPhone: "090-8888-1111",
   });
   const dupB = createGuest({
     displayName: "重複 安全",
-    contactPhone: "090-8888-2222",
+    contactEmail: sharedMail,
+    contactPhone: "090-8888-1111",
   });
   createGuestMoment({
     guestId: dupB.id,
@@ -1598,6 +1601,130 @@ async function main() {
     Boolean(duplicatePeerSafetyLine(dupA.id)?.includes("別の記録にも【安全】")),
     "r12-6 peer safety line",
   );
+
+  const satoA = createGuest({
+    displayName: "佐藤 健",
+    contactEmail: "sato-a@example.com",
+    contactPhone: "090-1111-0001",
+  });
+  const satoB = createGuest({
+    displayName: "佐藤 健",
+    contactEmail: "sato-b@example.com",
+    contactPhone: "090-2222-0002",
+  });
+  createGuestMoment({
+    guestId: satoB.id,
+    categoryId: "health_allergy",
+    summary: "そばアレルギー",
+    createdBy: "テスト",
+  });
+  assert(
+    duplicatePeerSafetyLine(satoA.id) === null,
+    "r13-2 no peer safety leak different contact",
+  );
+  for (const text of [
+    "えびアレルギー（重度・エピペン）本人申告",
+    "カニ重度（本人申告）",
+    "特にアレルギーなし、ただしカニは重度",
+    "くるみアレルギー（電話で本人申告）",
+    "特にアレルギーなしと聞いたが、夕食時にカニで唇が腫れた",
+  ]) {
+    assert(
+      wouldBeSafetyMoment(safetyGuest("R13-1", "health_allergy", text)),
+      `r13-1 safety ${text.slice(0, 10)}`,
+    );
+  }
+  assert(
+    wouldBeSafetyMoment(
+      safetyGuest(
+        "R13-1b",
+        "other_notable",
+        "特にアレルギーなし（本人申告）",
+      ),
+    ) === false,
+    "r13-1 negation only",
+  );
+
+  const orderGuest = createGuest({ displayName: "Prep順 R13" });
+  const orderExt = `REC-R13-ORD-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: orderExt,
+        guest_name: "Prep順 R13",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "prep-order-r13@example.com",
+        phone: "090-1313-1313",
+        guest_count: "2",
+        room: "601",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const orderRes = getReservationByExternalId(orderExt)!;
+  verifyStaffLink(orderRes.id, orderGuest.id, "テスト");
+  createGuestMoment({
+    guestId: orderGuest.id,
+    categoryId: "health_allergy",
+    summary: "えび【安全】重度",
+    createdBy: "テスト",
+  });
+  const neutralUnlink = createGuestMoment({
+    guestId: orderGuest.id,
+    categoryId: "trip_purpose",
+    summary: "記念日は11月",
+    createdBy: "テスト",
+    relatedReservationId: orderRes.id,
+  });
+  setMomentUnlinkReview(neutralUnlink.id, true);
+  const ordered = draftPrepRules(orderGuest.id, orderRes.id);
+  const ranks = ordered.map((p) =>
+    p.label.includes("【安全】") ? 0 : p.label.startsWith("要確認") ? 1 : 2,
+  );
+  assert(
+    !ordered.some((p) => p.label.includes("記念日は11月") && p.label.includes("紐付け解除後")),
+    "r13-3 neutral unlink off prep",
+  );
+  for (let i = 1; i < ranks.length; i++) {
+    assert(ranks[i]! >= ranks[i - 1]!, "r13-3 prep sort order");
+  }
+
+  const eggTl = createTimelineEntry({
+    guestId: orderGuest.id,
+    body: "卵NG",
+    createdBy: "テスト",
+    relatedReservationId: orderRes.id,
+  });
+  void eggTl;
+  const eggPrep = draftPrepRules(orderGuest.id, orderRes.id);
+  assert(
+    eggPrep.some((p) => p.label.includes("卵NG")),
+    "r13-4 egg NG on prep",
+  );
+
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("R13-5", "avoid_dislikes", "落花生NG"))),
+    "r13-5 peanut NG",
+  );
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("R13-5b", "avoid_dislikes", "えび×"))),
+    "r13-5 shrimp x",
+  );
+  assert(
+    wouldBeSafetyMoment(safetyGuest("R13-5c", "avoid_dislikes", "カニ。重度です")),
+    "r13-5 cross sentence severe",
+  );
+  assert(
+    !wouldBeSafetyMoment(safetyGuest("R13-5d", "avoid_dislikes", "卵は苦手")),
+    "r13-5 egg dislike",
+  );
+
+  assert(!isUsableStaffDisplayName("\u3164"), "r13-6 hangul filler name");
+  assert(!isUsableStaffDisplayName("\u2800"), "r13-6 braille blank name");
 
   assert(
     !isUsableStaffDisplayName(`スタ\u00adッフ`),

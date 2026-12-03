@@ -19,6 +19,19 @@ function staySummary(guestId: string): { count: number; lastOut: string | null }
   return { count: byRes.size, lastOut };
 }
 
+function guestsShareNormalizedContact(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  const emA = a.contactEmail ? normalizeEmail(a.contactEmail) : null;
+  const emB = b.contactEmail ? normalizeEmail(b.contactEmail) : null;
+  if (emA && emB && emA === emB) return true;
+  const phA = a.contactPhone ? normalizePhone(a.contactPhone) : null;
+  const phB = b.contactPhone ? normalizePhone(b.contactPhone) : null;
+  if (phA && phB && phA === phB) return true;
+  return false;
+}
+
 export function duplicatePeerGuests(guestId: string) {
   const guest = getGuestById(guestId);
   if (!guest) return { guest: null, dupes: [] as ReturnType<typeof listGuests> };
@@ -155,10 +168,12 @@ export function preferPrimaryDuplicateGuestId(
   return best?.id ?? null;
 }
 
-/** 同名別ゲストの【安全】を1行で表示（ゲスト画面・prep 用） */
+/** 連絡先が一致する同名別登録の【安全】を1行で表示（ゲスト画面・prep 用） */
 export function duplicatePeerSafetyLine(guestId: string): string | null {
-  const { dupes } = duplicatePeerGuests(guestId);
+  const { guest, dupes } = duplicatePeerGuests(guestId);
+  if (!guest) return null;
   for (const peer of dupes) {
+    if (!guestsShareNormalizedContact(guest, peer)) continue;
     const lines = safetyHighlightLines(peer.id);
     const line = lines.find(
       (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
@@ -176,6 +191,31 @@ export function duplicatePeerSafetyLine(guestId: string): string | null {
   return null;
 }
 
+/** 解像度確認パネル用（内容は出さない） */
+export function resolutionPeerSafetyNote(
+  candidateGuestId: string,
+  candidateIds: string[],
+): string | null {
+  const self = getGuestById(candidateGuestId);
+  if (!self) return null;
+  for (const id of candidateIds) {
+    if (id === candidateGuestId) continue;
+    const peer = getGuestById(id);
+    if (!peer) continue;
+    const sameName =
+      normalizePersonName(peer.displayName) ===
+      normalizePersonName(self.displayName);
+    if (!sameName) continue;
+    if (listSafetyMoments(peer.id).length > 0) {
+      if (guestsShareNormalizedContact(self, peer)) {
+        return "相手にも【安全】記録あり（連絡先一致の別登録）";
+      }
+      return "相手にも【安全】記録あり";
+    }
+  }
+  return null;
+}
+
 export function safetyPeerWarningForLink(
   candidateGuestId: string,
   candidateIds: string[],
@@ -185,5 +225,5 @@ export function safetyPeerWarningForLink(
     (id) => id !== candidateGuestId && listSafetyMoments(id).length > 0,
   );
   if (!peer) return null;
-  return "ほかの同名候補に【安全】記録があります。この方で合っていますか？";
+  return resolutionPeerSafetyNote(candidateGuestId, candidateIds) ?? "相手にも【安全】記録あり";
 }

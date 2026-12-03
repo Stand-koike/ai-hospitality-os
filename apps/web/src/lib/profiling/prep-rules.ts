@@ -19,7 +19,10 @@ import {
   unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
 import { duplicatePeerSafetyLine } from "@/lib/resolution/duplicate-guest-hints";
+import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+
+const SAFETY_MIRROR_SOURCE = "safety-mirror";
 
 export const RESERVATION_NOTE_SOURCE = "reservation-note";
 export const HANDOFF_NOTE_SOURCE = "handoff-note";
@@ -104,7 +107,7 @@ export function draftPrepRules(
   for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
     const d = unlinkReviewDisplay(m);
     if (!d) continue;
-    if (d.tier === "neutral" && isPreferenceOnlySummary(m.summary)) continue;
+    if (d.tier === "neutral") continue;
     const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
     items.push({
       label: `${d.prepLabel}${kitchen}`,
@@ -187,6 +190,7 @@ export function draftPrepRules(
     if (body.length < 4 || t.visibility === "hidden") continue;
     if (t.unlinkReview === 1) {
       const d = unlinkReviewDisplayForTimelineBody(body);
+      if (!d.kitchenSuffix && !d.safetyBoxLine) continue;
       const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
       items.push({
         label: `${d.prepLabel}${kitchen}`,
@@ -359,10 +363,23 @@ export function draftPrepRules(
     });
   }
 
+  for (const line of safetyHighlightLines(guestId)) {
+    if (line.startsWith("別の記録にも")) continue;
+    const short = line.slice(0, 16);
+    if (items.some((i) => i.label.includes(short))) continue;
+    const kitchen = line.includes("【安全】") || line.startsWith("要確認");
+    items.push({
+      label: kitchen ? `${line} — 厨房・客室に必ず伝える` : line,
+      sourceMomentId: SAFETY_MIRROR_SOURCE,
+      sourceExcerpt: "安全上の注意と同期",
+      sortOrder: order++,
+      tier: kitchen ? "safety" : "memo",
+    });
+  }
+
   const rank = (p: PrepRuleDraft): number => {
     if (p.label.includes("【安全】")) return 0;
     if (p.label.startsWith("要確認")) return 1;
-    if (p.tier === "safety") return 0;
     return 2;
   };
   return [...items].sort(

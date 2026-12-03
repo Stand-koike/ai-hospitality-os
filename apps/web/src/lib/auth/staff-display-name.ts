@@ -1,12 +1,18 @@
 import { isAuthBypassed } from "./config";
 import { normalizeStaffDisplayName } from "./staff-name-normalize";
 
-function normalizeForBanCheck(name: string): string {
+function stripInvisibleDisplayChars(name: string): string {
   return name
+    .replace(/[\u3164\u2800]/gu, "")
     .normalize("NFKC")
     .replace(/\p{Cf}/gu, "")
+    .replace(/[\u1160\uFFA0]/gu, "")
+    .replace(/[\s\u3000]/gu, "");
+}
+
+function normalizeForBanCheck(name: string): string {
+  return stripInvisibleDisplayChars(name)
     .replace(/[（()）\[\]［］【】]/gu, "")
-    .replace(/[\s\u3000]/gu, "")
     .replace(/\d+$/u, "")
     .toLowerCase();
 }
@@ -28,8 +34,11 @@ const FORBIDDEN_CANONICAL = new Set([
 export function isUsableStaffDisplayName(name: string | undefined | null): boolean {
   const raw = (name ?? "").trim();
   if (!raw) return false;
+  const visible = stripInvisibleDisplayChars(raw);
+  if (visible.length < 1) return false;
   const nf = normalizeStaffDisplayName(raw);
   const canon = normalizeForBanCheck(raw);
+  if (canon.length < 1) return false;
   if (!isAuthBypassed() && (canon === "検証用スタッフ" || nf === "検証用スタッフ")) {
     return false;
   }

@@ -33,21 +33,20 @@ const SEVERE_NEGATION =
   /(えぴぺん|epipen).{0,12}(不要|いらない|持っていない|必携でない)|重度(の|な)?あれるぎー(はない|ではない|ではありません)/u;
 
 const FOOD_ALLERGY_CTX =
-  /あれるぎー|えぴ|あなふぃ|甲殻|そば|さば|サバ|卵|たまご|牛乳|ぎゅうにゅう|小麦|こむぎ|なっつ|ぴーなっつ|かに|えび|くるみ|乳製品|ちーず|落花生|ピーナッツ|ごま|大豆|果物/u;
+  /あれるぎー|えぴ|あなふぃ|甲殻|そば|さば|サバ|卵|たまご|牛乳|ぎゅうにゅう|小麦|こむぎ|なっつ|ぴーなっつ|かに|えび|くるみ|乳製品|ちーず|落花生|ピーナッツ|ごま|大豆|果物|魚|さかな|いか|海老|ごま油|sesame|fish|lobster|soy|shellfish|peanut|buckwheat|wheat|milk|egg|shrimp|crab/u;
 
 const NON_ALLERGY_SEVERE_TOPIC =
   /腰痛|難聴|持病|入院|手術|癌|がん|糖尿病|高血圧/u;
 
-const DECLARED_NO_ALLERGY =
-  /特にあれるぎーなし|特にアレルギーなし|あれるぎーなし.*本人|本人申告/u;
+/** 全文が「特にアレルギーなし」宣言のみのとき（本人申告は括弧内の注記として扱う） */
 
 const EMERGENCY_VISIT_NON_FOOD = /救急車で来館/u;
 
 const SHORT_FOOD_AVOID =
-  /(卵|たまご|なっつ|ナッツ|甲殻類|そば|さば|牛乳|ぎゅうにゅう|えび|かに|くるみ|小麦|こむぎ).{0,10}(ng|ＮＧ|不可|だめ|ダメ|抜き)|そば抜き|牛乳でおなかを壊す|牛乳でお腹を壊す/u;
+  /(卵|たまご|なっつ|ナッツ|甲殻類|そば|さば|牛乳|ぎゅうにゅう|えび|かに|くるみ|小麦|こむぎ|落花生|ピーナッツ|乳製品|ごま|大豆).{0,10}(ng|ＮＧ|不可|だめ|ダメ|抜き|[×✖Ｘx])|そば抜き|牛乳でおなかを壊す|牛乳でお腹を壊す/u;
 
 const ENGLISH_ALLERGY_SEVERE =
-  /(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat).{0,24}(allergy|allergic|severe|anaphylaxis)|(allergy|allergic|severe|anaphylaxis).{0,24}(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat)/iu;
+  /(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy).{0,24}(allergy|allergic|severe|anaphylaxis)|(allergy|allergic|severe|anaphylaxis).{0,24}(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy)/iu;
 
 /** 生もの等・症状なしの通常苦手（要確認にしない） */
 const RAW_AVOID_WITHOUT_SYMPTOM =
@@ -58,8 +57,24 @@ function norm(summary: string): string {
 }
 
 function isDeclaredNoAllergySummary(summary: string): boolean {
+  let t = summary.trim();
+  t = t.replace(/[（(]本人申告[）)]/gu, "").trim();
+  t = t.replace(/[（(][^）)]*本人申告[^）)]*[）)]/gu, "").trim();
+  t = t.replace(/[（(]電話で本人申告[）)]/gu, "").trim();
+  const n = norm(t);
+  return (
+    /^特にあ?アレルギーなし[。．.\s]*$/u.test(n) ||
+    /^特にあれるぎーなし[。．.\s]*$/u.test(n)
+  );
+}
+
+function hasAllergenContent(summary: string): boolean {
   const n = norm(summary);
-  return DECLARED_NO_ALLERGY.test(n) || DECLARED_NO_ALLERGY.test(summary);
+  return (
+    FOOD_ALLERGY_CTX.test(n) ||
+    hasShortFoodAllergyAvoidMarker(summary) ||
+    /重度|重症|severe|命に関わる|唇が腫れ|あれるぎー/u.test(n)
+  );
 }
 
 export function hasShortFoodAllergyAvoidMarker(summary: string): boolean {
@@ -122,6 +137,16 @@ export function recordHasSevereCooccurrence(normalizedFull: string): boolean {
   const hasSevere = sentenceHasSevereContext(normalizedFull);
   if (hasFood && hasSevere) return true;
   const parts = normalizedFull.split(/[。、\n]/);
+  if (
+    hasFood &&
+    parts.some(
+      (part) =>
+        /(重度|重症|severe)/u.test(part) &&
+        !NON_ALLERGY_SEVERE_TOPIC.test(part),
+    )
+  ) {
+    return true;
+  }
   for (const part of parts) {
     const p = part.trim();
     if (!p) continue;
@@ -141,8 +166,12 @@ export function hasSevereSafetyMarkers(summary: string): boolean {
 
 /** 全文が否定のみ（例: アレルギーなし / ○○アレルギーはない） */
 export function isExactAllergyNegationOnly(summary: string): boolean {
-  if (isDeclaredNoAllergySummary(summary)) return true;
   const n = norm(summary);
+  if (hasAllergenContent(summary)) {
+    if (/(ただし|けど|けれど|が、|夕食時|聞いたが)/u.test(n)) return false;
+    if (/重度|重症|severe|腫れ|えぴ|命に関わる/u.test(n)) return false;
+  }
+  if (isDeclaredNoAllergySummary(summary)) return true;
   if (/^あれるぎー(なし|ない|無し|はない|ではない|ではありません)\.?$/u.test(n)) {
     return true;
   }
@@ -246,7 +275,6 @@ function wouldBeSafetyMomentCore(
 ): boolean {
   if (m.visibility !== "normal") return false;
   const s = m.summary.trim();
-  if (isDeclaredNoAllergySummary(s)) return false;
   if (
     EMERGENCY_VISIT_NON_FOOD.test(s) &&
     !FOOD_ALLERGY_CTX.test(norm(s))
@@ -254,9 +282,9 @@ function wouldBeSafetyMomentCore(
     return false;
   }
   if (isPreferenceOnlySummary(s)) return false;
-  if (isExactAllergyNegationOnly(s)) return false;
   const n = norm(s);
   if (hasSevereSafetyMarkers(s) || recordHasSevereCooccurrence(n)) return true;
+  if (isExactAllergyNegationOnly(s)) return false;
   if (m.categoryId === "health_allergy") {
     if (SEVERE_NEGATION.test(n)) return false;
     if (/アレルギー(ではない|ではありません|はない|じゃない|無し)/u.test(s)) {
@@ -341,7 +369,7 @@ export function unlinkReviewDisplay(m: Moment): UnlinkReviewDisplay | null {
     };
   }
 
-  if (hasShortFoodAllergyAvoidMarker(original) || isSuspectMomentBody(pseudo)) {
+  if (hasShortFoodAllergyAvoidMarker(original)) {
     const safetyBoxLine = `要確認（紐付け解除後）: ${prefix}${original}`;
     return {
       tier: "suspect",

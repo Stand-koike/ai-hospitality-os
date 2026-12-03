@@ -65,6 +65,7 @@ export function syncPrepChecklistRows(
     "handoff-note",
     "timeline-note",
     "prep-collapse",
+    "safety-mirror",
   ]);
   const validDrafts = drafts.filter(
     (d) =>
