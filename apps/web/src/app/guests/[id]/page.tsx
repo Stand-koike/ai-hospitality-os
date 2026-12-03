@@ -244,7 +244,7 @@ export default async function GuestDetailPage({ params }: Props) {
                 )}
                 {e.kind === "guest_moment" ? (
                   <p className="mt-0.5 text-zinc-800">
-                    <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
+                    <span className="mr-2 text-xs font-medium text-zinc-600">
                       {e.categoryLabel}
                     </span>
                     {e.summary}
@@ -271,7 +271,7 @@ export default async function GuestDetailPage({ params }: Props) {
             href={`/guests/${id}/timeline`}
             className="mt-2 inline-block text-sm text-blue-700 underline"
           >
-            タイムラインを開く
+            すべての記録を見る
           </Link>
         )}
       </section>

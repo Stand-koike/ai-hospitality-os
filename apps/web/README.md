@@ -1,62 +1,62 @@
 # apps/web — 藍 ai（簡素ピロット）
 
-**ならいの風**を想定した簡素 MVP：ゲスト認識・クイックメモ・構造化された「避けたい食材／アレルギー確認」チップのみ。自由文からのアレルギー推測・移行フロー・準備チェックリストは含みません。
+**ならいの風**を想定した簡素 MVP：ゲスト認識・カテゴリ記録（Guest Moment）・食べられない・避けたいもののチップ管理。
 
 ## スタック
 
-Next.js 15 · TypeScript · Drizzle ORM · SQLite（`data/lan-ai.db`）
+Next.js 15 · TypeScript · Drizzle ORM · SQLite（`DATABASE_URL`、例: `file:./data/app.db`）
 
 ## セットアップ
 
 ```bash
 cd apps/web
 cp .env.example .env
+# STAFF_ACCESS_PIN と AUTH_SESSION_SECRET を編集
 npm ci
 npm run db:migrate
+npm run dev              # http://localhost:3000 → /login
 ```
 
 ### 認証
 
-施設共有 PIN（`STAFF_ACCESS_PIN`）と `AUTH_SESSION_SECRET`。`STAFF_ADMIN_NAMES` で管理者表示名を指定（避けたい食材の削除は管理者のみ）。
+共有 PIN（`STAFF_ACCESS_PIN`）と `AUTH_SESSION_SECRET`。ログイン時の**表示名**は記録の `created_by` にのみ使用。`STAFF_ADMIN_NAMES` で管理者を指定（食べられないものの削除など）。
 
-### データモデル（簡素）
+### デモデータ（任意）
 
-- `guest_food_avoidances` — チップ選択 + その他自由文・対象者・確認済フラグ
-- `guest_moments` — クイックメモ（好きなもの / 思い出 / 場所 / 記念日 / その他）
-- 既存のゲスト・予約・リピートマッチ・ハンドオフ・タイムライン
+```bash
+npm run seed:recognition-pilot
+```
 
-マイグレーションは `drizzle/0000_lan_ai_simple.sql` の単一ファイルです。
+リピート認識・紐付け候補の検証用データを投入します。
+
+### 記録の入口（統一）
+
+新規記録は **お客様情報** ページの「記録」ブロック（`#profile-capture`）と **モバイル記録**（`/guests/:id/capture`）のみ。`POST /api/guests/:id/moments`。
+
+`/guests/:id/timeline` は**閲覧専用**（Moment と過去の自由メモを時系列表示）。自由メモの新規投稿 API はありません。
+
+## データモデル（要点）
+
+- `guest_food_avoidances` — 食べられない・避けたいもの（確認済み昇格あり）
+- `guest_moments` — カテゴリ付き記録
+- `timeline_entries` — 過去データの自由メモ（読み取り・紐付け解除時の移送のみ）
+
+マイグレーション: `drizzle/0000_lan_ai_simple.sql` + `0001_drop_handoff_and_read.sql`
 
 ## 検証
 
 ```bash
 npm run typecheck
+npm run lint
+npm run build
 npm run verify:all
+npm run verify:brief
 ```
-
-`verify:all` = foundation · import · resolution · recognition · simple
 
 ## 予約取り込み（ねっぱん）
 
-日次で **ねっぱん** からエクスポートした CSV を `/import` からアップロードします。
+日次で CSV を `/import` からアップロード。`IMPORT_CSV_PROFILE=neppan` でねっぱん想定ヘッダーを補助。
 
-| 環境変数 | 説明 |
-|----------|------|
-| `IMPORT_CSV_PROFILE` | `standard`（既定）または `neppan` |
-| `IMPORT_CSV_MAP_JSON` | 任意。canonical 列名 → 施設 CSV ヘッダー の JSON |
+## 意図的に含めないもの
 
-**藍 ai 標準列（canonical）**: `external_reservation_id`, `guest_name`, `check_in`, `check_out`, `email`, `phone`, `guest_name_kana`, `guest_count`, `room`, `source`, `booked_at`, `notes`
-
-**ねっぱんプロファイル**（`IMPORT_CSV_PROFILE=neppan`）は上記の別名を自動推測します（例: `予約番号`→`external_reservation_id`, `宿泊者名`→`guest_name`, `チェックイン`→`check_in`）。足りない列は `IMPORT_CSV_MAP_JSON` で指定してください。
-
-## ピロット運用メモ
-
-- **対象**: 下田市外浦・漁師の民宿 **ならいの風**（7 室）
-- **意図的に後回し**: 個人 PIN、APPI 同意フロー、再訪ナッジ、利用メトリクス、音声入力
-
-## 開発
-
-```bash
-npm run dev
-npm run seed:recognition-pilot
-```
+外部 AI API、申し送り・既読、音声入力、自由メモの新規投稿 UI。

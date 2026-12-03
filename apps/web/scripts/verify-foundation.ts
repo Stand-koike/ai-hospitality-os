@@ -6,7 +6,7 @@ import { closeDb } from "../src/db/client";
 import { createGuest } from "../src/lib/repositories/guests";
 import { createReservation } from "../src/lib/repositories/reservations";
 import { createStay } from "../src/lib/repositories/stays";
-import { createTimelineEntry } from "../src/lib/repositories/timeline";
+import { createGuestMoment } from "../src/lib/repositories/moments";
 
 async function main() {
   const guest = createGuest({
@@ -29,13 +29,20 @@ async function main() {
     checkInDate: reservation.checkInDate,
     checkOutDate: reservation.checkOutDate,
   });
-  const entry = createTimelineEntry({
+  const moment = createGuestMoment({
     guestId: guest.id,
-    body: "Foundation verify: 短文メモ",
+    categoryId: "other",
+    summary: "Foundation verify: 記録テスト",
     relatedReservationId: reservation.id,
+    createdBy: "verify",
   });
   console.log(
-    JSON.stringify({ guest: guest.id, reservation: reservation.id, stay: stay.id, entry: entry.id }),
+    JSON.stringify({
+      guest: guest.id,
+      reservation: reservation.id,
+      stay: stay.id,
+      moment: moment.id,
+    }),
   );
   closeDb();
 }

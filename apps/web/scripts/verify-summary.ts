@@ -9,7 +9,8 @@ import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
 import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
-import { createTimelineEntry, listTimelineForGuest } from "../src/lib/repositories/timeline";
+import { createGuestMoment } from "../src/lib/repositories/moments";
+import { listMergedTimelineForGuest } from "../src/lib/timeline/merged";
 
 function addDays(isoDate: string, days: number): string {
   const [y, m, d] = isoDate.split("-").map(Number);
@@ -46,11 +47,17 @@ function main() {
   if (!summary.currentReservation) throw new Error("no current reservation");
   if (summary.currentStayRoom !== "202") throw new Error("room mismatch");
 
-  createTimelineEntry({ guestId, body: "接客メモテスト" });
-  const entries = listTimelineForGuest(guestId);
-  if (entries.length < 1) throw new Error("timeline empty");
-  const updated = buildGuestSummary(guestId, today);
-  if (!updated || updated.timelineTotalCount < 1) throw new Error("timeline count");
+  createGuestMoment({
+    guestId,
+    categoryId: "memory",
+    summary: "接客記録テスト",
+    createdBy: "verify",
+  });
+  const merged = listMergedTimelineForGuest(guestId);
+  if (merged.length < 1) throw new Error("merged timeline empty");
+  if (!merged.some((e) => e.kind === "guest_moment")) {
+    throw new Error("moment missing from merged timeline");
+  }
 
   console.log("verify-summary: ok");
 }

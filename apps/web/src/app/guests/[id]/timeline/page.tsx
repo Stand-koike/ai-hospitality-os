@@ -1,23 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getGuestById } from "@/lib/repositories/guests";
-import { buildGuestSummary } from "@/lib/guests/summary";
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
-import { TimelineNoteForm } from "../timeline-note-form";
+import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export { dynamic };
 
 type Props = { params: Promise<{ id: string }> };
-
-import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export default async function GuestTimelinePage({ params }: Props) {
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) notFound();
 
-  const summary = buildGuestSummary(id);
   const timeline = listMergedTimelineForGuest(id);
 
   return (
@@ -29,12 +25,20 @@ export default async function GuestTimelinePage({ params }: Props) {
         記録の時系列 — {guest.displayName}
       </h1>
       <p className="mt-1 text-sm text-zinc-600">
-        自由メモとカテゴリ記録を時系列で表示します。追記のみ。
+        カテゴリ記録と過去の自由メモを時系列で表示します（閲覧のみ）。
+      </p>
+      <p className="mt-2 text-sm">
+        <Link
+          href={`/guests/${id}#profile-capture`}
+          className="text-blue-700 underline"
+        >
+          お客様情報で記録を追加
+        </Link>
       </p>
 
-      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4">
+      <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4">
         {timeline.length === 0 ? (
-          <p className="text-sm text-zinc-500">まだメモはありません。</p>
+          <p className="text-sm text-zinc-500">まだ記録はありません。</p>
         ) : (
           <ul className="divide-y divide-zinc-100 text-sm">
             {timeline.map((e) => (
@@ -42,13 +46,18 @@ export default async function GuestTimelinePage({ params }: Props) {
                 <time className="text-xs text-zinc-500">
                   {formatFacilityDateTime(e.occurredAt)}
                 </time>
+                {e.createdBy && (
+                  <span className="ml-2 text-xs text-zinc-500">
+                    · {e.createdBy}
+                  </span>
+                )}
                 {e.kind === "guest_moment" ? (
                   <p className="mt-1 text-zinc-800">
-                    <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
+                    <span className="mr-2 text-xs font-medium text-zinc-600">
                       {e.categoryLabel}
                     </span>
                     {e.unlinkReview ? (
-                      <span className="mr-1 text-xs font-medium text-amber-900">
+                      <span className="mr-1 text-xs text-amber-900">
                         要確認（紐付け解除済みの予約で記録）
                       </span>
                     ) : null}
@@ -60,16 +69,15 @@ export default async function GuestTimelinePage({ params }: Props) {
                     )}
                   </p>
                 ) : (
-                  <p className="mt-1 whitespace-pre-wrap text-zinc-800">{e.body}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-zinc-800">
+                    <span className="mr-2 text-xs text-zinc-500">（自由メモ）</span>
+                    {e.body}
+                  </p>
                 )}
               </li>
             ))}
           </ul>
         )}
-        <TimelineNoteForm
-          guestId={id}
-          relatedReservationId={summary?.currentReservation?.id ?? null}
-        />
       </section>
     </main>
   );

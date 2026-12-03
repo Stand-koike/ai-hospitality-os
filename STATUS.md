@@ -1,6 +1,6 @@
 # プロジェクト状況（藍 ai / ai-hospitality-os）
 
-**最終更新**: 2026-12-02  
+**最終更新**: 2026-12-03  
 **正本**: https://github.com/Stand-koike/ai-hospitality-os
 
 このファイルは「いま何が終わって、次に何か」を短くまとめたものです。詳細は各ドキュメントを参照してください。
@@ -14,7 +14,7 @@
 | **Phase 0** プロダクト定義 | **完了** | `docs/`（01〜09）・`decision-log/` |
 | **Phase 1** 仕様 | **完了（Ready）** | `specs/phase-1-implementation.md` §15 · `phase-1-exit-criteria.md` |
 | **Phase 1.5** Batch β | **実装済** | リピート準備・同行 · `verify:beta` |
-| **Phase 1** 実装（`apps/web`） | **Step 8 完了** | Brief〜Timeline + 共有 PIN 認証 + 前回までの記録（決定的表示） |
+| **Phase 1** 実装（`apps/web`） | **簡素ピロット** | Brief・紐付け・食事配慮・Moment 記録（単一入口）・前回までの記録。AI/申し送り/既読なし |
 | **CI** | **あり** | `.github/workflows/ci.yml`（lint · build · verify） |
 | パイロット施設 | 未決定 | 7 室・1 施設（名称・地域・OTA は未決） |
 
@@ -50,7 +50,7 @@ ai-hospitality-os/
 5. パイロット施設決定
 6. 出口条件の最終確認: [specs/phase-1-exit-criteria.md](specs/phase-1-exit-criteria.md)
 
-**デバイス（決定済）**: メイン＝タブレット/PC。モバイル＝Brief 確認 + Timeline メモ（Resolution はメイン端末）→ [decision-log/20261001-device-strategy-phase1.md](decision-log/20261001-device-strategy-phase1.md)
+**デバイス（決定済）**: メイン＝タブレット/PC。モバイル＝Brief 確認 + モバイル記録（Resolution はメイン端末）→ [decision-log/20261001-device-strategy-phase1.md](decision-log/20261001-device-strategy-phase1.md)
 
 ---
 

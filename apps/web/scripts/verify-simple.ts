@@ -127,6 +127,11 @@ for (const file of walk(srcRoot)) {
   const text = readFileSync(file, "utf8");
   assert(!aiForbidden.test(text), `no external AI API in ${file}`);
   assert(!handoffForbidden.test(text), `no handoff/read in ${file}`);
+  assert(!/createTimelineEntry/.test(text), `no timeline create in ${file}`);
+  assert(!/TimelineNoteForm/.test(text), `no timeline note form in ${file}`);
+  if (file.includes("timeline/route.ts")) {
+    assert(!/export async function POST/.test(text), "timeline API read-only");
+  }
 }
 
 const today = getFacilityToday();

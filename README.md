@@ -4,7 +4,7 @@
 
 宿泊施設で働く人の**行動変容**を起点に、お客様への理解・記録・共有をつなぎ、接客と関係性を支えるプロダクトです。
 
-**いまの状況**: [STATUS.md](STATUS.md)（Phase 1 MVP Step 8 まで・Paper Output が残り）
+**いまの状況**: [STATUS.md](STATUS.md)（簡素ピロット実装中・Paper Output が残り）
 
 | 項目 | 内容 |
 |------|------|
@@ -37,7 +37,7 @@
 - **藍 ai は PMS 非代替**。予約の正本は施設側の予約管理（または表運用）に置く。
 - **取り込み**：手動入力 + **藍 ai 標準 CSV**（スプレッドシートは CSV 同一経路）。詳細は decision-log。
 - **MVP 外**：予約メール解析、Make / Google Sheets / Calendar を前提とした連携、OTA/PMS リアルタイム API。
-- **AI（Phase 1）**：Guest 履歴の**要約**のみ（断定・自動接客はしない）。
+- **記録**：カテゴリ付き Guest Moment のみ（外部 AI・申し送りなし）。
 
 ## パイロット（確定）
 
@@ -57,6 +57,7 @@ cp .env.example .env
 npm ci
 npm run db:migrate
 npm run dev             # http://localhost:3000 → /login
+npm run seed:recognition-pilot   # 任意: デモデータ
 npm run verify:all      # foundation · import · resolution · recognition · simple
 ```
 
