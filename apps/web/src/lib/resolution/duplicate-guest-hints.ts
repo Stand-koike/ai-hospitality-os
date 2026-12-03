@@ -1,13 +1,20 @@
 import { listGuests } from "@/lib/repositories/guests";
 import { getGuestById } from "@/lib/repositories/guests";
-import { listSafetyMoments } from "@/lib/repositories/moments";
-import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
+import {
+  formatSafetyLabel,
+  listSafetyMoments,
+} from "@/lib/repositories/moments";
 import { listStaysForGuest } from "@/lib/repositories/stays";
 import {
   normalizeEmail,
   normalizePersonName,
   normalizePhone,
 } from "./name-normalize";
+import {
+  hasUsableContactPair,
+  isPlaceholderEmail,
+  isPlaceholderPhone,
+} from "./contact-placeholders";
 
 function staySummary(guestId: string): { count: number; lastOut: string | null } {
   const stays = listStaysForGuest(guestId).filter((s) => s.status === "completed");
@@ -46,32 +53,85 @@ export function guestsAreExactSameRecord(
   const phA = a.contactPhone ? normalizePhone(a.contactPhone) : null;
   const phB = b.contactPhone ? normalizePhone(b.contactPhone) : null;
   if (!phA || !phB || phA !== phB) return false;
+  if (isPlaceholderEmail(a.contactEmail) || isPlaceholderEmail(b.contactEmail)) {
+    return false;
+  }
+  if (isPlaceholderPhone(a.contactPhone) || isPlaceholderPhone(b.contactPhone)) {
+    return false;
+  }
   return true;
 }
 
-function peerHasAnySafety(peerId: string): boolean {
-  if (listSafetyMoments(peerId).length > 0) return true;
-  return safetyHighlightLines(peerId).some(
-    (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
-  );
+function peerHasConfirmedSafety(peerId: string): boolean {
+  return listSafetyMoments(peerId).length > 0;
+}
+
+function contactUsableForPeerMatch(
+  guest: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  if (isPlaceholderEmail(guest.contactEmail)) return false;
+  if (isPlaceholderPhone(guest.contactPhone)) return false;
+  return hasUsableContactPair(guest.contactEmail, guest.contactPhone);
+}
+
+/** 連絡先が完全一致（ダミー除外） */
+function guestsHaveMatchingContacts(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  if (!contactUsableForPeerMatch(a) || !contactUsableForPeerMatch(b)) {
+    return false;
+  }
+  return guestsAreExactSameRecord(a, b);
+}
+
+function contactsFullyDifferent(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  const emA = a.contactEmail ? normalizeEmail(a.contactEmail) : null;
+  const emB = b.contactEmail ? normalizeEmail(b.contactEmail) : null;
+  const phA = a.contactPhone ? normalizePhone(a.contactPhone) : null;
+  const phB = b.contactPhone ? normalizePhone(b.contactPhone) : null;
+  if (emA && emB && phA && phB && emA !== emB && phA !== phB) return true;
+  return false;
+}
+
+function contactsPartiallyAlign(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  if (guestsHaveMatchingContacts(a, b)) return false;
+  if (contactsFullyDifferent(a, b)) return false;
+  if (!peerHasConfirmedSafety(b.id)) return false;
+  if (!hasUsableContactPair(b.contactEmail, b.contactPhone)) return true;
+  const emA = a.contactEmail ? normalizeEmail(a.contactEmail) : null;
+  const emB = b.contactEmail ? normalizeEmail(b.contactEmail) : null;
+  const phA = a.contactPhone ? normalizePhone(a.contactPhone) : null;
+  const phB = b.contactPhone ? normalizePhone(b.contactPhone) : null;
+  if (emA && emB && emA === emB && phA && phB && phA !== phB) return true;
+  if (phA && phB && phA === phB && emA && emB && emA !== emB) return true;
+  if ((emA && emB && emA === emB) && (!phA || !phB)) return true;
+  if ((phA && phB && phA === phB) && (!emA || !emB)) return true;
+  return false;
 }
 
 export const PEER_SAFETY_CONFIRM_LINE =
-  "要確認: 同名の別記録に【安全】あり・要本人確認";
+  "要確認: 同名の別記録に安全情報あり・要本人確認";
+
+export type PeerSafetyConfirmMeta = {
+  label: string;
+  sourceExcerpt: string;
+};
 
 export function duplicatePeerSafetyContentLine(guestId: string): string | null {
   const { guest, dupes } = duplicatePeerGuests(guestId);
   if (!guest) return null;
   for (const peer of dupes) {
-    if (!guestsAreExactSameRecord(guest, peer)) continue;
-    const line = safetyHighlightLines(peer.id).find(
-      (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
-    );
-    if (!line) continue;
-    const body = line
-      .replace(/^要確認（紐付け解除後）【安全】/u, "")
-      .replace(/^要確認（紐付け解除後）:\s*/u, "")
-      .replace(/^要確認:\s*アレルギーの可能性\s*[—–-]\s*/u, "")
+    if (!guestsHaveMatchingContacts(guest, peer)) continue;
+    const safety = listSafetyMoments(peer.id)[0];
+    if (!safety) continue;
+    const body = formatSafetyLabel(safety.summary, safety.subjectWho)
       .replace(/^【安全】/u, "")
       .trim();
     if (body) return `別の記録にも【安全】: ${body.slice(0, 96)}`;
@@ -81,12 +141,23 @@ export function duplicatePeerSafetyContentLine(guestId: string): string | null {
 
 /** 同名だが連絡先不一致など — 健康内容は出さない */
 export function duplicatePeerSafetyConfirmLine(guestId: string): string | null {
+  return duplicatePeerSafetyConfirmMeta(guestId)?.label ?? null;
+}
+
+export function duplicatePeerSafetyConfirmMeta(
+  guestId: string,
+): PeerSafetyConfirmMeta | null {
   const { guest, dupes } = duplicatePeerGuests(guestId);
   if (!guest) return null;
   for (const peer of dupes) {
-    if (guestsAreExactSameRecord(guest, peer)) continue;
-    if (!peerHasAnySafety(peer.id)) continue;
-    return PEER_SAFETY_CONFIRM_LINE;
+    if (!contactsPartiallyAlign(guest, peer)) continue;
+    if (!peerHasConfirmedSafety(peer.id)) continue;
+    const st = staySummary(peer.id);
+    const last = st.lastOut ?? "前回滞在なし";
+    return {
+      label: PEER_SAFETY_CONFIRM_LINE,
+      sourceExcerpt: `同名別登録（最終滞在 ${last} · 要本人確認）`,
+    };
   }
   return null;
 }

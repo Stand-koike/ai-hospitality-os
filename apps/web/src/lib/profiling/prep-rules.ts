@@ -19,7 +19,7 @@ import {
   unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
 import {
-  duplicatePeerSafetyConfirmLine,
+  duplicatePeerSafetyConfirmMeta,
   duplicatePeerSafetyContentLine,
 } from "@/lib/resolution/duplicate-guest-hints";
 import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
@@ -113,26 +113,12 @@ export function draftPrepRules(
       tier: "safety",
     });
   }
-  const peerConfirm = duplicatePeerSafetyConfirmLine(guestId);
+  const peerConfirm = duplicatePeerSafetyConfirmMeta(guestId);
   if (peerConfirm) {
     items.push({
-      label: peerConfirm,
+      label: peerConfirm.label,
       sourceMomentId: PEER_SAFETY_CONFIRM_SOURCE,
-      sourceExcerpt: "同名別登録（要本人確認）",
-      sortOrder: order++,
-      tier: "safety",
-    });
-  }
-
-  for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
-    const d = unlinkReviewDisplay(m);
-    if (!d) continue;
-    if (d.tier === "neutral") continue;
-    const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
-    items.push({
-      label: `${d.prepLabel}${kitchen}`,
-      sourceMomentId: m.id,
-      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      sourceExcerpt: peerConfirm.sourceExcerpt,
       sortOrder: order++,
       tier: "safety",
     });
@@ -155,6 +141,20 @@ export function draftPrepRules(
     if (!suspect) continue;
     items.push({
       label: `${suspect} — 厨房・客室に必ず伝える`,
+      sourceMomentId: m.id,
+      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
+
+  for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
+    const d = unlinkReviewDisplay(m);
+    if (!d) continue;
+    if (d.tier === "neutral") continue;
+    const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
+    items.push({
+      label: `${d.prepLabel}${kitchen}`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: order++,
@@ -235,6 +235,7 @@ export function draftPrepRules(
       });
       continue;
     }
+    if (isExactAllergyNegationOnly(body)) continue;
     const timelineSuspect = allergySuspectLine({
       categoryId: "other_notable",
       summary: body,
@@ -252,6 +253,7 @@ export function draftPrepRules(
       });
       continue;
     }
+    if (isExactAllergyNegationOnly(body)) continue;
     items.push({
       label: `メモより: ${body.slice(0, 100)}`,
       sourceMomentId: TIMELINE_NOTE_SOURCE,
@@ -399,7 +401,7 @@ export function draftPrepRules(
 
   for (const line of safetyHighlightLines(guestId)) {
     if (line.startsWith("別の記録にも")) continue;
-    if (line.includes("同名の別記録に【安全】あり")) continue;
+    if (line.includes("同名の別記録に安全情報あり")) continue;
     const short = line.slice(0, 16);
     if (items.some((i) => i.label.includes(short))) continue;
     const kitchen = line.includes("【安全】") || line.startsWith("要確認");

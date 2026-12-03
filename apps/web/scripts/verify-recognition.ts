@@ -1,6 +1,7 @@
 /**
  * Phase A P0/P1 regression — recognition safety (round 2).
  */
+import { writeFileSync } from "node:fs";
 import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
 
 prepareIsolatedVerifyDb("recognition");
@@ -1736,8 +1737,8 @@ async function main() {
     "r14-4 no peer health content when contact differs",
   );
   assert(
-    duplicatePeerSafetyConfirmLine(satoA.id) === PEER_SAFETY_CONFIRM_LINE,
-    "r14-4 content-free same-name safety line",
+    duplicatePeerSafetyConfirmLine(satoA.id) === null,
+    "r15-5b sato fully different contacts: no confirm line",
   );
 
   const { avoidDislikeConfirmPrepLabel } = await import("../src/lib/moments/safety");
@@ -2024,6 +2025,395 @@ async function main() {
   for (let i = 0; i < 45; i++) recordLoginFailure(bruteReq, `attk-${i % 3}`);
   const { globalLoginSlowdownMs } = await import("../src/lib/auth/login-rate-limit");
   assert(globalLoginSlowdownMs() >= 4000, "r12-7 global slowdown under brute force");
+
+  const { isExactAllergyNegationOnly } = await import("../src/lib/moments/safety");
+  const regressionFood = [
+    "アレルギーは特にないとのこと、ただ牛乳は飲めない",
+    "アレルギーは特にないが、えびでかゆくなる",
+    "アレルギーは特にない。でもそばは無理",
+    "アレルギーは特にない、カニを除く",
+    "アレルギーは特にないとのこと（そばを除く）",
+    "アレルギーなし（本人申告、えびは除く）",
+    "アレルギーなし（そば以外・本人申告）",
+    "アレルギーは特にないが、えびNG",
+  ];
+  for (const text of regressionFood) {
+    assert(
+      !isExactAllergyNegationOnly(text),
+      `r15-1 not pure negation ${text.slice(0, 10)}`,
+    );
+    const pseudo = safetyGuest(`R15-1-${text.slice(0, 4)}`, "health_allergy", text);
+    assert(
+      wouldBeSafetyMoment(pseudo) ||
+        Boolean(allergySuspectLine(pseudo)) ||
+        Boolean(allergySuspectLine(safetyGuest("x", "avoid_dislikes", text))),
+      `r15-1 still safety/suspect ${text.slice(0, 10)}`,
+    );
+  }
+  const pureNeg = [
+    "アレルギーなし（本人申告）",
+    "食物アレルギーはありません",
+    "特にアレルギーはないです",
+    "アレルギーなしとのこと",
+    "食物アレルギーなし（自己申告）",
+    "No known allergies",
+    "卵アレルギーなし",
+  ];
+  for (const text of pureNeg) {
+    assert(isExactAllergyNegationOnly(text), `r15-1 pure neg ${text.slice(0, 8)}`);
+    assert(
+      saveHintForText(text) === null && safetyLineForFreeMemo(text) === null,
+      `r15-1 pure neg silent ${text.slice(0, 8)}`,
+    );
+  }
+  const pureNegGuest = createGuest({ displayName: "PureNeg R15" });
+  createGuestMoment({
+    guestId: pureNegGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "卵アレルギーなし",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: pureNegGuest.id,
+    categoryId: "conversation_interests",
+    summary: "ワイン",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: pureNegGuest.id,
+    categoryId: "room_bedding",
+    summary: "和室",
+    createdBy: "テスト",
+  });
+  const pureAi = await generateCitedSuggestions(pureNegGuest.id);
+  assert(
+    !pureAi.suggestions.some((s) => s.text.includes("配慮すべき点")),
+    "r15-1 pure neg not cited as avoid",
+  );
+  const purePrepExt = `REC-R15-PNEG-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: purePrepExt,
+        guest_name: "PureNeg R15",
+        check_in: today,
+        check_out: addDays(today, 1),
+        phone: "090-1510-0000",
+        guest_count: "2",
+        room: "610",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const purePrepRes = getReservationByExternalId(purePrepExt)!;
+  verifyStaffLink(purePrepRes.id, pureNegGuest.id, "テスト");
+  createTimelineEntry({
+    guestId: pureNegGuest.id,
+    body: "卵アレルギーなし",
+    createdBy: "テスト",
+    relatedReservationId: purePrepRes.id,
+  });
+  const purePrep = draftPrepRules(pureNegGuest.id, purePrepRes.id);
+  assert(
+    !purePrep.some((p) => p.label.includes("メモより: 卵アレルギーなし")),
+    "r15-1 pure neg no prep memo",
+  );
+
+  const eggRegenGuest = createGuest({ displayName: "EggRegen R15" });
+  const eggPastExt = `REC-R15-EGG-P-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: eggPastExt,
+        guest_name: "EggRegen R15",
+        check_in: addDays(today, -10),
+        check_out: addDays(today, -8),
+        phone: "090-1515-1515",
+        guest_count: "2",
+        room: "701",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const eggPast = getReservationByExternalId(eggPastExt)!;
+  verifyStaffLink(eggPast.id, eggRegenGuest.id, "テスト");
+  createStay({
+    guestId: eggRegenGuest.id,
+    reservationId: eggPast.id,
+    checkInDate: eggPast.checkInDate,
+    checkOutDate: eggPast.checkOutDate,
+    status: "completed",
+  });
+  const eggStayExt = `REC-R15-EGG-S-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: eggStayExt,
+        guest_name: "EggRegen R15",
+        check_in: today,
+        check_out: addDays(today, 1),
+        phone: "090-1515-1515",
+        guest_count: "2",
+        room: "702",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const eggStay = getReservationByExternalId(eggStayExt)!;
+  verifyStaffLink(eggStay.id, eggRegenGuest.id, "テスト");
+  createTimelineEntry({
+    guestId: eggRegenGuest.id,
+    body: "卵NG",
+    createdBy: "テスト",
+    relatedReservationId: eggStay.id,
+  });
+  syncPrepChecklistRows(eggRegenGuest.id, eggStay.id);
+  syncPrepChecklistRows(eggRegenGuest.id, eggStay.id);
+  const eggRows = listPrepChecklistForReservation(eggStay.id);
+  assert(
+    eggRows.some((r) => r.label.includes("卵NG") || r.label.includes("卵")),
+    "r15-2 eggNG survives prep regen",
+  );
+
+  const fujiPrepGuest = createGuest({
+    displayName: "藤原 R15",
+    contactEmail: "fuji-r15@example.com",
+    contactPhone: "090-1516-1516",
+  });
+  const fujiPast = `REC-R15-FUJI-P-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: fujiPast,
+        guest_name: "藤原 R15",
+        check_in: addDays(today, -30),
+        check_out: addDays(today, -28),
+        email: "fuji-r15@example.com",
+        phone: "090-1516-1516",
+        guest_count: "2",
+        room: "305",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const fujiPastRes = getReservationByExternalId(fujiPast)!;
+  verifyStaffLink(fujiPastRes.id, fujiPrepGuest.id, "テスト");
+  createStay({
+    guestId: fujiPrepGuest.id,
+    reservationId: fujiPastRes.id,
+    checkInDate: fujiPastRes.checkInDate,
+    checkOutDate: fujiPastRes.checkOutDate,
+    status: "completed",
+  });
+  const fujiStay = `REC-R15-FUJI-S-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: fujiStay,
+        guest_name: "藤原 R15",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "fuji-r15@example.com",
+        phone: "090-1516-1516",
+        guest_count: "2",
+        room: "306",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const fujiStayRes = getReservationByExternalId(fujiStay)!;
+  verifyStaffLink(fujiStayRes.id, fujiPrepGuest.id, "テスト");
+  createGuestMoment({
+    guestId: fujiPrepGuest.id,
+    categoryId: "health_allergy",
+    summary: "卵アレルギー",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: fujiPrepGuest.id,
+    categoryId: "health_allergy",
+    summary: "そば重度",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: fujiPrepGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "提供で「蟹」を出さない",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: fujiPrepGuest.id,
+    categoryId: "food_drink",
+    summary: "日本酒好き",
+    createdBy: "テスト",
+  });
+  const fujiRules = draftPrepRules(fujiPrepGuest.id, fujiStayRes.id);
+  const idxEgg = fujiRules.findIndex((p) => p.label.includes("卵"));
+  const idxSoba = fujiRules.findIndex((p) => p.label.includes("そば"));
+  const idxCrab = fujiRules.findIndex(
+    (p) => p.label.includes("蟹") && p.label.startsWith("要確認"),
+  );
+  const idxSake = fujiRules.findIndex((p) => p.label.includes("日本酒"));
+  assert(idxEgg >= 0 && idxSoba >= 0 && idxCrab >= 0 && idxSake >= 0, "r15-3 fuji rows present");
+  assert(idxCrab < idxSake, "r15-3 crab confirm before preference");
+  assert(idxEgg < idxCrab, "r15-3 safety before crab confirm");
+
+  assert(
+    wouldBeSafetyMoment(
+      safetyGuest("R15-4a", "health_allergy", "そば。命に関わります"),
+    ),
+    "r15-4 soba life threat",
+  );
+  assert(
+    !wouldBeSafetyMoment(
+      safetyGuest("R15-4b", "other_notable", "命に関わる仕事（医師）"),
+    ),
+    "r15-4 life threat job not safety",
+  );
+  assert(
+  Boolean(allergySuspectLine(safetyGuest("R15-4c", "avoid_dislikes", "貝NG"))),
+    "r15-4 貝NG",
+  );
+  assert(
+    Boolean(
+      allergySuspectLine(safetyGuest("R15-4d", "avoid_dislikes", "あさり・しじみ不可")),
+    ),
+    "r15-4 clams",
+  );
+
+  const unlinkPeer = createGuest({
+    displayName: "Peer R15",
+    contactEmail: "peer-r15@example.com",
+    contactPhone: "090-1517-1517",
+  });
+  createGuestMoment({
+    guestId: unlinkPeer.id,
+    categoryId: "health_allergy",
+    summary: "くるみ重度※森 健二様の申告",
+    createdBy: "テスト",
+  });
+  const unlinkM = listMomentsForGuest(unlinkPeer.id)[0]!;
+  setMomentUnlinkReview(unlinkM.id, true);
+  const selfPeer = createGuest({
+    displayName: "Peer R15",
+    contactEmail: "peer-r15@example.com",
+    contactPhone: "090-1517-1517",
+  });
+  assert(
+    duplicatePeerSafetyContentLine(selfPeer.id) === null,
+    "r15-5a unlink review not in peer content",
+  );
+
+  const partialA = createGuest({
+    displayName: "部分一致 A",
+    contactEmail: "partial-r15@example.com",
+    contactPhone: "090-1518-1111",
+  });
+  const partialB = createGuest({
+    displayName: "部分一致 A",
+    contactEmail: "partial-r15@example.com",
+    contactPhone: "090-1518-2222",
+  });
+  createGuestMoment({
+    guestId: partialB.id,
+    categoryId: "health_allergy",
+    summary: "そばNG",
+    createdBy: "テスト",
+  });
+  assert(
+    duplicatePeerSafetyConfirmLine(partialA.id) === PEER_SAFETY_CONFIRM_LINE,
+    "r15-5b partial contact confirm line",
+  );
+  assert(
+    duplicatePeerSafetyContentLine(partialA.id) === null,
+    "r15-5b partial contact no health body",
+  );
+
+  const ownS = createGuest({ displayName: "順序 R15" });
+  const ordExt = `REC-R15-ORD-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: ordExt,
+        guest_name: "順序 R15",
+        check_in: today,
+        check_out: addDays(today, 1),
+        phone: "090-1519-0000",
+        guest_count: "2",
+        room: "801",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const ordRes = getReservationByExternalId(ordExt)!;
+  verifyStaffLink(ordRes.id, ownS.id, "テスト");
+  createGuestMoment({
+    guestId: ownS.id,
+    categoryId: "health_allergy",
+    summary: "えび重度",
+    createdBy: "テスト",
+  });
+  const unlinkS = createGuestMoment({
+    guestId: ownS.id,
+    categoryId: "health_allergy",
+    summary: "かに重度（解除後）",
+    createdBy: "テスト",
+  });
+  setMomentUnlinkReview(unlinkS.id, true);
+  const orderedR15 = draftPrepRules(ownS.id, ordRes.id);
+  const idxOwn = orderedR15.findIndex((p) => p.label.includes("えび重度") && !p.label.includes("紐付け"));
+  const idxUnl = orderedR15.findIndex((p) => p.label.includes("紐付け解除後"));
+  assert(idxOwn >= 0 && idxUnl >= 0 && idxOwn < idxUnl, "r15-5c own safety before unlink");
+
+  const dupHdr = createGuest({ displayName: "HdrDedupe R15" });
+  createGuestMoment({
+    guestId: dupHdr.id,
+    categoryId: "health_allergy",
+    summary: "えびNG",
+    createdBy: "テスト",
+  });
+  createTimelineEntry({
+    guestId: dupHdr.id,
+    body: "えびNG",
+    createdBy: "テスト",
+  });
+  const { buildGuestProfileDisplay } = await import("../src/lib/guests/profile-display");
+  const hdr = buildGuestProfileDisplay(dupHdr.id);
+  const ebiLines = hdr.safetyLines.filter((l) => l.includes("えび"));
+  assert(ebiLines.length === 1, "r15-6 header dedupe identical safety");
+
+  assert(!isUsableStaffDisplayName("ー"), "r15-7 long vowel only");
+  assert(!isUsableStaffDisplayName("〇〇"), "r15-7 circle marks only");
+
+  writeFileSync(
+    "/tmp/wave15-screenshot-paths.json",
+    JSON.stringify(
+      {
+        fuji: `/guests/${fujiPrepGuest.id}#repeat-prep`,
+        ebi: `/guests/${eggRegenGuest.id}#repeat-prep`,
+      },
+      null,
+      2,
+    ),
+  );
 
   console.log("verify-recognition: ok");
 }

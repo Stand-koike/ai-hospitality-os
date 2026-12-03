@@ -8,6 +8,7 @@ import { getPartyByReservationId, listPastPartiesForGuest } from "@/lib/reposito
 import { buildGuestSummary } from "@/lib/guests/summary";
 import {
   allergySuspectLine,
+  isExactAllergyNegationOnly,
   isSafetyMoment,
   wouldBeSafetyMoment,
 } from "@/lib/moments/safety";
@@ -51,6 +52,7 @@ function momentEligibleForPreferenceSuggestion(
   m: ReturnType<typeof listMomentsForGuest>[0],
 ): boolean {
   if (m.categoryId === "health_allergy") return false;
+  if (isExactAllergyNegationOnly(m.summary)) return false;
   const pseudo = { ...m, unlinkReview: 0 };
   if (isSafetyMoment(pseudo) || wouldBeSafetyMoment(pseudo)) return false;
   if (allergySuspectLine(pseudo)) return false;
