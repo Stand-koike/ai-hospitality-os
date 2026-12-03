@@ -286,7 +286,7 @@ export function seedRecognitionPilot(): RecognitionPilotSeed {
     createGuestMoment({
       guestId: umikao.id,
       categoryId: "avoid_dislikes",
-      summary: "甲殻類は出さない（代表者）",
+      summary: "甲殻類アレルギー（代表者）",
       createdBy: "キッチン",
       subjectWho: "代表者",
     });

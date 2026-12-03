@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLiveCaptureHints } from "./use-live-capture-hints";
 import type { MomentCategoryDef } from "@/lib/moments/categories";
 import type { AllergyRegistrationHint } from "@/lib/allergies/registration-hint";
 import type { DietaryRegistrationHint } from "@/lib/dietary/registration-hint";
@@ -24,7 +25,10 @@ export function QuickCapture({
   const [categoryId, setCategoryId] = useState<string | null>(
     initialCategoryId ?? null,
   );
-  const [subjectWho, setSubjectWho] = useState("代表者");
+  const [subjectWho, setSubjectWho] = useState("本人");
+  const [draftSummary, setDraftSummary] = useState("");
+  const { hints: liveHints, clear: clearHints, absorbServerHints } =
+    useLiveCaptureHints(guestId, draftSummary);
   const [companionName, setCompanionName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +72,10 @@ export function QuickCapture({
       setError(data.error ?? "保存に失敗しました");
       return;
     }
-    if (data.captureHints) setCaptureHints(data.captureHints);
+    if (data.captureHints) {
+      setCaptureHints(data.captureHints);
+      absorbServerHints(data.captureHints);
+    }
     setCategoryId(null);
     router.refresh();
   }
@@ -103,7 +110,7 @@ export function QuickCapture({
             onChange={(e) => setSubjectWho(e.target.value)}
             className="min-h-11 w-full rounded-lg border border-zinc-300 px-3 text-sm"
           >
-            <option value="代表者">代表者</option>
+            <option value="本人">本人</option>
             <option value="同行者名">同行者（名前を入力）</option>
             <option value="不明">不明</option>
           </select>
@@ -118,12 +125,22 @@ export function QuickCapture({
         </div>
       )}
       {active && (
+        <>
+        <input
+          type="text"
+          value={draftSummary}
+          onChange={(e) => setDraftSummary(e.target.value)}
+          placeholder="自由入力（入力中にヒントが出ます）"
+          className="mt-3 w-full min-h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+        />
         <div className="mt-3 flex flex-wrap gap-2">
           {active.presets.map((p) => (
             <button
               key={p.key}
               type="button"
               disabled={loading}
+              onMouseEnter={() => setDraftSummary(p.summary)}
+              onFocus={() => setDraftSummary(p.summary)}
               onClick={() => saveMoment(p.summary, p.key)}
               className="min-h-11 touch-manipulation rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-950 hover:bg-violet-100"
             >
@@ -131,12 +148,25 @@ export function QuickCapture({
             </button>
           ))}
         </div>
+        {draftSummary.trim().length >= 4 && (
+          <button
+            type="button"
+            disabled={loading}
+            className="mt-2 min-h-11 rounded-lg border border-violet-400 px-3 py-2 text-sm text-violet-900"
+            onClick={() => saveMoment(draftSummary.trim())}
+          >
+            この内容で保存
+          </button>
+        )}
+        </>
       )}
-      {captureHints && (
+      {(captureHints || liveHints) && (
         <CaptureHintBanner
           guestId={guestId}
-          allergy={captureHints.allergy}
-          dietary={captureHints.dietary}
+          allergy={(captureHints ?? liveHints)?.allergy ?? null}
+          dietary={(captureHints ?? liveHints)?.dietary ?? null}
+          sourceText={draftSummary}
+          onNavigate={clearHints}
         />
       )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}

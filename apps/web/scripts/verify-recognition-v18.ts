@@ -12,25 +12,36 @@ import {
   listPrepChecklistForReservation,
 } from "../src/lib/repositories/prep-checklist";
 import { unlinkReservationFromGuest } from "../src/lib/resolution/unlink";
+import { addGuestDietaryRestriction } from "../src/lib/repositories/guest-dietary";
+import { createTimelineEntry } from "../src/lib/repositories/timeline";
+import { buildConsolidatedSafetyLines } from "../src/lib/guests/safety-display";
+import { isStaffAdmin } from "../src/lib/auth/staff-admin";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { createGuest } from "../src/lib/repositories/guests";
 import { createGuestMoment } from "../src/lib/repositories/moments";
 import {
   addGuestAllergy,
+  clearConfirmedNoAllergies,
   dismissAllergyMomentMigration,
   listGuestAllergies,
   listPendingAllergyMomentMigrations,
   hasConfirmedNoAllergies,
+  countPendingAllergyMomentMigrations,
+  migratedAllergyMomentIds,
+  reopenAllergyMomentMigration,
   setConfirmedNoAllergies,
 } from "../src/lib/repositories/guest-allergies";
 import { draftPrepRules } from "../src/lib/profiling/prep-rules";
 import { memoCaptureHints } from "../src/lib/dietary/registration-hint";
 import { allergyRegistrationHint } from "../src/lib/allergies/registration-hint";
 import { legacyMomentCoveredByStructuredAllergies } from "../src/lib/allergies/migration-dedupe";
-import { allergenCodesImpliedByText } from "../src/lib/allergies/catalog";
+import {
+  allergenCodesImpliedByText,
+  allergenPrefillCodesFromText,
+  guessSeverityFromLegacyText,
+} from "../src/lib/allergies/catalog";
 import { needsAllergyCheckAtArrival } from "../src/lib/allergies/status";
 import { generateCitedSuggestions } from "../src/lib/ai/cited-suggestions";
-import { buildConsolidatedSafetyLines } from "../src/lib/guests/safety-display";
 import { momentNeedsAllergyMigration } from "../src/lib/allergies/legacy-migration";
 
 function assert(cond: boolean, msg: string) {
@@ -86,11 +97,11 @@ export async function runRound18Verify() {
   assert(prep.filter((p) => p.label.includes("【安全】")).length >= 2, "r18-2 prep before unlink");
   const linkedInWindow = addGuestAllergy({
     guestId: pilot.repeatGuestId,
-    allergenCode: "milk",
+    allergenCode: "nyuu",
     severity: "symptoms",
     subjectWho: "本人",
     recordedBy: "テスト",
-    source: "staff",
+    source: "profile",
   });
   unlinkReservationFromGuest(unlinkResId, "支配人");
   const allergiesAfter = listGuestAllergies(pilot.repeatGuestId, {
@@ -271,4 +282,214 @@ export async function runRound18Verify() {
   setConfirmedNoAllergies(qGuest.id, "テスト");
   dismissAllergyMomentMigration(mQ.id, "テスト");
   assert(hasConfirmedNoAllergies(qGuest.id), "r18-Q confirm_none path");
+
+  assert(
+    guessSeverityFromLegacyText("そばアレルギー（重度・接触注意）") === "life",
+    "r18-3 severity prefill severe",
+  );
+  const shellCodes = allergenPrefillCodesFromText("甲殻類アレルギー");
+  assert(shellCodes.includes("ebi") && shellCodes.includes("kani"), "r18-3 shell prefill");
+
+  const porkH = memoCaptureHints("豚肉は食べない");
+  assert(Boolean(porkH.dietary) && !porkH.allergy, "r18-10 pork dietary hint");
+
+  const migG = createGuest({ displayName: "MigPrep" });
+  const legacy = createGuestMoment({
+    guestId: migG.id,
+    categoryId: "health_allergy",
+    summary: "えびアレルギー（移行テスト）",
+    createdBy: "テスト",
+  });
+  addGuestAllergy({
+    guestId: migG.id,
+    allergenCode: "ebi",
+    severity: "symptoms",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "migration",
+    sourceMomentId: legacy.id,
+  });
+  assert(migratedAllergyMomentIds(migG.id).has(legacy.id), "r18-9 migrated id");
+  const migPrep = draftPrepRules(migG.id, resRelink.id);
+  assert(
+    !migPrep.some((p) => p.label.includes("えびアレルギー（移行テスト）")),
+    "r18-9 no legacy prep after migrate",
+  );
+
+  const migBrief = createGuest({ displayName: "BriefMig" });
+  createGuestMoment({
+    guestId: migBrief.id,
+    categoryId: "health_allergy",
+    summary: "くるみアレルギー（未処理）",
+    createdBy: "テスト",
+  });
+  assert(
+    countPendingAllergyMomentMigrations(migBrief.id) === 1,
+    "r18-11 migration count",
+  );
+
+  const noneG = createGuest({ displayName: "NoneRev" });
+  setConfirmedNoAllergies(noneG.id, "テスト");
+  clearConfirmedNoAllergies(noneG.id, "テスト");
+  assert(!hasConfirmedNoAllergies(noneG.id), "r18-4 clear none reversible");
+
+  dismissAllergyMomentMigration(mAvoid.id, "テスト");
+  reopenAllergyMomentMigration(mAvoid.id);
+  assert(
+    listPendingAllergyMomentMigrations(migGuest.id).length === 1,
+    "r18-4 dismiss undo reopen",
+  );
+
+  syncPrepChecklistRows(pilot.repeatGuestId, resRelink.id);
+  const fujiItems = listPrepChecklistForReservation(resRelink.id);
+  assert(
+    fujiItems.some((p) => p.label.includes("卵")),
+    "r18-1b fuji tamago persisted default seed",
+  );
+
+  const maeda = createGuest({
+    displayName: "前田 学",
+    contactEmail: "maeda@example.com",
+    contactPhone: "090-7777-8888",
+  });
+  addGuestAllergy({
+    guestId: maeda.id,
+    allergenCode: "tamago",
+    severity: "symptoms",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  addGuestDietaryRestriction({
+    guestId: maeda.id,
+    restrictionCode: "pork_ng",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  const extM = `REC-R18-MAEDA-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: extM,
+        guest_name: "前田 学",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "maeda@example.com",
+        phone: "090-7777-8888",
+        guest_count: "1",
+        room: "401",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const resM = getReservationByExternalId(extM)!;
+  verifyStaffLink(resM.id, maeda.id, "テスト");
+  syncPrepChecklistRows(maeda.id, resM.id);
+  const prepBefore = listPrepChecklistForReservation(resM.id);
+  assert(
+    prepBefore.some((p) => p.label.includes("卵")),
+    "r18-R maeda tamago prep linked-before",
+  );
+  assert(
+    prepBefore.some((p) => p.label.includes("制限")),
+    "r18-R maeda dietary prep",
+  );
+  assert(
+    buildConsolidatedSafetyLines(maeda.id).some((l) => l.includes("制限")),
+    "r18-R dietary header line",
+  );
+  unlinkReservationFromGuest(resM.id, "支配人");
+  const extM2 = `REC-R18-MAEDA2-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: extM2,
+        guest_name: "前田 学",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "maeda@example.com",
+        phone: "090-7777-8888",
+        guest_count: "1",
+        room: "402",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const resM2 = getReservationByExternalId(extM2)!;
+  verifyStaffLink(resM2.id, maeda.id, "テスト");
+  syncPrepChecklistRows(maeda.id, resM2.id);
+  const maedaPrepRelink = listPrepChecklistForReservation(resM2.id);
+  assert(
+    maedaPrepRelink.some((p) => p.label.includes("卵")),
+    "r18-R maeda prep linked-after unlink-relink",
+  );
+
+  const sGuest = createGuest({ displayName: "ScopeS" });
+  const mAvoidShell = createGuestMoment({
+    guestId: sGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "甲殻類アレルギー",
+    createdBy: "テスト",
+  });
+  assert(momentNeedsAllergyMigration(mAvoidShell), "r18-S avoid shellfish allergy");
+  createGuestMoment({
+    guestId: sGuest.id,
+    categoryId: "food_drink",
+    summary: "卵アレルギー",
+    createdBy: "テスト",
+  });
+  assert(
+    listPendingAllergyMomentMigrations(sGuest.id).length >= 2,
+    "r18-S food+avoid pending",
+  );
+  createTimelineEntry({
+    guestId: sGuest.id,
+    body: "そば不可（タイムライン）",
+    createdBy: "テスト",
+  });
+  assert(
+    listPendingAllergyMomentMigrations(sGuest.id).some((p) =>
+      p.summary.includes("そば不可"),
+    ),
+    "r18-S timeline pending",
+  );
+
+  const delGuest = createGuest({ displayName: "DelAdmin" });
+  const unknownAllergy = addGuestAllergy({
+    guestId: delGuest.id,
+    allergenCode: "soba",
+    severity: "unknown",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  let threw = false;
+  try {
+    const { softDeleteGuestAllergy } = await import(
+      "../src/lib/repositories/guest-allergies"
+    );
+    softDeleteGuestAllergy(unknownAllergy.id, "一般担当");
+  } catch {
+    threw = true;
+  }
+  assert(threw, "r18-T delete unknown requires admin");
+
+  const briefTotal = buildTodaysBrief(today);
+  assert(
+    briefTotal.allergyMigrationPendingTotal >= 1,
+    "r18-U brief migration total",
+  );
+
+  const prevAdm = process.env.STAFF_ADMIN_NAMES;
+  process.env.STAFF_ADMIN_NAMES = "店長 佐藤";
+  assert(isStaffAdmin("店長 佐藤"), "r18-V admin name with space");
+  assert(!isStaffAdmin("店長"), "r18-V space not split");
+  process.env.STAFF_ADMIN_NAMES = prevAdm;
 }

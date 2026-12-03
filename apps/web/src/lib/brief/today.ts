@@ -53,6 +53,7 @@ export type UnlinkReviewBriefGuest = {
 export type TodaysBrief = {
   date: string;
   unresolvedCount: number;
+  allergyMigrationPendingTotal: number;
   arrivals: BriefRow[];
   departures: BriefRow[];
   inHouseCount: number;
@@ -147,9 +148,19 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     .filter((g) => g.count > 0)
     .sort((a, b) => a.displayName.localeCompare(b.displayName, "ja"));
 
+  const migrationGuests = new Set<string>();
+  let allergyMigrationPendingTotal = 0;
+  for (const row of [...arrivals, ...departures]) {
+    if (!row.guestId || row.allergyMigrationPendingCount <= 0) continue;
+    if (migrationGuests.has(row.guestId)) continue;
+    migrationGuests.add(row.guestId);
+    allergyMigrationPendingTotal += row.allergyMigrationPendingCount;
+  }
+
   return {
     date: today,
     unresolvedCount,
+    allergyMigrationPendingTotal,
     arrivals,
     departures,
     inHouseCount: inHouseGroups,

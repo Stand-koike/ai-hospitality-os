@@ -48,6 +48,10 @@ export function memoCaptureHints(text: string): MemoCaptureHints {
       dietary: dietaryRegistrationHint(text),
     };
   }
+  if (/豚肉|ぶたにく|ハラール|ベジタリアン|禁酒|牛肉.{0,6}食べ/i.test(t)) {
+    const dietary = dietaryRegistrationHint(text);
+    if (dietary) return { allergy: null, dietary };
+  }
   const allergy = allergyRegistrationHint(text);
   if (allergy) return { allergy, dietary: null };
   if (/.{1,16}(?:不可|ＮＧ|NG|×)/iu.test(t)) {

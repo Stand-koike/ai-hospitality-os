@@ -4,8 +4,10 @@ import {
 } from "@/lib/allergies/structured-lines";
 import {
   listGuestAllergies,
+  listPendingAllergyMigrations,
   listUnlinkReviewAllergies,
 } from "@/lib/repositories/guest-allergies";
+import { migrationPrepLabel } from "@/lib/allergies/structured-lines";
 import { structuredLinesFromAllergy } from "@/lib/allergies/structured-lines";
 
 type Moment = typeof guestMoments.$inferSelect;
@@ -29,6 +31,15 @@ export function safetyHighlightLines(guestId: string | null | undefined): string
     ),
   ];
   return [...lines].sort((a, b) => linePriority(a) - linePriority(b));
+}
+
+export function migrationHeaderLines(
+  guestId: string | null | undefined,
+): string[] {
+  if (!guestId) return [];
+  return listPendingAllergyMigrations(guestId).map((p) =>
+    migrationPrepLabel(p.summary),
+  );
 }
 
 export function safetyBriefLabel(guestId: string | null | undefined): string | null {

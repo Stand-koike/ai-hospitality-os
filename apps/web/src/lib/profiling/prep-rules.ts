@@ -29,8 +29,10 @@ import {
 } from "@/lib/allergies/status";
 import {
   listGuestAllergies,
-  listPendingAllergyMomentMigrations,
+  listPendingAllergyMigrations,
+  migratedAllergyMomentIds,
 } from "@/lib/repositories/guest-allergies";
+import { timelineBodyNeedsAllergyMigration } from "@/lib/allergies/legacy-migration";
 import {
   duplicatePeerSafetyConfirmMeta,
   duplicatePeerSafetyContentLine,
@@ -108,7 +110,10 @@ export function draftPrepRules(
   reservation?: typeof reservations.$inferSelect | null,
 ): PrepRuleDraft[] {
   const allMoments = listMomentsForGuest(guestId);
-  const all = allMoments.filter((m) => m.unlinkReview === 0);
+  const migratedMomentIds = migratedAllergyMomentIds(guestId);
+  const all = allMoments.filter(
+    (m) => m.unlinkReview === 0 && !migratedMomentIds.has(m.id),
+  );
   const noteText = reservation?.notes ?? "";
   const items: PrepRuleDraft[] = [];
   let order = 0;
@@ -140,7 +145,7 @@ export function draftPrepRules(
     items.push({
       label: line.prepLabel,
       sourceMomentId: line.allergyId,
-      sourceExcerpt: "構造化アレルギー",
+      sourceExcerpt: "アレルギー欄",
       sortOrder: order++,
       tier: "safety",
     });
@@ -154,10 +159,14 @@ export function draftPrepRules(
       tier: "safety",
     });
   }
-  for (const pending of listPendingAllergyMomentMigrations(guestId)) {
+  const pendingMigrations = listPendingAllergyMigrations(guestId);
+  const pendingMigrationIds = new Set(
+    pendingMigrations.map((p) => p.recordId),
+  );
+  for (const pending of pendingMigrations) {
     items.push({
       label: `${migrationPrepLabel(pending.summary)} — 厨房・客室に必ず伝える`,
-      sourceMomentId: pending.momentId,
+      sourceMomentId: pending.recordId,
       sourceExcerpt: attribution(pending.createdBy, pending.occurredAt),
       sortOrder: order++,
       tier: "safety",
@@ -167,7 +176,7 @@ export function draftPrepRules(
     items.push({
       label: line.prepLabel,
       sourceMomentId: line.allergyId,
-      sourceExcerpt: "構造化アレルギー（紐付け解除後）",
+      sourceExcerpt: "アレルギー欄（紐付け解除後）",
       sortOrder: order++,
       tier: "safety",
     });
@@ -232,6 +241,9 @@ export function draftPrepRules(
   for (const t of listTimelineForGuest(guestId)) {
     const body = t.body.trim();
     if (body.length < 4 || t.visibility === "hidden") continue;
+    if (body.startsWith("→チェック欄へ移しました")) continue;
+    if (pendingMigrationIds.has(t.id)) continue;
+    if (timelineBodyNeedsAllergyMigration(body)) continue;
     if (t.unlinkReview === 1) {
       const d = unlinkReviewDisplayForTimelineBody(body);
       if (!d.kitchenSuffix && !d.safetyBoxLine) continue;

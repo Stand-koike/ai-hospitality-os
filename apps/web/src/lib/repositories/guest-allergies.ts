@@ -3,6 +3,7 @@ import {
   guestAllergies,
   guestAllergyAudit,
   guestAllergyMomentMigration,
+  guestAllergyTimelineMigration,
   guestAllergyNone,
   type AllergyMigrationStatus,
   type AllergySeverity,
@@ -12,10 +13,16 @@ import { getDb, withTransaction } from "@/db/client";
 import { newId } from "@/lib/ids";
 import { nowIso } from "@/lib/time";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
+import { createTimelineEntry } from "@/lib/repositories/timeline";
+import { guestMoments, timelineEntries } from "@/db/schema";
 import { listReservations } from "@/lib/repositories/reservations";
 import { syncPrepChecklistRows } from "@/lib/repositories/prep-checklist";
 import type { AllergenCode } from "@/lib/allergies/catalog";
-import { momentNeedsAllergyMigration } from "@/lib/allergies/legacy-migration";
+import {
+  momentNeedsAllergyMigration,
+  timelineBodyNeedsAllergyMigration,
+} from "@/lib/allergies/legacy-migration";
+import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { legacyMomentCoveredByStructuredAllergies } from "@/lib/allergies/migration-dedupe";
 import { isStaffAdmin } from "@/lib/auth/staff-admin";
 
@@ -157,7 +164,7 @@ export function softDeleteGuestAllergy(
     .where(eq(guestAllergies.id, allergyId))
     .get();
   if (!row || row.deletedAt) throw new Error("not_found");
-  if (row.severity === "life" && !isStaffAdmin(actor)) {
+  if (!isStaffAdmin(actor)) {
     throw new Error("admin_required");
   }
   db
@@ -200,19 +207,26 @@ export function listUnlinkReviewAllergies(guestId: string) {
   );
 }
 
-export function listPendingAllergyMomentMigrations(guestId: string) {
+export type PendingAllergyMigrationRow = {
+  recordId: string;
+  kind: "moment" | "timeline";
+  momentId: string;
+  summary: string;
+  subjectWho: string | null;
+  createdBy: string | null;
+  occurredAt: string;
+};
+
+export function listPendingAllergyMigrations(
+  guestId: string,
+): PendingAllergyMigrationRow[] {
   const allergies = listGuestAllergies(guestId);
+  const db = getDb();
+  const out: PendingAllergyMigrationRow[] = [];
+
   const moments = listMomentsForGuest(guestId).filter(
     (m) => m.unlinkReview === 0 && momentNeedsAllergyMigration(m),
   );
-  const db = getDb();
-  const out: Array<{
-    momentId: string;
-    summary: string;
-    subjectWho: string | null;
-    createdBy: string | null;
-    occurredAt: string;
-  }> = [];
   for (const m of moments) {
     const mig = db
       .select()
@@ -230,6 +244,8 @@ export function listPendingAllergyMomentMigrations(guestId: string) {
       continue;
     }
     out.push({
+      recordId: m.id,
+      kind: "moment",
       momentId: m.id,
       summary: m.summary,
       subjectWho: m.subjectWho,
@@ -237,17 +253,97 @@ export function listPendingAllergyMomentMigrations(guestId: string) {
       occurredAt: m.occurredAt,
     });
   }
+
+  for (const t of listTimelineForGuest(guestId)) {
+    if (t.unlinkReview === 1 || t.visibility === "hidden") continue;
+    const body = t.body.trim();
+    if (body.startsWith("→チェック欄へ移しました")) continue;
+    if (!timelineBodyNeedsAllergyMigration(body)) continue;
+    const mig = db
+      .select()
+      .from(guestAllergyTimelineMigration)
+      .where(eq(guestAllergyTimelineMigration.timelineEntryId, t.id))
+      .get();
+    if (mig && mig.status !== "pending") continue;
+    if (
+      legacyMomentCoveredByStructuredAllergies(allergies, body, null)
+    ) {
+      continue;
+    }
+    out.push({
+      recordId: t.id,
+      kind: "timeline",
+      momentId: t.id,
+      summary: body,
+      subjectWho: null,
+      createdBy: t.createdBy,
+      occurredAt: t.occurredAt,
+    });
+  }
+
   return out;
 }
 
-export function countPendingAllergyMomentMigrations(guestId: string | null | undefined) {
+/** @deprecated use listPendingAllergyMigrations */
+export function listPendingAllergyMomentMigrations(guestId: string) {
+  return listPendingAllergyMigrations(guestId);
+}
+
+export function pendingAllergyMigrationRecordIds(guestId: string): Set<string> {
+  return new Set(
+    listPendingAllergyMigrations(guestId).map((p) => p.recordId),
+  );
+}
+
+export function countPendingAllergyMomentMigrations(
+  guestId: string | null | undefined,
+) {
   if (!guestId) return 0;
-  return listPendingAllergyMomentMigrations(guestId).length;
+  return listPendingAllergyMigrations(guestId).length;
+}
+
+export function migratedAllergyMomentIds(guestId: string): Set<string> {
+  const db = getDb();
+  const out = new Set<string>();
+  for (const m of listMomentsForGuest(guestId)) {
+    const mig = db
+      .select()
+      .from(guestAllergyMomentMigration)
+      .where(eq(guestAllergyMomentMigration.momentId, m.id))
+      .get();
+    if (mig?.status === "migrated") out.add(m.id);
+  }
+  return out;
+}
+
+export function reopenAllergyMomentMigration(momentId: string) {
+  getDb()
+    .delete(guestAllergyMomentMigration)
+    .where(eq(guestAllergyMomentMigration.momentId, momentId))
+    .run();
+}
+
+export function reopenAllergyTimelineMigration(timelineEntryId: string) {
+  getDb()
+    .delete(guestAllergyTimelineMigration)
+    .where(eq(guestAllergyTimelineMigration.timelineEntryId, timelineEntryId))
+    .run();
+}
+
+export function reopenAllergyRecordMigration(recordId: string, kind: "moment" | "timeline") {
+  if (kind === "timeline") reopenAllergyTimelineMigration(recordId);
+  else reopenAllergyMomentMigration(recordId);
 }
 
 export function dismissAllergyMomentMigration(momentId: string, actor: string) {
   const at = nowIso();
-  getDb()
+  const db = getDb();
+  const moment = db
+    .select()
+    .from(guestMoments)
+    .where(eq(guestMoments.id, momentId))
+    .get();
+  db
     .insert(guestAllergyMomentMigration)
     .values({
       momentId,
@@ -261,6 +357,54 @@ export function dismissAllergyMomentMigration(momentId: string, actor: string) {
       set: { status: "dismissed", decidedBy: actor, decidedAt: at },
     })
     .run();
+  if (moment) {
+    audit(moment.guestId, "migration_dismiss", actor, null, {
+      recordId: momentId,
+      kind: "moment",
+    });
+  }
+}
+
+export function dismissAllergyTimelineMigration(
+  timelineEntryId: string,
+  actor: string,
+) {
+  const at = nowIso();
+  const db = getDb();
+  const entry = db
+    .select()
+    .from(timelineEntries)
+    .where(eq(timelineEntries.id, timelineEntryId))
+    .get();
+  db
+    .insert(guestAllergyTimelineMigration)
+    .values({
+      timelineEntryId,
+      status: "dismissed",
+      migratedAllergyId: null,
+      decidedBy: actor,
+      decidedAt: at,
+    })
+    .onConflictDoUpdate({
+      target: guestAllergyTimelineMigration.timelineEntryId,
+      set: { status: "dismissed", decidedBy: actor, decidedAt: at },
+    })
+    .run();
+  if (entry) {
+    audit(entry.guestId, "migration_dismiss", actor, null, {
+      recordId: timelineEntryId,
+      kind: "timeline",
+    });
+  }
+}
+
+export function dismissAllergyRecordMigration(
+  recordId: string,
+  kind: "moment" | "timeline",
+  actor: string,
+) {
+  if (kind === "timeline") dismissAllergyTimelineMigration(recordId, actor);
+  else dismissAllergyMomentMigration(recordId, actor);
 }
 
 function markMomentMigrated(
@@ -269,7 +413,13 @@ function markMomentMigrated(
   actor: string,
 ) {
   const at = nowIso();
-  getDb()
+  const db = getDb();
+  const moment = db
+    .select()
+    .from(guestMoments)
+    .where(eq(guestMoments.id, momentId))
+    .get();
+  db
     .insert(guestAllergyMomentMigration)
     .values({
       momentId,
@@ -288,6 +438,13 @@ function markMomentMigrated(
       },
     })
     .run();
+  if (moment) {
+    createTimelineEntry({
+      guestId: moment.guestId,
+      body: `→チェック欄へ移しました（${moment.summary.trim().slice(0, 96)}）`,
+      createdBy: actor,
+    });
+  }
 }
 
 export function peerHasStructuredSafety(guestId: string): boolean {

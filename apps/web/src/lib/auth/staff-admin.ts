@@ -1,4 +1,4 @@
-/** STAFF_ADMIN_NAMES 共通パース（NFKC・`,` `、` `，`・空白区切り） */
+/** STAFF_ADMIN_NAMES 共通パース（NFKC・`,` `、` `，` 区切り。空白は区切りにしない） */
 export function parseStaffAdminNames(): string[] {
   const raw = process.env.STAFF_ADMIN_NAMES?.trim();
   if (!raw) return [];

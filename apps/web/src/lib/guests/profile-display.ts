@@ -1,10 +1,16 @@
 import { getCategoryDef } from "@/lib/moments/categories";
-import { discardRequiresAdmin, isSafetyMoment } from "@/lib/moments/safety";
+import { freeTextMayMentionAllergy } from "@/lib/allergies/catalog";
+import {
+  discardRequiresAdmin,
+  isExactAllergyNegationOnly,
+  isSafetyMoment,
+} from "@/lib/moments/safety";
 import {
   formatSafetyLabel,
   listHiddenMomentsForGuest,
   listMomentsForGuest,
 } from "@/lib/repositories/moments";
+import { pendingAllergyMigrationRecordIds } from "@/lib/repositories/guest-allergies";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { buildConsolidatedSafetyLines } from "./safety-display";
 import type { ProfileCareMomentLine } from "./profile-display-format";
@@ -21,6 +27,7 @@ const CARE_MEAL_CATEGORIES = new Set([
 
 export function buildGuestProfileDisplay(guestId: string) {
   const moments = listMomentsForGuest(guestId);
+  const pendingMigrationIds = pendingAllergyMigrationRecordIds(guestId);
   const safetyLines = buildConsolidatedSafetyLines(guestId);
   const unlinkReviewLines = [
     ...moments
@@ -31,7 +38,8 @@ export function buildGuestProfileDisplay(guestId: string) {
         categoryLabel: getCategoryDef(m.categoryId)?.label ?? m.categoryId,
         recordedAt: m.recordedAt,
         createdBy: m.createdBy,
-        adminDiscardOnly: discardRequiresAdmin(m),
+        adminDiscardOnly:
+          discardRequiresAdmin(m) || pendingMigrationIds.has(m.id),
       })),
     ...listTimelineForGuest(guestId)
       .filter((t) => t.unlinkReview === 1)
@@ -42,12 +50,16 @@ export function buildGuestProfileDisplay(guestId: string) {
         recordedAt: t.recordedAt,
         createdBy: t.createdBy,
         timeline: true as const,
-        adminDiscardOnly: discardRequiresAdmin({
-          categoryId: "other_notable",
-          summary: t.body,
-          visibility: "normal",
-          subjectWho: null,
-        }),
+        adminDiscardOnly:
+          discardRequiresAdmin({
+            categoryId: "other_notable",
+            summary: t.body,
+            visibility: "normal",
+            subjectWho: null,
+          }) ||
+          freeTextMayMentionAllergy(t.body) ||
+          isExactAllergyNegationOnly(t.body) ||
+          pendingMigrationIds.has(t.id),
       })),
   ];
 

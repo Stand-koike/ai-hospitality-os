@@ -3,7 +3,8 @@ import {
   duplicatePeerSafetyConfirmMeta,
   duplicatePeerSafetyContentLine,
 } from "@/lib/resolution/duplicate-guest-hints";
-import { safetyHighlightLines } from "./safety-highlights";
+import { migrationHeaderLines, safetyHighlightLines } from "./safety-highlights";
+import { dietaryHighlightLines } from "./dietary-highlights";
 
 export function dedupeSafetyHeaderLines(lines: string[]): string[] {
   const seen = new Set<string>();
@@ -30,5 +31,7 @@ export function buildConsolidatedSafetyLines(
     ...(peerContent ? [peerContent] : []),
     ...(peerConfirm ? [peerConfirm.label] : []),
     ...safetyHighlightLines(guestId),
+    ...dietaryHighlightLines(guestId),
+    ...migrationHeaderLines(guestId),
   ]);
 }

@@ -37,7 +37,7 @@ export function seedUmikaoStructuredAllergies(guestId: string) {
     guestId,
     allergenCode: "koukaku",
     severity: "unknown",
-    subjectWho: "代表者",
+    subjectWho: "本人",
     recordedBy: "seed",
     source: "migration",
   });

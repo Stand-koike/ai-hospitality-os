@@ -1,4 +1,34 @@
-import { freeTextMayMentionAllergy } from "@/lib/allergies/catalog";
+import {
+  allergenCodesImpliedByText,
+  freeTextMayMentionAllergy,
+  guessAllergenFromFreeText,
+} from "@/lib/allergies/catalog";
+
+const PREFERENCE_BLOCK =
+  /（本人の好み）|\(本人の好み\)|アレルギーではない/u;
+
+const ALLERGY_MIGRATION_TRIGGERS =
+  /アレルギー|ＮＧ|NG|不可|ダメ|だめ|食べられない/u;
+
+const SYMPTOM_WORDS =
+  /かゆみ?|痒み?|腹れ|腫れ|唇が|下痢|気持ち悪|吐き気|息苦し|じんましん|蕁麻疹|蕁麻/u;
+
+function hasAllergenMention(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  if (guessAllergenFromFreeText(t)) return true;
+  return allergenCodesImpliedByText(t).size > 0;
+}
+
+/** カテゴリ問わず、移し替え待ち候補の自由文 */
+export function freeTextNeedsAllergyMigration(text: string): boolean {
+  const s = text.trim();
+  if (!s || PREFERENCE_BLOCK.test(s)) return false;
+  if (!hasAllergenMention(s)) return false;
+  if (ALLERGY_MIGRATION_TRIGGERS.test(s)) return true;
+  if (SYMPTOM_WORDS.test(s)) return true;
+  return false;
+}
 
 /** 文章アレルギー記録の移し替え待ち（構造化へ） */
 export function isMixedLegacyAllergySentence(summary: string): boolean {
@@ -20,12 +50,9 @@ export function momentNeedsAllergyMigration(moment: {
 }): boolean {
   if (moment.categoryId === "health_allergy") return true;
   if (isMixedLegacyAllergySentence(moment.summary)) return true;
-  if (moment.categoryId === "avoid_dislikes") {
-    const s = moment.summary.trim();
-    if (/苦手|好み|避け/i.test(s) && !/アレルギー|アナフィ|重度|命に|症状/u.test(s)) {
-      return false;
-    }
-    return freeTextMayMentionAllergy(s);
-  }
-  return false;
+  return freeTextNeedsAllergyMigration(moment.summary);
+}
+
+export function timelineBodyNeedsAllergyMigration(body: string): boolean {
+  return freeTextNeedsAllergyMigration(body);
 }

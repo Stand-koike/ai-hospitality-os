@@ -3,6 +3,7 @@ import { staffLabelFromSession } from "@/lib/auth/request-session";
 import { getGuestById } from "@/lib/repositories/guests";
 import {
   addGuestAllergy,
+  clearConfirmedNoAllergies,
   hasConfirmedNoAllergies,
   listGuestAllergies,
   setConfirmedNoAllergies,
@@ -45,6 +46,10 @@ export async function POST(request: Request, { params }: Props) {
 
   if (o.noneConfirmed === true) {
     setConfirmedNoAllergies(id, actor);
+    return Response.json({ ok: true });
+  }
+  if (o.action === "clear_none" || o.noneConfirmed === false) {
+    clearConfirmedNoAllergies(id, actor);
     return Response.json({ ok: true });
   }
 

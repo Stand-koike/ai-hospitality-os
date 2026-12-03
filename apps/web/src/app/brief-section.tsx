@@ -125,6 +125,12 @@ export function BriefSections({
 }) {
   return (
     <div className="flex flex-col gap-6">
+      {brief.allergyMigrationPendingTotal > 0 && (
+        <p className="text-sm text-orange-950">
+          移し替え待ち 合計{" "}
+          <strong>{brief.allergyMigrationPendingTotal}</strong> 件
+        </p>
+      )}
       {brief.unlinkReviewGuests.length > 0 && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           紐付け解除後の要確認:{" "}

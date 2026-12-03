@@ -37,6 +37,11 @@ export default async function HomePage({ searchParams }: HomeProps) {
           今日のブリーフ
         </h1>
         <p className="mt-1 text-sm text-zinc-500">{brief.date}</p>
+        {brief.allergyMigrationPendingTotal > 0 && (
+          <p className="mt-1 text-sm text-orange-900">
+            移し替え待ち 合計 {brief.allergyMigrationPendingTotal} 件
+          </p>
+        )}
       </header>
 
       {notice === "unlinked" && (

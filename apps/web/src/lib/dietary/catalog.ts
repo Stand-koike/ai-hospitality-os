@@ -36,7 +36,10 @@ export function dietaryLabel(code: DietaryCode | string): string {
 }
 
 const GUESS: { re: RegExp; code: DietaryCode }[] = [
-  { re: /豚肉.{0,8}(?:ng|不可|だめ)|(?:ng|不可).{0,8}豚肉/i, code: "pork_ng" },
+  {
+    re: /豚肉.{0,12}(?:ng|不可|だめ|食べない|食べられない)|(?:ng|不可|食べない).{0,12}豚肉/i,
+    code: "pork_ng",
+  },
   { re: /ハラール|はらーる|halal|清真/i, code: "halal" },
   {
     re: /アルコール.{0,8}(?:ng|不可)|(?:ng|不可).{0,8}(?:アルコール|お酒|ビール)|禁酒/i,

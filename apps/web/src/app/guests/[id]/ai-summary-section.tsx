@@ -5,8 +5,8 @@ type Props = { guestId: string };
 
 const SOURCE_LABEL: Record<string, string> = {
   openai: "AI 提案（参考・出典付き）",
-  stub: "AI 提案（スタブ・出典付き）",
-  fallback: "AI 提案（スタブ・出典付き）",
+  stub: "AI 提案（参考・出典付き）",
+  fallback: "AI 提案（参考・出典付き）",
 };
 
 import { formatFacilityDate } from "@/lib/time/format-facility";

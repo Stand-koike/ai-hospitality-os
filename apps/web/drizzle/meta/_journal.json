@@ -113,6 +113,13 @@
       "when": 1796185000000,
       "tag": "0015_guest_dietary_restrictions",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796186000000,
+      "tag": "0016_allergy_timeline_migration",
+      "breakpoints": true
     }
   ]
 }

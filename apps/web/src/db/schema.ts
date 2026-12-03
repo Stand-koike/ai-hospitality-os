@@ -373,6 +373,17 @@ export const guestAllergyMomentMigration = sqliteTable(
   },
 );
 
+export const guestAllergyTimelineMigration = sqliteTable(
+  "guest_allergy_timeline_migration",
+  {
+    timelineEntryId: text("timeline_entry_id").primaryKey(),
+    status: text("status").notNull().$type<AllergyMigrationStatus>(),
+    migratedAllergyId: text("migrated_allergy_id"),
+    decidedBy: text("decided_by"),
+    decidedAt: text("decided_at"),
+  },
+);
+
 export const dietarySources = ["profile", "capture"] as const;
 export type DietarySource = (typeof dietarySources)[number];
 

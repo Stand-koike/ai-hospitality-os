@@ -57,10 +57,11 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   const prefillCode =
     typeof sp.allergen === "string" ? (sp.allergen as AllergenCode) : null;
-  const prefillCodes =
+  const prefillCodesRaw =
     typeof sp.allergens === "string"
       ? sp.allergens.split(",").filter(Boolean)
       : [];
+  const prefillCodes = prefillCodesRaw as AllergenCode[];
   const prefillSeverity =
     typeof sp.severity === "string" &&
     ["life", "symptoms", "unknown"].includes(sp.severity)
@@ -81,6 +82,15 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
   const guestRow = getGuestById(id);
+  const currentForParty = summary.currentReservation;
+  const partyRow =
+    currentForParty?.id != null
+      ? getPartyByReservationId(currentForParty.id)
+      : null;
+  const partyMemberNames = (partyRow?.memberNames ?? "")
+    .split(/[、,\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   const today = getFacilityToday();
   const gaps = buildProfileGaps(id);
@@ -205,31 +215,6 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
         />
       </section>
 
-      <AllergyMigrationBanner
-        guestId={id}
-        pending={listPendingAllergyMomentMigrations(id)}
-      />
-
-      <GuestAllergySection
-        guestId={id}
-        initialAllergies={listGuestAllergies(id)}
-        noneConfirmed={hasConfirmedNoAllergies(id)}
-        openPrefill={{
-          code: prefillCode,
-          codes: prefillCodes as AllergenCode[],
-          severity: prefillSeverity,
-        }}
-        intentKey={allergyIntentKey}
-        sourceMomentId={migrationMomentId}
-        viewerIsAdmin={viewerIsAdmin}
-      />
-
-      <GuestDietarySection
-        guestId={id}
-        initialRestrictions={listGuestDietaryRestrictions(id)}
-        openPrefill={prefillDietary}
-      />
-
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
         {current ? (
@@ -349,6 +334,38 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
           </Link>
         )}
       </section>
+
+      <AllergyMigrationBanner
+        guestId={id}
+        pending={listPendingAllergyMomentMigrations(id)}
+        viewerIsAdmin={viewerIsAdmin}
+      />
+
+      <GuestAllergySection
+        guestId={id}
+        initialAllergies={listGuestAllergies(id)}
+        noneConfirmed={hasConfirmedNoAllergies(id)}
+        openPrefill={{
+          code: prefillCode,
+          codes:
+            prefillCodes.length > 0
+              ? prefillCodes
+              : prefillCode
+                ? [prefillCode]
+                : [],
+          severity: prefillSeverity,
+        }}
+        intentKey={allergyIntentKey}
+        sourceMomentId={migrationMomentId}
+        viewerIsAdmin={viewerIsAdmin}
+        partyMemberNames={partyMemberNames}
+      />
+
+      <GuestDietarySection
+        guestId={id}
+        initialRestrictions={listGuestDietaryRestrictions(id)}
+        openPrefill={prefillDietary}
+      />
     </main>
     </>
   );

@@ -61,7 +61,16 @@ export async function runRound17StructuredVerify() {
     (m) => m.categoryId === "avoid_dislikes",
   )!;
   assert(!isSafetyMoment(avoidM), "r17 avoid not safety");
-  assert(listPendingAllergyMomentMigrations(textGuest.id).length === 1, "r17 migration pending");
+  const textPending = listPendingAllergyMomentMigrations(textGuest.id);
+  assert(textPending.length === 1, "r17 migration pending");
+  assert(
+    textPending[0].summary.includes("そば"),
+    "r17 migration pending health only",
+  );
+  assert(
+    !textPending.some((p) => p.summary.includes("えびは苦手")),
+    "r17 avoid dislike not migration",
+  );
 
   const hint = allergyRegistrationHint("そばが食べられない");
   assert(Boolean(hint?.message.includes("チェック")), "r17 hint message");
@@ -130,8 +139,15 @@ export async function runRound17StructuredVerify() {
     recordedBy: "テスト",
     source: "profile",
   });
-  softDeleteGuestAllergy(egg.id, "一般スタッフ");
-  assert(listGuestAllergies(struct2.id).length === 0, "r17 non-life delete");
+  let deniedSymptom = false;
+  try {
+    softDeleteGuestAllergy(egg.id, "一般スタッフ");
+  } catch (e) {
+    deniedSymptom = e instanceof Error && e.message === "admin_required";
+  }
+  assert(deniedSymptom, "r17 symptom delete needs admin");
+  softDeleteGuestAllergy(egg.id, "支配人");
+  assert(listGuestAllergies(struct2.id).length === 0, "r17 symptom delete admin");
 
   const noneGuest = createGuest({ displayName: "NoneOk2" });
   setConfirmedNoAllergies(noneGuest.id, "テスト");

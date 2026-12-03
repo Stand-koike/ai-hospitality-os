@@ -9,6 +9,7 @@ import {
   stays,
   timelineEntries,
   guestAllergies,
+  guestDietaryRestrictions,
 } from "@/db/schema";
 import { getDb, withTransaction } from "@/db/client";
 import { getGuestById, updateGuest } from "@/lib/repositories/guests";
@@ -50,6 +51,18 @@ function deleteOrphanGuestIfNeeded(guestId: string) {
     .where(eq(guestMoments.guestId, guestId))
     .all().length;
   if (momentCount > 0) return;
+  const allergyCount = db
+    .select({ id: guestAllergies.id })
+    .from(guestAllergies)
+    .where(eq(guestAllergies.guestId, guestId))
+    .all().length;
+  if (allergyCount > 0) return;
+  const dietaryCount = db
+    .select({ id: guestDietaryRestrictions.id })
+    .from(guestDietaryRestrictions)
+    .where(eq(guestDietaryRestrictions.guestId, guestId))
+    .all().length;
+  if (dietaryCount > 0) return;
   db.delete(repeatMatchSuggestions)
     .where(eq(repeatMatchSuggestions.candidateGuestId, guestId))
     .run();
