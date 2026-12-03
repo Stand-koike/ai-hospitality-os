@@ -10,10 +10,10 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
 
   return (
     <section
-      className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"
+      className="mt-4 rounded-lg border border-zinc-200 bg-white p-4"
       id="repeat-prep"
     >
-      <h2 className="font-medium text-emerald-950">準備リスト</h2>
+      <h2 className="font-medium text-zinc-900">準備リスト</h2>
       <ol className="mt-3 space-y-3 text-sm text-zinc-800">
         {prep.avoidLine ? (
           <li className="font-medium text-red-950">{prep.avoidLine}</li>
@@ -26,8 +26,8 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
           <li className="text-zinc-500">前回の一言: まだありません</li>
         )}
         <li>
-          <span className="font-medium text-indigo-950">今日のまとめ: </span>
-          <span className="text-zinc-700">{prep.todaysSummaryLine}</span>
+          <span className="font-medium text-zinc-900">前回までの記録: </span>
+          <span className="text-zinc-700">{prep.priorRecordsLine}</span>
         </li>
       </ol>
     </section>

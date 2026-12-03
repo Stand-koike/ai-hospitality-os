@@ -3,9 +3,6 @@ import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
 prepareIsolatedVerifyDb("beta");
 
 import { closeDb } from "../src/db/client";
-import { generateCitedSuggestions } from "../src/lib/ai/cited-suggestions";
-import { MIN_MOMENTS_FOR_AI } from "../src/lib/ai/constants";
-import { generateGuestAiSummary } from "../src/lib/ai/guest-summary";
 import { buildTodaysBrief } from "../src/lib/brief/today";
 import { refreshCompletedStays } from "../src/lib/brief/stay-status";
 import { getFacilityToday } from "../src/lib/brief/timezone";
@@ -29,9 +26,6 @@ function addDays(isoDate: string, days: number): string {
 }
 
 async function main() {
-  process.env.AI_PROVIDER = "stub";
-  delete process.env.OPENAI_API_KEY;
-
   const today = getFacilityToday();
   const pastIn = addDays(today, -60);
   const pastOut = addDays(today, -58);
@@ -115,29 +109,6 @@ async function main() {
   const brief = buildTodaysBrief(today);
   const row = brief.arrivals.find((a) => a.guestId === guestId);
   assert(!!row?.repeatPrepAvailable, "brief badge");
-
-  const thin = await generateCitedSuggestions(guestId);
-  assert(thin.momentCount >= MIN_MOMENTS_FOR_AI, "enough moments");
-  assert(thin.eligible, "eligible ai");
-  assert(thin.suggestions.length > 0, "suggestions");
-  for (const s of thin.suggestions) {
-    assert(s.citations.length >= 1, "citation per suggestion");
-  }
-
-  const thinGuestSummary = await generateGuestAiSummary(guestId);
-  assert(!thinGuestSummary.thinFacts, "not thin when 4 moments");
-
-  // Thin gate guest
-  const ext3 = `BK-BETA3-${Date.now()}`;
-  const raw3 = { ...raw1, external_reservation_id: ext3, email: `t-${Date.now()}@example.com` };
-  importCanonicalRows([raw3], "manual");
-  const res3 = getReservationByExternalId(ext3);
-  const { guestId: newId } = resolveWithNewGuest(res3!.id);
-  const thinOnly = await generateCitedSuggestions(newId);
-  assert(!thinOnly.eligible, "thin ineligible");
-  assert(thinOnly.suggestions.length === 0, "no suggestions thin");
-  const legacyThin = await generateGuestAiSummary(newId);
-  assert(legacyThin.thinFacts === true, "F10 thin");
 
   console.log("verify-beta: ok");
 }

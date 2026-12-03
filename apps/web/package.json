@@ -18,7 +18,6 @@
     "verify:resolution": "tsx scripts/verify-resolution.ts",
     "verify:brief": "tsx scripts/verify-brief.ts",
     "verify:summary": "tsx scripts/verify-summary.ts",
-    "verify:ai": "tsx scripts/verify-ai.ts",
     "verify:ux-flow": "tsx scripts/verify-ux-flow.ts",
     "verify:profiling": "tsx scripts/verify-profiling.ts",
     "verify:beta": "tsx scripts/verify-beta.ts",

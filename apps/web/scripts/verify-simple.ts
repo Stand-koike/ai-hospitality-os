@@ -1,5 +1,5 @@
 /**
- * Simplified pilot invariants: avoid model, brief safety, admin delete, AI summary, prep order.
+ * Simplified pilot invariants: avoid model, brief safety, admin delete, prior records, prep order.
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -10,8 +10,6 @@ if (!process.env.AUTH_SESSION_SECRET) {
   process.env.AUTH_SESSION_SECRET = "verify-test-secret-key-32chars";
 }
 process.env.STAFF_ADMIN_NAMES = "admin-user";
-process.env.AI_PROVIDER = "stub";
-
 import { closeDb, getDb } from "../src/db/client";
 import { createGuest } from "../src/lib/repositories/guests";
 import {
@@ -29,7 +27,7 @@ import {
   validateAvoidOtherText,
   validateAvoidSubjectWho,
 } from "../src/lib/avoid/validate-input";
-import { buildDeterministicTodaysSummary } from "../src/lib/ai/todays-guest-summary";
+import { buildPriorGuestRecords } from "../src/lib/guests/prior-records";
 import { buildShortPrep } from "../src/lib/profiling/prep-short";
 import { createGuestMoment } from "../src/lib/repositories/moments";
 import { importCanonicalRows } from "../src/lib/import/run-import";
@@ -108,15 +106,25 @@ createGuestMoment({
   summary: "庭の桜が好き",
   createdBy: "verify",
 });
-const todays = buildDeterministicTodaysSummary(guest.id);
-assert(todays.citations.some((c) => c.categoryLabel === "思い出"), "summary cites display category");
-assert(!/\bebi\b|item_code/i.test(todays.text), "summary text no internal codes");
-assert(todays.source === "deterministic", "stub without key is deterministic");
-assert(!/\bebi\b|komugi|item_code|allergen_code/i.test(todays.text), "summary output no internal codes");
+const prior = buildPriorGuestRecords(guest.id);
+assert(
+  prior.citations.some((c) => c.categoryLabel === "思い出"),
+  "prior records cite display category",
+);
+assert(!/\bebi\b|item_code/i.test(prior.text), "prior text no internal codes");
+assert(!/\bebi\b|komugi|item_code|allergen_code/i.test(prior.text), "prior output no internal codes");
+assert(prior.text.includes("食べられない"), "prior lists avoid before records");
 
 const prep = buildShortPrep(guest.id);
 assert(prep.avoidLine?.includes("食べられない"), "prep order: avoid first");
-assert(prep.todaysSummaryLine.length > 10, "prep includes todays summary");
+assert(prep.priorRecordsLine.length > 5, "prep includes prior records");
+
+const aiForbidden =
+  /api\.openai\.com|OPENAI_API_KEY|OPENAI_MODEL|chat\/completions/i;
+for (const file of walk(srcRoot)) {
+  const text = readFileSync(file, "utf8");
+  assert(!aiForbidden.test(text), `no external AI API in ${file}`);
+}
 
 const today = getFacilityToday();
 const extUnconf = `AVOID-UNCONF-${Date.now()}`;

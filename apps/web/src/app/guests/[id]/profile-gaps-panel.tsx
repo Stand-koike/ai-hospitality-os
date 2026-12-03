@@ -57,7 +57,7 @@ export function ProfileGapsPanel({
 
       {!gaps.isNewGuest && nonCareLatest.length === 0 && (
         <p className="mt-2 text-sm text-violet-900">
-          リピートのお客様です。気づきをカテゴリ付きで残すと準備と今日のまとめに使えます。
+          リピートのお客様です。気づきをカテゴリ付きで残すと準備リストと前回までの記録に反映されます。
         </p>
       )}
       {gaps.isNewGuest && gaps.profileGapCount > 0 && (
