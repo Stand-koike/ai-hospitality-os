@@ -6,6 +6,11 @@ import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { getPartyByReservationId, listPastPartiesForGuest } from "@/lib/repositories/party";
 import { buildGuestSummary } from "@/lib/guests/summary";
+import {
+  allergySuspectLine,
+  isSafetyMoment,
+  wouldBeSafetyMoment,
+} from "@/lib/moments/safety";
 
 export type CitationRef = {
   sourceKind: "guest_moment" | "staff_note" | "seasonal_rule";
@@ -42,6 +47,16 @@ function momentCitation(m: {
   };
 }
 
+function momentEligibleForPreferenceSuggestion(
+  m: ReturnType<typeof listMomentsForGuest>[0],
+): boolean {
+  if (m.categoryId === "health_allergy") return false;
+  const pseudo = { ...m, unlinkReview: 0 };
+  if (isSafetyMoment(pseudo) || wouldBeSafetyMoment(pseudo)) return false;
+  if (allergySuspectLine(pseudo)) return false;
+  return true;
+}
+
 function buildStubSuggestions(
   guestId: string,
   checkInDate: string | null,
@@ -51,7 +66,9 @@ function buildStubSuggestions(
   const out: CitedSuggestion[] = [];
   const salt = createHash("sha256").update(guestId).digest("hex").slice(0, 6);
 
-  const avoid = [...moments].find((m) => m.categoryId === "avoid_dislikes");
+  const avoid = [...moments].find(
+    (m) => m.categoryId === "avoid_dislikes" && momentEligibleForPreferenceSuggestion(m),
+  );
   if (avoid) {
     out.push({
       id: `s-${salt}-avoid`,
@@ -60,7 +77,9 @@ function buildStubSuggestions(
     });
   }
 
-  const food = [...moments].find((m) => m.categoryId === "food_drink");
+  const food = [...moments].find(
+    (m) => m.categoryId === "food_drink" && momentEligibleForPreferenceSuggestion(m),
+  );
   if (food) {
     out.push({
       id: `s-${salt}-food`,

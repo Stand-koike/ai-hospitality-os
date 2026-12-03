@@ -18,11 +18,21 @@ import {
   unlinkReviewDisplay,
   unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
-import { duplicatePeerSafetyLine } from "@/lib/resolution/duplicate-guest-hints";
+import {
+  duplicatePeerSafetyConfirmLine,
+  duplicatePeerSafetyContentLine,
+} from "@/lib/resolution/duplicate-guest-hints";
 import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+import {
+  normalizePrepDedupeKey,
+  prepSafetyRank,
+} from "@/lib/profiling/prep-label-rank";
+import { avoidDislikeConfirmPrepLabel } from "@/lib/moments/safety";
 
 const SAFETY_MIRROR_SOURCE = "safety-mirror";
+export const PEER_SAFETY_CONTENT_SOURCE = "peer-safety-content";
+export const PEER_SAFETY_CONFIRM_SOURCE = "peer-safety-confirm";
 
 export const RESERVATION_NOTE_SOURCE = "reservation-note";
 export const HANDOFF_NOTE_SOURCE = "handoff-note";
@@ -93,12 +103,22 @@ export function draftPrepRules(
   const items: PrepRuleDraft[] = [];
   let order = 0;
 
-  const peerSafety = duplicatePeerSafetyLine(guestId);
-  if (peerSafety) {
+  const peerContent = duplicatePeerSafetyContentLine(guestId);
+  if (peerContent) {
     items.push({
-      label: peerSafety,
-      sourceMomentId: RESERVATION_NOTE_SOURCE,
-      sourceExcerpt: "同名別登録",
+      label: peerContent,
+      sourceMomentId: PEER_SAFETY_CONTENT_SOURCE,
+      sourceExcerpt: "同名別登録（連絡先完全一致）",
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
+  const peerConfirm = duplicatePeerSafetyConfirmLine(guestId);
+  if (peerConfirm) {
+    items.push({
+      label: peerConfirm,
+      sourceMomentId: PEER_SAFETY_CONFIRM_SOURCE,
+      sourceExcerpt: "同名別登録（要本人確認）",
       sortOrder: order++,
       tier: "safety",
     });
@@ -128,6 +148,9 @@ export function draftPrepRules(
     });
   }
   for (const m of all) {
+    if (m.categoryId === "avoid_dislikes" && avoidDislikeConfirmPrepLabel(m)) {
+      continue;
+    }
     const suspect = allergySuspectLine(m);
     if (!suspect) continue;
     items.push({
@@ -260,6 +283,17 @@ export function draftPrepRules(
     if (safetyIds.has(m.id)) continue;
     if (m.unlinkReview === 1) continue;
     if (isExactAllergyNegationOnly(m.summary)) continue;
+    const confirmLabel = avoidDislikeConfirmPrepLabel(m);
+    if (confirmLabel) {
+      items.push({
+        label: confirmLabel,
+        sourceMomentId: m.id,
+        sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+        sortOrder: order++,
+        tier: "safety",
+      });
+      continue;
+    }
     const food = extractAvoidFoodLabel(m.summary);
     primaryPool.push({
       label: `提供で「${food}」を出さない`,
@@ -365,6 +399,7 @@ export function draftPrepRules(
 
   for (const line of safetyHighlightLines(guestId)) {
     if (line.startsWith("別の記録にも")) continue;
+    if (line.includes("同名の別記録に【安全】あり")) continue;
     const short = line.slice(0, 16);
     if (items.some((i) => i.label.includes(short))) continue;
     const kitchen = line.includes("【安全】") || line.startsWith("要確認");
@@ -377,12 +412,21 @@ export function draftPrepRules(
     });
   }
 
-  const rank = (p: PrepRuleDraft): number => {
-    if (p.label.includes("【安全】")) return 0;
-    if (p.label.startsWith("要確認")) return 1;
-    return 2;
-  };
-  return [...items].sort(
-    (a, b) => rank(a) - rank(b) || a.sortOrder - b.sortOrder,
+  const safetyTextSeen = new Set<string>();
+  const dedupedItems: PrepRuleDraft[] = [];
+  for (const it of items) {
+    if (it.label.includes("【安全】")) {
+      const key = normalizePrepDedupeKey(it.label);
+      if (safetyTextSeen.has(key)) continue;
+      safetyTextSeen.add(key);
+    }
+    dedupedItems.push(it);
+  }
+
+  const sorted = [...dedupedItems].sort(
+    (a, b) =>
+      prepSafetyRank(a.label) - prepSafetyRank(b.label) ||
+      a.sortOrder - b.sortOrder,
   );
+  return sorted.map((p, i) => ({ ...p, sortOrder: i }));
 }

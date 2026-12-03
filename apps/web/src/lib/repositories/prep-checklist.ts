@@ -1,7 +1,15 @@
 import { eq } from "drizzle-orm";
 import { prepChecklistItems } from "@/db/schema";
 import { getDb } from "@/db/client";
-import { draftPrepRules } from "@/lib/profiling/prep-rules";
+import {
+  PEER_SAFETY_CONFIRM_SOURCE,
+  PEER_SAFETY_CONTENT_SOURCE,
+  draftPrepRules,
+} from "@/lib/profiling/prep-rules";
+import {
+  isUncappedPrepLabel,
+  prepSafetyRank,
+} from "@/lib/profiling/prep-label-rank";
 import { newId } from "@/lib/ids";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
@@ -66,6 +74,8 @@ export function syncPrepChecklistRows(
     "timeline-note",
     "prep-collapse",
     "safety-mirror",
+    PEER_SAFETY_CONTENT_SOURCE,
+    PEER_SAFETY_CONFIRM_SOURCE,
   ]);
   const validDrafts = drafts.filter(
     (d) =>
@@ -95,10 +105,12 @@ export function syncPrepChecklistRows(
     }),
   );
   const KEEP_CAP = 40;
-  if (existingAfter.length > KEEP_CAP) {
+  const cappedCount = () =>
+    existingAfter.filter((r) => !isUncappedPrepLabel(r.label)).length;
+  if (cappedCount() > KEEP_CAP) {
     for (const row of [...existingAfter].sort((a, b) => b.sortOrder - a.sortOrder)) {
-      if (existingAfter.length <= KEEP_CAP) break;
-      if (!row.checkedAt) {
+      if (cappedCount() <= KEEP_CAP) break;
+      if (!row.checkedAt && !isUncappedPrepLabel(row.label)) {
         getDb()
           .delete(prepChecklistItems)
           .where(eq(prepChecklistItems.id, row.id))
@@ -176,6 +188,23 @@ export function syncPrepChecklistRows(
         .run();
     }
   }
+
+  const rowsFinal = listPrepChecklistForReservation(reservationId);
+  const sortedFinal = [...rowsFinal].sort(
+    (a, b) =>
+      prepSafetyRank(a.label) - prepSafetyRank(b.label) ||
+      a.sortOrder - b.sortOrder ||
+      a.id.localeCompare(b.id),
+  );
+  sortedFinal.forEach((row, idx) => {
+    if (row.sortOrder !== idx) {
+      getDb()
+        .update(prepChecklistItems)
+        .set({ sortOrder: idx })
+        .where(eq(prepChecklistItems.id, row.id))
+        .run();
+    }
+  });
 }
 
 export function ensurePrepChecklistRows(

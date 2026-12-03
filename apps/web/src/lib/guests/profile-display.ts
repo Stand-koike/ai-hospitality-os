@@ -1,6 +1,9 @@
 import { getCategoryDef } from "@/lib/moments/categories";
 import { discardRequiresAdmin, isSafetyMoment } from "@/lib/moments/safety";
-import { duplicatePeerSafetyLine } from "@/lib/resolution/duplicate-guest-hints";
+import {
+  duplicatePeerSafetyConfirmLine,
+  duplicatePeerSafetyContentLine,
+} from "@/lib/resolution/duplicate-guest-hints";
 import {
   formatSafetyLabel,
   listHiddenMomentsForGuest,
@@ -22,9 +25,11 @@ const CARE_MEAL_CATEGORIES = new Set([
 
 export function buildGuestProfileDisplay(guestId: string) {
   const moments = listMomentsForGuest(guestId);
-  const peerLine = duplicatePeerSafetyLine(guestId);
+  const peerContent = duplicatePeerSafetyContentLine(guestId);
+  const peerConfirm = duplicatePeerSafetyConfirmLine(guestId);
   const safetyLines = [
-    ...(peerLine ? [peerLine] : []),
+    ...(peerContent ? [peerContent] : []),
+    ...(peerConfirm ? [peerConfirm] : []),
     ...safetyHighlightLines(guestId),
   ];
   const unlinkReviewLines = [

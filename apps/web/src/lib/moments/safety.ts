@@ -8,7 +8,7 @@ const PREFERENCE =
 
 /** 照合は {@link norm} 後の文面を前提（カタカナ→ひらがな・NFKC） */
 const SEVERE_CORE =
-  /えぴぺん|epipen|あなふぃらきしー|anaphylaxis|救急車?|救急搬送|命に関わる|しょっく症状|呼吸が苦しい|呼吸困難|呼吸が苦しく|息が(苦|でき|つま)|じんましん|蕁麻疹|喘息発作|息苦しい|唇が腫れ|顔が腫れ|severe\s+allerg|anaphylax/u;
+  /えぴぺん|epipen|あなふぃらきしー|anaphylaxis|救急車?|救急搬送|命に関わる|命にかかわ|しょっく症状|呼吸が苦しい|呼吸困難|呼吸が苦しく|息が(苦|でき|つま)|じんましん|蕁麻疹|喘息発作|息苦しい|唇が腫れ|顔が腫れ|severe\s+allerg|anaphylax/u;
 
 /** 救急箱は重度マーカーから除外（救急のみは SEVERE_CORE に残す） */
 const FIRST_AID_KIT = /救急箱/u;
@@ -33,7 +33,7 @@ const SEVERE_NEGATION =
   /(えぴぺん|epipen).{0,12}(不要|いらない|持っていない|必携でない)|重度(の|な)?あれるぎー(はない|ではない|ではありません)/u;
 
 const FOOD_ALLERGY_CTX =
-  /あれるぎー|えぴ|あなふぃ|甲殻|そば|さば|サバ|卵|たまご|牛乳|ぎゅうにゅう|小麦|こむぎ|なっつ|ぴーなっつ|かに|えび|くるみ|乳製品|ちーず|落花生|ピーナッツ|ごま|大豆|果物|魚|さかな|いか|海老|ごま油|sesame|fish|lobster|soy|shellfish|peanut|buckwheat|wheat|milk|egg|shrimp|crab/u;
+  /あれるぎー|えぴ|あなふぃ|甲殻|そば|さば|サバ|卵|たまご|牛乳|ぎゅうにゅう|小麦|こむぎ|なっつ|ぴーなっつ|かに|蟹|カニ|えび|くるみ|乳製品|ちーず|落花生|ピーナッツ|ごま|大豆|果物|魚|さかな|いか|海老|ごま油|sesame|fish|lobster|soy|shellfish|peanut|buckwheat|wheat|milk|egg|shrimp|crab|kiwi|いくら|貝類/u;
 
 const NON_ALLERGY_SEVERE_TOPIC =
   /腰痛|難聴|持病|入院|手術|癌|がん|糖尿病|高血圧/u;
@@ -43,10 +43,16 @@ const NON_ALLERGY_SEVERE_TOPIC =
 const EMERGENCY_VISIT_NON_FOOD = /救急車で来館/u;
 
 const SHORT_FOOD_AVOID =
-  /(卵|たまご|なっつ|ナッツ|甲殻類|そば|さば|牛乳|ぎゅうにゅう|えび|かに|くるみ|小麦|こむぎ|落花生|ピーナッツ|乳製品|ごま|大豆).{0,10}(ng|ＮＧ|不可|だめ|ダメ|抜き|[×✖Ｘx])|そば抜き|牛乳でおなかを壊す|牛乳でお腹を壊す/u;
+  /(卵|たまご|なっつ|ナッツ|甲殻類|貝類|かいるい|いくら|そば|さば|牛乳|ぎゅうにゅう|えび|かに|くるみ|小麦|こむぎ|落花生|ピーナッツ|乳製品|ごま|大豆).{0,10}(ng|ＮＧ|不可|だめ|ダメ|抜き|[×✖Ｘx])|そば抜き|牛乳でおなかを壊す|牛乳でお腹を壊す/u;
+
+const ENGLISH_FOOD_WORD =
+  /shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy|kiwi/iu;
 
 const ENGLISH_ALLERGY_SEVERE =
-  /(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy).{0,24}(allergy|allergic|severe|anaphylaxis)|(allergy|allergic|severe|anaphylaxis).{0,24}(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy)/iu;
+  /(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy|kiwi).{0,32}(allergy|allergic|severe|anaphylaxis|swell)|(allergy|allergic|severe|anaphylaxis).{0,32}(shrimp|crab|shellfish|peanut|peanuts|nuts?|egg|milk|wheat|buckwheat|sesame|fish|lobster|soy|kiwi)/iu;
+
+const SAFETY_SUMMARY_FALSE_POSITIVE =
+  /soy\s+latte|ごま油の香り|魚が好き|カニは食べられない[（(]本人の好み[）)]|重度の腰痛/u;
 
 /** 生もの等・症状なしの通常苦手（要確認にしない） */
 const RAW_AVOID_WITHOUT_SYMPTOM =
@@ -62,9 +68,20 @@ function isDeclaredNoAllergySummary(summary: string): boolean {
   t = t.replace(/[（(][^）)]*本人申告[^）)]*[）)]/gu, "").trim();
   t = t.replace(/[（(]電話で本人申告[）)]/gu, "").trim();
   const n = norm(t);
+  const en = t.normalize("NFKC").toLowerCase();
   return (
     /^特にあ?アレルギーなし[。．.\s]*$/u.test(n) ||
-    /^特にあれるぎーなし[。．.\s]*$/u.test(n)
+    /^特にあれるぎーなし[。．.\s]*$/u.test(n) ||
+    /^あ?アレルギーなし[。．.\s]*$/u.test(n) ||
+    /^あれるぎーなし[。．.\s]*$/u.test(n) ||
+    /^あれるぎーは特にない[。．.\s]*$/u.test(n) ||
+    /^あれるぎーなし[（(]本人申告[）)][。．.\s]*$/u.test(n) ||
+    /^アレルギーなし[（(]本人申告[）)][。．.\s]*$/u.test(n) ||
+    /^あれるぎーなし[（(]本人申告[）)][。．.\s]*$/u.test(n) ||
+    /^アレルギーは特にない/u.test(n) ||
+    /^あれるぎーは特にない/u.test(n) ||
+    /^no\s+allergies?[.。\s]*$/iu.test(en) ||
+    /^卵あれるぎーなし[。．.\s]*$/u.test(n)
   );
 }
 
@@ -77,11 +94,36 @@ function hasAllergenContent(summary: string): boolean {
   );
 }
 
+function englishAllergyMarker(summary: string): boolean {
+  const hay = summary.trim().normalize("NFKC").toLowerCase();
+  if (ENGLISH_ALLERGY_SEVERE.test(hay)) return true;
+  if (
+    ENGLISH_FOOD_WORD.test(hay) &&
+    /throat|swell|swelling|anaphylax/u.test(hay)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function hasShortFoodAllergyAvoidMarker(summary: string): boolean {
   const n = norm(summary);
   if (SHORT_FOOD_AVOID.test(n)) return true;
-  if (ENGLISH_ALLERGY_SEVERE.test(summary.trim())) return true;
+  if (englishAllergyMarker(summary)) return true;
   return false;
+}
+
+function isSummarySafetyFalsePositive(summary: string): boolean {
+  const n = norm(summary);
+  const en = summary.trim().normalize("NFKC").toLowerCase();
+  if (!SAFETY_SUMMARY_FALSE_POSITIVE.test(n) && !/soy\s+latte/iu.test(en)) {
+    return false;
+  }
+  return (
+    !hasSevereSafetyMarkers(summary) &&
+    !recordHasSevereCooccurrence(n) &&
+    !SHORT_FOOD_AVOID.test(n)
+  );
 }
 
 function textHasSevereMarker(normalized: string): boolean {
@@ -166,15 +208,18 @@ export function hasSevereSafetyMarkers(summary: string): boolean {
 
 /** 全文が否定のみ（例: アレルギーなし / ○○アレルギーはない） */
 export function isExactAllergyNegationOnly(summary: string): boolean {
-  const n = norm(summary);
-  if (hasAllergenContent(summary)) {
-    if (/(ただし|けど|けれど|が、|夕食時|聞いたが)/u.test(n)) return false;
-    if (/重度|重症|severe|腫れ|えぴ|命に関わる/u.test(n)) return false;
-  }
   if (isDeclaredNoAllergySummary(summary)) return true;
+  const n = norm(summary);
+  const en = summary.trim().normalize("NFKC").toLowerCase();
+  if (hasAllergenContent(summary)) {
+    if (/(ただし|けど|けれど|が、|夕食時|聞いたが|除く|except)/u.test(n)) return false;
+    if (/(ただし|except)/iu.test(en)) return false;
+    if (/重度|重症|severe|腫れ|えぴ|命に関わ|命にかかわ/u.test(n)) return false;
+  }
   if (/^あれるぎー(なし|ない|無し|はない|ではない|ではありません)\.?$/u.test(n)) {
     return true;
   }
+  if (/^none\s+except\s+/iu.test(en)) return false;
   if (/^(なし|ない|無し)\.?$/u.test(n)) return false;
   const m = n.match(/^(.+?)あれるぎー(はない|ではない|ではありません|ない|無し)\.?$/u);
   if (!m) return false;
@@ -275,6 +320,7 @@ function wouldBeSafetyMomentCore(
 ): boolean {
   if (m.visibility !== "normal") return false;
   const s = m.summary.trim();
+  if (isSummarySafetyFalsePositive(s)) return false;
   if (
     EMERGENCY_VISIT_NON_FOOD.test(s) &&
     !FOOD_ALLERGY_CTX.test(norm(s))
@@ -445,6 +491,27 @@ export function safetySubjectPrefix(
 
 export function isFoodPreferenceOnly(summary: string): boolean {
   return isPreferenceOnlySummary(summary);
+}
+
+/** avoid/dislikes のアレルギー相当 — prep では要確認 tier（【安全】の直後） */
+export function avoidDislikeConfirmPrepLabel(
+  m: Pick<Moment, "categoryId" | "summary" | "visibility" | "unlinkReview" | "subjectWho">,
+): string | null {
+  if (m.categoryId !== "avoid_dislikes") return null;
+  if (m.visibility !== "normal") return null;
+  if (m.unlinkReview === 1) return null;
+  if (isExactAllergyNegationOnly(m.summary)) return null;
+  const full = { ...m, unlinkReview: 0 } as Moment;
+  if (isSafetyMoment(full)) return null;
+  const n = norm(m.summary);
+  if (!FOOD_ALLERGY_CTX.test(n) && !hasShortFoodAllergyAvoidMarker(m.summary)) {
+    return null;
+  }
+  if (!/出さない|提供しない|避ける|ng|不可|だめ|×/iu.test(n)) {
+    if (!hasShortFoodAllergyAvoidMarker(m.summary)) return null;
+  }
+  const food = extractAvoidFoodLabel(m.summary);
+  return `要確認: 提供で「${food}」を出さない`;
 }
 
 export function extractAvoidFoodLabel(summary: string): string {

@@ -32,6 +32,65 @@ function guestsShareNormalizedContact(
   return false;
 }
 
+/** 名前・メール・電話がすべて一致（同一人物の別登録） */
+export function guestsAreExactSameRecord(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  if (normalizePersonName(a.displayName) !== normalizePersonName(b.displayName)) {
+    return false;
+  }
+  const emA = a.contactEmail ? normalizeEmail(a.contactEmail) : null;
+  const emB = b.contactEmail ? normalizeEmail(b.contactEmail) : null;
+  if (!emA || !emB || emA !== emB) return false;
+  const phA = a.contactPhone ? normalizePhone(a.contactPhone) : null;
+  const phB = b.contactPhone ? normalizePhone(b.contactPhone) : null;
+  if (!phA || !phB || phA !== phB) return false;
+  return true;
+}
+
+function peerHasAnySafety(peerId: string): boolean {
+  if (listSafetyMoments(peerId).length > 0) return true;
+  return safetyHighlightLines(peerId).some(
+    (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
+  );
+}
+
+export const PEER_SAFETY_CONFIRM_LINE =
+  "要確認: 同名の別記録に【安全】あり・要本人確認";
+
+export function duplicatePeerSafetyContentLine(guestId: string): string | null {
+  const { guest, dupes } = duplicatePeerGuests(guestId);
+  if (!guest) return null;
+  for (const peer of dupes) {
+    if (!guestsAreExactSameRecord(guest, peer)) continue;
+    const line = safetyHighlightLines(peer.id).find(
+      (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
+    );
+    if (!line) continue;
+    const body = line
+      .replace(/^要確認（紐付け解除後）【安全】/u, "")
+      .replace(/^要確認（紐付け解除後）:\s*/u, "")
+      .replace(/^要確認:\s*アレルギーの可能性\s*[—–-]\s*/u, "")
+      .replace(/^【安全】/u, "")
+      .trim();
+    if (body) return `別の記録にも【安全】: ${body.slice(0, 96)}`;
+  }
+  return null;
+}
+
+/** 同名だが連絡先不一致など — 健康内容は出さない */
+export function duplicatePeerSafetyConfirmLine(guestId: string): string | null {
+  const { guest, dupes } = duplicatePeerGuests(guestId);
+  if (!guest) return null;
+  for (const peer of dupes) {
+    if (guestsAreExactSameRecord(guest, peer)) continue;
+    if (!peerHasAnySafety(peer.id)) continue;
+    return PEER_SAFETY_CONFIRM_LINE;
+  }
+  return null;
+}
+
 export function duplicatePeerGuests(guestId: string) {
   const guest = getGuestById(guestId);
   if (!guest) return { guest: null, dupes: [] as ReturnType<typeof listGuests> };
@@ -168,27 +227,9 @@ export function preferPrimaryDuplicateGuestId(
   return best?.id ?? null;
 }
 
-/** 連絡先が一致する同名別登録の【安全】を1行で表示（ゲスト画面・prep 用） */
+/** @deprecated use duplicatePeerSafetyContentLine */
 export function duplicatePeerSafetyLine(guestId: string): string | null {
-  const { guest, dupes } = duplicatePeerGuests(guestId);
-  if (!guest) return null;
-  for (const peer of dupes) {
-    if (!guestsShareNormalizedContact(guest, peer)) continue;
-    const lines = safetyHighlightLines(peer.id);
-    const line = lines.find(
-      (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
-    );
-    if (line) {
-      const body = line
-        .replace(/^要確認（紐付け解除後）【安全】/u, "")
-        .replace(/^要確認（紐付け解除後）:\s*/u, "")
-        .replace(/^要確認:\s*アレルギーの可能性\s*[—–-]\s*/u, "")
-        .replace(/^【安全】/u, "")
-        .trim();
-      return body ? `別の記録にも【安全】: ${body.slice(0, 96)}` : null;
-    }
-  }
-  return null;
+  return duplicatePeerSafetyContentLine(guestId);
 }
 
 /** 解像度確認パネル用（内容は出さない） */

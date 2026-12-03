@@ -1726,6 +1726,294 @@ async function main() {
   assert(!isUsableStaffDisplayName("\u3164"), "r13-6 hangul filler name");
   assert(!isUsableStaffDisplayName("\u2800"), "r13-6 braille blank name");
 
+  const {
+    duplicatePeerSafetyConfirmLine,
+    duplicatePeerSafetyContentLine,
+    PEER_SAFETY_CONFIRM_LINE,
+  } = await import("../src/lib/resolution/duplicate-guest-hints");
+  assert(
+    duplicatePeerSafetyContentLine(satoA.id) === null,
+    "r14-4 no peer health content when contact differs",
+  );
+  assert(
+    duplicatePeerSafetyConfirmLine(satoA.id) === PEER_SAFETY_CONFIRM_LINE,
+    "r14-4 content-free same-name safety line",
+  );
+
+  const { avoidDislikeConfirmPrepLabel } = await import("../src/lib/moments/safety");
+  createGuestMoment({
+    guestId: orderGuest.id,
+    categoryId: "food_drink",
+    summary: "日本酒好き",
+    createdBy: "テスト",
+    relatedReservationId: orderRes.id,
+  });
+  const crabAvoid = createGuestMoment({
+    guestId: orderGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "提供で「蟹」を出さない",
+    createdBy: "テスト",
+  });
+  void crabAvoid;
+  const crabLabel = avoidDislikeConfirmPrepLabel({
+    categoryId: "avoid_dislikes",
+    summary: "提供で「蟹」を出さない",
+    visibility: "normal",
+    unlinkReview: 0,
+    subjectWho: null,
+  });
+  assert(
+    Boolean(crabLabel?.startsWith("要確認: 提供で「蟹」")),
+    "r14-3 allergy-like avoid confirm label",
+  );
+  const crabPrep = draftPrepRules(orderGuest.id, orderRes.id);
+  const crabIdx = crabPrep.findIndex((p) => p.label.includes("蟹"));
+  const prefIdx = crabPrep.findIndex((p) => p.label.includes("日本酒") || p.label.includes("食事で"));
+  if (crabIdx >= 0 && prefIdx >= 0) {
+    assert(crabIdx < prefIdx, "r14-3 crab confirm before preferences");
+  }
+
+  const { syncPrepChecklistRows } = await import(
+    "../src/lib/repositories/prep-checklist"
+  );
+  const capR14Guest = createGuest({ displayName: "Cap R14" });
+  const capExt = `REC-R14-CAP-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: capExt,
+        guest_name: "Cap R14",
+        check_in: addDays(today, -7),
+        check_out: addDays(today, -5),
+        email: "cap-r14-past@example.com",
+        phone: "090-1414-0001",
+        guest_count: "2",
+        room: "401",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const capPast = getReservationByExternalId(capExt)!;
+  verifyStaffLink(capPast.id, capR14Guest.id, "テスト");
+  createStay({
+    guestId: capR14Guest.id,
+    reservationId: capPast.id,
+    checkInDate: capPast.checkInDate,
+    checkOutDate: capPast.checkOutDate,
+    status: "completed",
+  });
+  const capStayExt = `REC-R14-STAY-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: capStayExt,
+        guest_name: "Cap R14",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "cap-r14-past@example.com",
+        phone: "090-1414-0001",
+        guest_count: "2",
+        room: "402",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const capStay = getReservationByExternalId(capStayExt)!;
+  verifyStaffLink(capStay.id, capR14Guest.id, "テスト");
+  createGuestMoment({
+    guestId: capR14Guest.id,
+    categoryId: "health_allergy",
+    summary: "卵NG",
+    createdBy: "テスト",
+    relatedReservationId: capStay.id,
+  });
+  for (let i = 0; i < 50; i++) {
+    createGuestMoment({
+      guestId: capR14Guest.id,
+      categoryId: "food_drink",
+      summary: `フィラー好み${i}`,
+      createdBy: "テスト",
+    });
+  }
+  syncPrepChecklistRows(capR14Guest.id, capStay.id);
+  const capRows = listPrepChecklistForReservation(capStay.id);
+  assert(
+    capRows.some((r) => r.label.includes("卵NG") || r.label.includes("卵")),
+    "r14-1 egg safety survives row cap",
+  );
+
+  syncPrepChecklistRows(orderGuest.id, orderRes.id);
+  const orderRows = listPrepChecklistForReservation(orderRes.id);
+  for (let i = 1; i < orderRows.length; i++) {
+    const ra =
+      orderRows[i - 1]!.label.includes("【安全】")
+        ? 0
+        : orderRows[i - 1]!.label.startsWith("要確認")
+          ? 1
+          : 2;
+    const rb =
+      orderRows[i]!.label.includes("【安全】")
+        ? 0
+        : orderRows[i]!.label.startsWith("要確認")
+          ? 1
+          : 2;
+    assert(rb >= ra, "r14-2 persisted prep sort order in db");
+  }
+  orderRows.forEach((r, idx) => assert(r.sortOrder === idx, "r14-2 sort_order rewritten"));
+
+  assert(
+    wouldBeSafetyMoment(
+      safetyGuest("R14-5", "health_allergy", "そば。命に関わります"),
+    ),
+    "r14-5 命に関わ",
+  );
+  assert(
+    wouldBeSafetyMoment(
+      safetyGuest("R14-5b", "health_allergy", "ＳＥＳＡＭＥ　ＡＬＬＥＲＧＹ"),
+    ),
+    "r14-5 sesame english NFKC",
+  );
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("R14-5c", "avoid_dislikes", "貝類NG"))),
+    "r14-5 貝類NG",
+  );
+  assert(
+    Boolean(allergySuspectLine(safetyGuest("R14-5d", "avoid_dislikes", "いくら不可"))),
+    "r14-5 いくら不可",
+  );
+  for (const fp of [
+    "soy latte 好き",
+    "ごま油の香りが好き",
+    "魚が好き。重度の腰痛",
+    "カニは食べられない（本人の好み）",
+  ]) {
+    assert(
+      !wouldBeSafetyMoment(safetyGuest("R14-5fp", "food_drink", fp)),
+      `r14-5 no false positive ${fp.slice(0, 8)}`,
+    );
+  }
+
+  for (const neg of [
+    "アレルギーなし（本人申告）",
+    "アレルギーは特にないとのこと",
+    "No allergies",
+    "卵アレルギーなし",
+  ]) {
+    assert(
+      !wouldBeSafetyMoment(safetyGuest("R14-6", "health_allergy", neg)),
+      `r14-6 negation ${neg.slice(0, 6)}`,
+    );
+  }
+  assert(
+    wouldBeSafetyMoment(
+      safetyGuest("R14-6b", "health_allergy", "なし、ただしカニは重度"),
+    ),
+    "r14-6 except keeps safety",
+  );
+
+  const aiGuest = createGuest({ displayName: "AI R14" });
+  createGuestMoment({
+    guestId: aiGuest.id,
+    categoryId: "food_drink",
+    summary: "カニ重度（本人申告）",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: aiGuest.id,
+    categoryId: "conversation_interests",
+    summary: "ワイン",
+    createdBy: "テスト",
+  });
+  createGuestMoment({
+    guestId: aiGuest.id,
+    categoryId: "room_bedding",
+    summary: "和室",
+    createdBy: "テスト",
+  });
+  const { generateCitedSuggestions } = await import("../src/lib/ai/cited-suggestions");
+  const ai = await generateCitedSuggestions(aiGuest.id);
+  assert(
+    !ai.suggestions.some((s) => s.text.includes("好み") && s.text.includes("カニ")),
+    "r14-7 no preference copy for safety food",
+  );
+
+  const dedupeGuest = createGuest({ displayName: "Dedupe R14" });
+  const dedupeExt = `REC-R14-DED-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: dedupeExt,
+        guest_name: "Dedupe R14",
+        check_in: today,
+        check_out: addDays(today, 1),
+        phone: "090-1515-1515",
+        guest_count: "2",
+        room: "501",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const dedupeRes = getReservationByExternalId(dedupeExt)!;
+  verifyStaffLink(dedupeRes.id, dedupeGuest.id, "テスト");
+  createGuestMoment({
+    guestId: dedupeGuest.id,
+    categoryId: "health_allergy",
+    summary: "えびNG",
+    createdBy: "テスト",
+  });
+  createTimelineEntry({
+    guestId: dedupeGuest.id,
+    body: "えびNG",
+    createdBy: "テスト",
+    relatedReservationId: dedupeRes.id,
+  });
+  const deduped = draftPrepRules(dedupeGuest.id, dedupeRes.id).filter((p) =>
+    p.label.includes("えび"),
+  );
+  const safetyDup = deduped.filter((p) => p.label.includes("【安全】"));
+  assert(safetyDup.length <= 1, "r14-8 dedupe identical safety prep rows");
+
+  assert(!isUsableStaffDisplayName("\u115f"), "r14-9 hangul choseong only");
+  assert(!isUsableStaffDisplayName("\u0300\u034f"), "r14-9 combining marks only");
+
+  const { isReturningGuest } = await import("../src/lib/guests/repeat");
+  const umikaoOnly = createGuest({
+    displayName: "海香R14",
+    contactEmail: "umikao-r14@example.com",
+    contactPhone: "080-3000-4011",
+  });
+  const umikaoExt = `REC-UMIKAO-R14-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: umikaoExt,
+        guest_name: "海香R14",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "umikao-r14@example.com",
+        phone: "080-3000-4011",
+        guest_count: "2",
+        room: "108",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const umikaoRes = getReservationByExternalId(umikaoExt)!;
+  verifyStaffLink(umikaoRes.id, umikaoOnly.id, "テスト");
+  assert(!isReturningGuest(umikaoOnly.id), "r14-10 umikao no repeat prep by design");
+
   assert(
     !isUsableStaffDisplayName(`スタ\u00adッフ`),
     "r12-7 soft hyphen staff banned",

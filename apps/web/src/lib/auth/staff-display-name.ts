@@ -31,9 +31,17 @@ const FORBIDDEN_CANONICAL = new Set([
   "undefined",
 ]);
 
+function hasVisibleLetterOrDigit(name: string): boolean {
+  const core = stripInvisibleDisplayChars(name)
+    .replace(/\p{M}/gu, "")
+    .replace(/[\u115F\u034F\uFE0F\u1160\uFFA0\u3164\u2800]/gu, "");
+  return /[\p{L}\p{N}]/u.test(core);
+}
+
 export function isUsableStaffDisplayName(name: string | undefined | null): boolean {
   const raw = (name ?? "").trim();
   if (!raw) return false;
+  if (!hasVisibleLetterOrDigit(raw)) return false;
   const visible = stripInvisibleDisplayChars(raw);
   if (visible.length < 1) return false;
   const nf = normalizeStaffDisplayName(raw);
