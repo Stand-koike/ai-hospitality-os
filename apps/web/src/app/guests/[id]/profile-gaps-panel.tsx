@@ -21,6 +21,7 @@ type UnlinkReviewLine = {
   recordedAt: string;
   createdBy: string | null;
   timeline?: boolean;
+  adminDiscardOnly?: boolean;
 };
 
 type HiddenLine = UnlinkReviewLine;
@@ -39,6 +40,7 @@ type Props = {
     createdBy?: string | null;
     recordedAt?: string;
   }[];
+  viewerIsAdmin?: boolean;
 };
 
 const ALL_CATEGORIES = MOMENT_CATEGORIES;
@@ -51,6 +53,7 @@ export function ProfileGapsPanel({
   unlinkReviewLines,
   hiddenMoments = [],
   latestByCategory,
+  viewerIsAdmin = false,
 }: Props) {
   const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
 
@@ -102,6 +105,8 @@ export function ProfileGapsPanel({
                 recordId={m.id}
                 summary={m.summary}
                 kind={m.timeline ? "timeline" : "moment"}
+                adminDiscardOnly={m.adminDiscardOnly}
+                viewerIsAdmin={viewerIsAdmin}
               />
             </li>
           ))}

@@ -4,6 +4,7 @@ import { getDb } from "@/db/client";
 import { draftPrepRules } from "@/lib/profiling/prep-rules";
 import { newId } from "@/lib/ids";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
+import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { nowIso } from "@/lib/time";
@@ -58,6 +59,7 @@ export function syncPrepChecklistRows(
   const drafts = draftPrepRules(guestId, reservationId, reservation);
   if (drafts.length === 0) return;
   const momentIds = new Set(listMomentsForGuest(guestId).map((m) => m.id));
+  const timelineIds = new Set(listTimelineForGuest(guestId).map((t) => t.id));
   const SYNTHETIC = new Set([
     "reservation-note",
     "handoff-note",
@@ -65,7 +67,10 @@ export function syncPrepChecklistRows(
     "prep-collapse",
   ]);
   const validDrafts = drafts.filter(
-    (d) => momentIds.has(d.sourceMomentId) || SYNTHETIC.has(d.sourceMomentId),
+    (d) =>
+      momentIds.has(d.sourceMomentId) ||
+      timelineIds.has(d.sourceMomentId) ||
+      SYNTHETIC.has(d.sourceMomentId),
   );
   if (validDrafts.length === 0) return;
 

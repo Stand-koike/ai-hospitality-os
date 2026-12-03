@@ -11,11 +11,14 @@ import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import {
   allergySuspectLine,
   extractAvoidFoodLabel,
+  isExactAllergyNegationOnly,
+  isPreferenceOnlySummary,
   isSafetyMoment,
   safetyLineForFreeMemo,
   unlinkReviewDisplay,
   unlinkReviewDisplayForTimelineBody,
 } from "@/lib/moments/safety";
+import { duplicatePeerSafetyLine } from "@/lib/resolution/duplicate-guest-hints";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 
 export const RESERVATION_NOTE_SOURCE = "reservation-note";
@@ -87,10 +90,21 @@ export function draftPrepRules(
   const items: PrepRuleDraft[] = [];
   let order = 0;
 
+  const peerSafety = duplicatePeerSafetyLine(guestId);
+  if (peerSafety) {
+    items.push({
+      label: peerSafety,
+      sourceMomentId: RESERVATION_NOTE_SOURCE,
+      sourceExcerpt: "同名別登録",
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
+
   for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
     const d = unlinkReviewDisplay(m);
     if (!d) continue;
-    if (d.tier === "neutral") continue;
+    if (d.tier === "neutral" && isPreferenceOnlySummary(m.summary)) continue;
     const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
     items.push({
       label: `${d.prepLabel}${kitchen}`,
@@ -194,6 +208,23 @@ export function draftPrepRules(
       });
       continue;
     }
+    const timelineSuspect = allergySuspectLine({
+      categoryId: "other_notable",
+      summary: body,
+      visibility: "normal",
+      unlinkReview: 0,
+      subjectWho: null,
+    } as (typeof allMoments)[0]);
+    if (timelineSuspect) {
+      items.push({
+        label: `${timelineSuspect} — 厨房・客室に必ず伝える`,
+        sourceMomentId: t.id,
+        sourceExcerpt: attribution(t.createdBy, t.occurredAt),
+        sortOrder: order++,
+        tier: "safety",
+      });
+      continue;
+    }
     items.push({
       label: `メモより: ${body.slice(0, 100)}`,
       sourceMomentId: TIMELINE_NOTE_SOURCE,
@@ -224,6 +255,7 @@ export function draftPrepRules(
   for (const m of listAvoidDislikeMoments(guestId)) {
     if (safetyIds.has(m.id)) continue;
     if (m.unlinkReview === 1) continue;
+    if (isExactAllergyNegationOnly(m.summary)) continue;
     const food = extractAvoidFoodLabel(m.summary);
     primaryPool.push({
       label: `提供で「${food}」を出さない`,

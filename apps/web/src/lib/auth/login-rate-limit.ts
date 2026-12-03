@@ -4,8 +4,9 @@ import { getSqlite } from "@/db/client";
 
 const MAX_DELAY_MS = 30_000;
 const WINDOW_MS = 60_000;
-const GLOBAL_DELAY_PER_FAIL_MS = 800;
-const GLOBAL_MAX_DELAY_MS = 12_000;
+const GLOBAL_DELAY_PER_FAIL_MS = 900;
+const GLOBAL_MAX_DELAY_MS = 35_000;
+const GLOBAL_FAILURE_BURST = 12;
 const PIN_BUCKET = "_pin_global_::slowdown";
 
 function trustForwardedFor(): boolean {
@@ -100,10 +101,12 @@ export function recordLoginFailure(
     g = { failures: 0, nextAllowedAt: 0, windowStart: now };
   }
   g.failures++;
-  const gDelay = Math.min(
-    GLOBAL_MAX_DELAY_MS,
-    g.failures * GLOBAL_DELAY_PER_FAIL_MS,
-  );
+  const linear = g.failures * GLOBAL_DELAY_PER_FAIL_MS;
+  const burst =
+    g.failures > GLOBAL_FAILURE_BURST
+      ? (g.failures - GLOBAL_FAILURE_BURST) * (g.failures - GLOBAL_FAILURE_BURST) * 90
+      : 0;
+  const gDelay = Math.min(GLOBAL_MAX_DELAY_MS, linear + burst);
   g.nextAllowedAt = Math.max(g.nextAllowedAt, now + gDelay);
   writeBucket(PIN_BUCKET, g);
 }

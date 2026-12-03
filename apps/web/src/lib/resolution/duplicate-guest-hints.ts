@@ -1,6 +1,7 @@
 import { listGuests } from "@/lib/repositories/guests";
 import { getGuestById } from "@/lib/repositories/guests";
 import { listSafetyMoments } from "@/lib/repositories/moments";
+import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
 import { listStaysForGuest } from "@/lib/repositories/stays";
 import {
   normalizeEmail,
@@ -152,6 +153,27 @@ export function preferPrimaryDuplicateGuestId(
     }
   }
   return best?.id ?? null;
+}
+
+/** 同名別ゲストの【安全】を1行で表示（ゲスト画面・prep 用） */
+export function duplicatePeerSafetyLine(guestId: string): string | null {
+  const { dupes } = duplicatePeerGuests(guestId);
+  for (const peer of dupes) {
+    const lines = safetyHighlightLines(peer.id);
+    const line = lines.find(
+      (l) => l.startsWith("【安全】") || l.startsWith("要確認"),
+    );
+    if (line) {
+      const body = line
+        .replace(/^要確認（紐付け解除後）【安全】/u, "")
+        .replace(/^要確認（紐付け解除後）:\s*/u, "")
+        .replace(/^要確認:\s*アレルギーの可能性\s*[—–-]\s*/u, "")
+        .replace(/^【安全】/u, "")
+        .trim();
+      return body ? `別の記録にも【安全】: ${body.slice(0, 96)}` : null;
+    }
+  }
+  return null;
 }
 
 export function safetyPeerWarningForLink(

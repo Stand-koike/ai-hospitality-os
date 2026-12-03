@@ -28,6 +28,11 @@ import {
 import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
 import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
 import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
+import {
+  getSessionFromCookies,
+  staffLabelFromSession,
+} from "@/lib/auth/request-session";
+import { isStaffAdmin } from "@/lib/auth/staff-admin";
 
 export { dynamic };
 
@@ -73,6 +78,10 @@ export default async function GuestDetailPage({ params }: Props) {
   const proxyLine = proxyBookerLine(current);
   const profileDisplay = buildGuestProfileDisplay(id);
   const headerSafety = safetyHighlightLines(id);
+  const session = await getSessionFromCookies();
+  const viewerIsAdmin = session
+    ? isStaffAdmin(staffLabelFromSession(session))
+    : false;
 
   return (
     <>
@@ -154,6 +163,7 @@ export default async function GuestDetailPage({ params }: Props) {
           unlinkReviewLines={profileDisplay.unlinkReviewLines}
           hiddenMoments={profileDisplay.hiddenMoments}
           latestByCategory={latestByCategory}
+          viewerIsAdmin={viewerIsAdmin}
         />
       </section>
 

@@ -2,15 +2,25 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ADMIN_DISCARD_STAFF_HINT } from "@/lib/auth/admin-discard-hint";
 
 type Props = {
   guestId: string;
   recordId: string;
   summary: string;
   kind: "moment" | "timeline";
+  adminDiscardOnly?: boolean;
+  viewerIsAdmin?: boolean;
 };
 
-export function UnlinkReviewActions({ guestId, recordId, summary, kind }: Props) {
+export function UnlinkReviewActions({
+  guestId,
+  recordId,
+  summary,
+  kind,
+  adminDiscardOnly = false,
+  viewerIsAdmin = false,
+}: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,11 +40,15 @@ export function UnlinkReviewActions({ guestId, recordId, summary, kind }: Props)
     const data = (await res.json()) as { error?: string };
     setLoading(false);
     if (!res.ok) {
-      setError(data.error ?? "操作できませんでした");
+      setError(
+        res.status === 403 ? ADMIN_DISCARD_STAFF_HINT : data.error ?? "操作できませんでした",
+      );
       return;
     }
     router.refresh();
   }
+
+  const showDiscard = !adminDiscardOnly || viewerIsAdmin;
 
   return (
     <hgroup className="mt-1 space-y-1">
@@ -42,6 +56,9 @@ export function UnlinkReviewActions({ guestId, recordId, summary, kind }: Props)
         「{summary.slice(0, 48)}
         {summary.length > 48 ? "…" : ""}」
       </p>
+      {adminDiscardOnly && !viewerIsAdmin && (
+        <p className="text-xs text-zinc-700">{ADMIN_DISCARD_STAFF_HINT}</p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -51,14 +68,16 @@ export function UnlinkReviewActions({ guestId, recordId, summary, kind }: Props)
         >
           この方の記録として残す
         </button>
-        <button
-          type="button"
-          disabled={loading}
-          className="min-h-10 rounded-lg border border-zinc-400 bg-zinc-50 px-3 py-1 text-xs text-zinc-800 disabled:opacity-50"
-          onClick={() => void act("discard")}
-        >
-          外す
-        </button>
+        {showDiscard && (
+          <button
+            type="button"
+            disabled={loading}
+            className="min-h-10 rounded-lg border border-zinc-400 bg-zinc-50 px-3 py-1 text-xs text-zinc-800 disabled:opacity-50"
+            onClick={() => void act("discard")}
+          >
+            外す
+          </button>
+        )}
       </div>
       {error && <p className="text-xs text-red-700">{error}</p>}
     </hgroup>

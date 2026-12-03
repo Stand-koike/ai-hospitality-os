@@ -3,5 +3,5 @@ export function normalizeStaffDisplayName(name: string): string {
   return name
     .trim()
     .normalize("NFKC")
-    .replace(/[\u200b-\u200f\u2060\uFEFF]/gu, "");
+    .replace(/\p{Cf}/gu, "");
 }

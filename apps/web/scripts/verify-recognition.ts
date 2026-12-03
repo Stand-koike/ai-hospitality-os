@@ -42,7 +42,7 @@ import { assertCanUnlinkReservation } from "../src/lib/resolution/unlink-auth";
 import { ResolutionError } from "../src/lib/resolution/errors";
 import { createTimelineEntry } from "../src/lib/repositories/timeline";
 import { getDb } from "../src/db/client";
-import { reservations } from "../src/db/schema";
+import { reservations, timelineEntries } from "../src/db/schema";
 import { eq } from "drizzle-orm";
 import { formatSafetyLabel } from "../src/lib/repositories/moments";
 import { linkerLabelForReservation } from "../src/lib/resolution/unlink-auth";
@@ -1419,6 +1419,196 @@ async function main() {
     recordLoginFailure(victimIp, "attacker");
   }
   assert(checkLoginAllowed(legitIp, "正当担当"), "r11-13 legit not blocked by global");
+
+  const { syncPrepAfterGuestRecordChange } = await import(
+    "../src/lib/profiling/sync-prep-after-record"
+  );
+  const prepGuest = createGuest({
+    displayName: "Prep再生成 R12",
+    contactPhone: "090-1212-3434",
+  });
+  const prepResExt = `REC-R12-PREP-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: prepResExt,
+        guest_name: "Prep再生成 R12",
+        check_in: today,
+        check_out: addDays(today, 2),
+        phone: "090-1212-3434",
+        guest_count: "2",
+        room: "512",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const prepResRow = getReservationByExternalId(prepResExt)!;
+  verifyStaffLink(prepResRow.id, prepGuest.id, "テスト");
+  const nutMoment = createGuestMoment({
+    guestId: prepGuest.id,
+    categoryId: "other_notable",
+    summary: "ナッツ不可",
+    createdBy: "テスト",
+    relatedReservationId: prepResRow.id,
+  });
+  setMomentUnlinkReview(nutMoment.id, true);
+  const nutTimeline = createTimelineEntry({
+    guestId: prepGuest.id,
+    body: "甲殻類ダメ",
+    createdBy: "テスト",
+    relatedReservationId: prepResRow.id,
+  });
+  getDb()
+    .update(timelineEntries)
+    .set({ unlinkReview: 1 })
+    .where(eq(timelineEntries.id, nutTimeline.id))
+    .run();
+  buildPrepChecklistForReservation(prepGuest.id, prepResRow.id);
+  process.env.VERIFY_SESSION_STAFF = "支配人";
+  process.env.STAFF_ADMIN_NAMES = "支配人";
+  process.env.VERIFY_SESSION_SID = "verify-admin";
+  const { POST: tlDiscard } = await import(
+    "../src/app/api/guests/[id]/timeline/[entryId]/unlink-review/route"
+  );
+  await tlDiscard(
+    new Request("http://verify.local", {
+      method: "POST",
+      body: JSON.stringify({ action: "discard" }),
+    }),
+    {
+      params: Promise.resolve({
+        id: prepGuest.id,
+        entryId: nutTimeline!.id,
+      }),
+    },
+  );
+  syncPrepAfterGuestRecordChange(prepGuest.id);
+  const afterDiscard = listPrepChecklistForReservation(prepResRow.id);
+  assert(
+    !afterDiscard.some((r) => r.label.includes("甲殻類ダメ")),
+    "r12-1 prep rebuild after timeline discard",
+  );
+  delete process.env.STAFF_ADMIN_NAMES;
+  delete process.env.VERIFY_SESSION_STAFF;
+
+  const shellfishUnlink = createGuestMoment({
+    guestId: prepGuest.id,
+    categoryId: "food_drink",
+    summary: "甲殻類NG",
+    createdBy: "テスト",
+  });
+  setMomentUnlinkReview(shellfishUnlink.id, true);
+  const prepRulesUnlink = draftPrepRules(prepGuest.id, prepResRow.id);
+  assert(
+    prepRulesUnlink.some((p) => p.label.includes("甲殻類NG")),
+    "r12-2 allergy unlink review stays on prep",
+  );
+
+  for (const text of ["卵NG", "ナッツ不可", "甲殻類ダメ", "Shellfish allergy (severe)"]) {
+    assert(
+      wouldBeSafetyMoment(safetyGuest("R12-3", "avoid_dislikes", text)) ||
+        Boolean(allergySuspectLine(safetyGuest("R12-3", "avoid_dislikes", text))),
+      `r12-3 allergy widen ${text.slice(0, 6)}`,
+    );
+  }
+  assert(
+    !wouldBeSafetyMoment(
+      safetyGuest("R12-3b", "other_notable", "特にアレルギーなし（本人申告）"),
+    ),
+    "r12-3 declared no allergy",
+  );
+  assert(
+    !wouldBeSafetyMoment(safetyGuest("R12-3c", "health_allergy", "エピペン不要")),
+    "r12-3 epipen not required",
+  );
+  assert(
+    !wouldBeSafetyMoment(safetyGuest("R12-3d", "other_notable", "救急車で来館")),
+    "r12-3 ambulance visit only",
+  );
+  assert(
+    !wouldBeSafetyMoment(safetyGuest("R12-3e", "avoid_dislikes", "卵は苦手")),
+    "r12-3 egg dislike only",
+  );
+
+  const negAvoid = createGuestMoment({
+    guestId: inWinGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "アレルギーなし",
+    createdBy: "テスト",
+  });
+  const negPrep = draftPrepRules(inWinGuest.id, winRes.id);
+  assert(
+    !negPrep.some(
+      (p) => p.tier === "primary" && p.label.includes("アレルギーなし"),
+    ),
+    "r12-4 avoid negation no prep primary",
+  );
+  void negAvoid;
+
+  const { ADMIN_DISCARD_FORBIDDEN_MESSAGE } = await import(
+    "../src/lib/auth/admin-discard-hint"
+  );
+  const adminMoment = createGuestMoment({
+    guestId: inWinGuest.id,
+    categoryId: "health_allergy",
+    summary: "くるみNG",
+    createdBy: "テスト",
+  });
+  setMomentUnlinkReview(adminMoment.id, true);
+  process.env.VERIFY_SESSION_STAFF = "一般担当";
+  process.env.VERIFY_SESSION_SID = "verify-staff-r12";
+  const { POST: unlinkDiscardPost } = await import(
+    "../src/app/api/guests/[id]/moments/[momentId]/unlink-review/route"
+  );
+  const forbidRes = await unlinkDiscardPost(
+    new Request("http://verify.local", {
+      method: "POST",
+      body: JSON.stringify({ action: "discard" }),
+    }),
+    {
+      params: Promise.resolve({ id: inWinGuest.id, momentId: adminMoment.id }),
+    },
+  );
+  assert(forbidRes.status === 403, "r12-5 non-admin discard 403");
+  const forbidJson = (await forbidRes.json()) as { error?: string };
+  assert(forbidJson.error === ADMIN_DISCARD_FORBIDDEN_MESSAGE, "r12-5 403 message");
+  delete process.env.VERIFY_SESSION_STAFF;
+
+  const dupA = createGuest({
+    displayName: "重複 安全",
+    contactPhone: "090-8888-1111",
+  });
+  const dupB = createGuest({
+    displayName: "重複 安全",
+    contactPhone: "090-8888-2222",
+  });
+  createGuestMoment({
+    guestId: dupB.id,
+    categoryId: "health_allergy",
+    summary: "そば重度",
+    createdBy: "テスト",
+  });
+  const { duplicatePeerSafetyLine } = await import(
+    "../src/lib/resolution/duplicate-guest-hints"
+  );
+  assert(
+    Boolean(duplicatePeerSafetyLine(dupA.id)?.includes("別の記録にも【安全】")),
+    "r12-6 peer safety line",
+  );
+
+  assert(
+    !isUsableStaffDisplayName(`スタ\u00adッフ`),
+    "r12-7 soft hyphen staff banned",
+  );
+  const bruteReq = new Request("http://verify.local/api/auth/login", {
+    headers: { "x-forwarded-for": "10.77.0.2" },
+  });
+  for (let i = 0; i < 45; i++) recordLoginFailure(bruteReq, `attk-${i % 3}`);
+  const { globalLoginSlowdownMs } = await import("../src/lib/auth/login-rate-limit");
+  assert(globalLoginSlowdownMs() >= 4000, "r12-7 global slowdown under brute force");
 
   console.log("verify-recognition: ok");
 }

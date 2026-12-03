@@ -1,5 +1,6 @@
 import { getCategoryDef } from "@/lib/moments/categories";
-import { isSafetyMoment } from "@/lib/moments/safety";
+import { discardRequiresAdmin, isSafetyMoment } from "@/lib/moments/safety";
+import { duplicatePeerSafetyLine } from "@/lib/resolution/duplicate-guest-hints";
 import {
   formatSafetyLabel,
   listHiddenMomentsForGuest,
@@ -21,7 +22,11 @@ const CARE_MEAL_CATEGORIES = new Set([
 
 export function buildGuestProfileDisplay(guestId: string) {
   const moments = listMomentsForGuest(guestId);
-  const safetyLines = safetyHighlightLines(guestId);
+  const peerLine = duplicatePeerSafetyLine(guestId);
+  const safetyLines = [
+    ...(peerLine ? [peerLine] : []),
+    ...safetyHighlightLines(guestId),
+  ];
   const unlinkReviewLines = [
     ...moments
       .filter((m) => m.unlinkReview === 1)
@@ -31,6 +36,7 @@ export function buildGuestProfileDisplay(guestId: string) {
         categoryLabel: getCategoryDef(m.categoryId)?.label ?? m.categoryId,
         recordedAt: m.recordedAt,
         createdBy: m.createdBy,
+        adminDiscardOnly: discardRequiresAdmin(m),
       })),
     ...listTimelineForGuest(guestId)
       .filter((t) => t.unlinkReview === 1)
@@ -41,6 +47,12 @@ export function buildGuestProfileDisplay(guestId: string) {
         recordedAt: t.recordedAt,
         createdBy: t.createdBy,
         timeline: true as const,
+        adminDiscardOnly: discardRequiresAdmin({
+          categoryId: "other_notable",
+          summary: t.body,
+          visibility: "normal",
+          subjectWho: null,
+        }),
       })),
   ];
 

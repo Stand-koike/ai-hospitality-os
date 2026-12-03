@@ -11,6 +11,8 @@ import { timelineEntries } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { discardRequiresAdmin } from "@/lib/moments/safety";
 import { lastUnlinkedReservationIdForGuest } from "@/lib/resolution/last-unlink-reservation";
+import { syncPrepAfterGuestRecordChange } from "@/lib/profiling/sync-prep-after-record";
+import { ADMIN_DISCARD_FORBIDDEN_MESSAGE } from "@/lib/auth/admin-discard-hint";
 
 export const dynamic = "force-dynamic";
 
@@ -77,15 +79,13 @@ export async function POST(request: Request, { params }: Params) {
         detail: { timelineId: entryId, summary: entry.body },
       });
     }
+    syncPrepAfterGuestRecordChange(id);
     return Response.json({ ok: true });
   }
 
   if (body.action === "discard") {
     if (discardRequiresAdmin(severePseudo) && !isStaffAdmin(staff)) {
-      return Response.json(
-        { error: "【安全】に相当するメモの「外す」は管理者のみ実行できます" },
-        { status: 403 },
-      );
+      return Response.json({ error: ADMIN_DISCARD_FORBIDDEN_MESSAGE }, { status: 403 });
     }
     getDb()
       .update(timelineEntries)
@@ -101,6 +101,7 @@ export async function POST(request: Request, { params }: Params) {
         detail: { timelineId: entryId, summary: entry.body },
       });
     }
+    syncPrepAfterGuestRecordChange(id);
     return Response.json({ ok: true });
   }
 
@@ -129,6 +130,7 @@ export async function POST(request: Request, { params }: Params) {
         detail: { timelineId: entryId, summary: entry.body },
       });
     }
+    syncPrepAfterGuestRecordChange(id);
     return Response.json({ ok: true });
   }
 

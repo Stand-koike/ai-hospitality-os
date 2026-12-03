@@ -12,6 +12,8 @@ import { eq } from "drizzle-orm";
 import { setMomentHidden, setMomentUnlinkReview } from "@/lib/repositories/moments";
 import { discardRequiresAdmin } from "@/lib/moments/safety";
 import { lastUnlinkedReservationIdForGuest } from "@/lib/resolution/last-unlink-reservation";
+import { syncPrepAfterGuestRecordChange } from "@/lib/profiling/sync-prep-after-record";
+import { ADMIN_DISCARD_FORBIDDEN_MESSAGE } from "@/lib/auth/admin-discard-hint";
 
 export const dynamic = "force-dynamic";
 
@@ -69,14 +71,12 @@ export async function POST(request: Request, { params }: Params) {
         detail: { momentId, summary: moment.summary },
       });
     }
+    syncPrepAfterGuestRecordChange(id);
     return Response.json({ ok: true });
   }
   if (body.action === "discard") {
     if (discardRequiresAdmin(moment) && !isStaffAdmin(staff)) {
-      return Response.json(
-        { error: "【安全】に相当する記録の「外す」は管理者のみ実行できます" },
-        { status: 403 },
-      );
+      return Response.json({ error: ADMIN_DISCARD_FORBIDDEN_MESSAGE }, { status: 403 });
     }
     setMomentHidden(momentId, true);
     setMomentUnlinkReview(momentId, false);
@@ -89,6 +89,7 @@ export async function POST(request: Request, { params }: Params) {
         detail: { momentId, summary: moment.summary },
       });
     }
+    syncPrepAfterGuestRecordChange(id);
     return Response.json({ ok: true });
   }
   if (body.action === "restore") {
@@ -113,6 +114,7 @@ export async function POST(request: Request, { params }: Params) {
         detail: { momentId, summary: moment.summary },
       });
     }
+    syncPrepAfterGuestRecordChange(id);
     return Response.json({ ok: true });
   }
   return Response.json({ error: "action が必要です" }, { status: 400 });

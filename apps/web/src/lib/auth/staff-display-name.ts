@@ -4,7 +4,7 @@ import { normalizeStaffDisplayName } from "./staff-name-normalize";
 function normalizeForBanCheck(name: string): string {
   return name
     .normalize("NFKC")
-    .replace(/[\u200b-\u200f\u2060\uFEFF]/gu, "")
+    .replace(/\p{Cf}/gu, "")
     .replace(/[（()）\[\]［］【】]/gu, "")
     .replace(/[\s\u3000]/gu, "")
     .replace(/\d+$/u, "")
