@@ -35,7 +35,7 @@ function hasVisibleLetterOrDigit(name: string): boolean {
   const core = stripInvisibleDisplayChars(name)
     .replace(/\p{M}/gu, "")
     .replace(/[\u115F\u034F\uFE0F\u1160\uFFA0\u3164\u2800]/gu, "");
-  if (/^[\p{P}\p{S}\u30fc\u3007ー〇○・\s\u3000]+$/u.test(core)) return false;
+  if (/^[\p{P}\p{S}\u30fc\u3007ー〇○々ゝ〆・\s\u3000]+$/u.test(core)) return false;
   return /[\p{L}\p{N}]/u.test(core);
 }
 

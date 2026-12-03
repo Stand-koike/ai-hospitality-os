@@ -9,6 +9,7 @@ import { buildGuestSummary } from "@/lib/guests/summary";
 import {
   allergySuspectLine,
   isExactAllergyNegationOnly,
+  isSpecificAllergenNegationOnly,
   isSafetyMoment,
   wouldBeSafetyMoment,
 } from "@/lib/moments/safety";
@@ -52,7 +53,9 @@ function momentEligibleForPreferenceSuggestion(
   m: ReturnType<typeof listMomentsForGuest>[0],
 ): boolean {
   if (m.categoryId === "health_allergy") return false;
-  if (isExactAllergyNegationOnly(m.summary)) return false;
+  if (isExactAllergyNegationOnly(m.summary) || isSpecificAllergenNegationOnly(m.summary)) {
+    return false;
+  }
   const pseudo = { ...m, unlinkReview: 0 };
   if (isSafetyMoment(pseudo) || wouldBeSafetyMoment(pseudo)) return false;
   if (allergySuspectLine(pseudo)) return false;
@@ -90,14 +93,19 @@ function buildStubSuggestions(
     });
   }
 
-  if (checkInDate && moments[0]) {
+  const citeMoment = moments.find(
+    (m) =>
+      !isExactAllergyNegationOnly(m.summary) &&
+      !isSpecificAllergenNegationOnly(m.summary),
+  );
+  if (checkInDate && citeMoment) {
     const seasonal = getSeasonalContext(checkInDate);
     const rule = seasonal.rules[0];
     out.push({
       id: `s-${salt}-season`,
       text: `${rule.excerpt} 過去のゲスト記録と合わせて声かけの参考にしてください。`,
       citations: [
-        momentCitation(moments[0]),
+        momentCitation(citeMoment),
         {
           sourceKind: "seasonal_rule",
           sourceId: rule.ruleId,

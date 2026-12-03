@@ -1,4 +1,5 @@
 import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
+import { parseStaffAdminNames } from "@/lib/auth/staff-admin";
 import { ResolutionError } from "./errors";
 
 function linkerForReservation(reservationId: string): string | null {
@@ -9,11 +10,8 @@ function linkerForReservation(reservationId: string): string | null {
 }
 
 function isAdmin(actor: string): boolean {
-  const list = (process.env.STAFF_ADMIN_NAMES ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return list.includes(actor);
+  const actorN = actor.trim().normalize("NFKC");
+  return parseStaffAdminNames().some((n) => n.normalize("NFKC") === actorN);
 }
 
 function isUnnamedLinker(name: string | null): boolean {

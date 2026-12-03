@@ -105,9 +105,11 @@ import { draftPrepRules } from "../src/lib/profiling/prep-rules";
 import {
   getRepeatMatchForReservation,
   markDifferentGuestOnly,
+  recordRepeatMatchDecision,
   syncRepeatMatchSuggestion,
   undoDifferentMark,
 } from "../src/lib/repositories/repeat-match";
+import { appendRepeatMatchDecisionLog } from "../src/lib/repositories/decision-log";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);
@@ -2403,12 +2405,313 @@ async function main() {
   assert(!isUsableStaffDisplayName("ー"), "r15-7 long vowel only");
   assert(!isUsableStaffDisplayName("〇〇"), "r15-7 circle marks only");
 
+  const safetyR16 = await import("../src/lib/moments/safety");
+  const { parseStaffAdminNames } = await import("../src/lib/auth/staff-admin");
+  const {
+    isPlaceholderEmail,
+    isPlaceholderPhone,
+  } = await import("../src/lib/resolution/contact-placeholders");
+  const { buildConsolidatedSafetyLines } = await import(
+    "../src/lib/guests/safety-display"
+  );
+
+  const r16HealthParenSafe = [
+    "アレルギー無し（海老除く）",
+    "アレルギー無し(海老除く)",
+  ];
+  for (const text of r16HealthParenSafe) {
+    assert(
+      safetyR16.hasParenExceptAllergen(text),
+      `r16-1 paren except ${text.slice(0, 8)}`,
+    );
+    const h = safetyGuest(`R16-1H-${text.length}`, "health_allergy", text);
+    assert(wouldBeSafetyMoment(h), `r16-1 health paren safe ${text.slice(0, 8)}`);
+    assert(
+      normalizeSafetyText("無し").includes("なし"),
+      "r16-1 normalize 無し",
+    );
+  }
+  for (const text of [
+    "特にないけどえびは苦手",
+    "特にないけど、えびは控えたい",
+  ]) {
+    const line = safetyR16.healthAllergySuspectLine({
+      categoryId: "health_allergy",
+      summary: text,
+      visibility: "normal",
+      unlinkReview: 0,
+      subjectWho: null,
+    });
+    assert(
+      Boolean(line?.includes("要確認")),
+      `r16-1 health soft ebi ${text.slice(0, 10)}`,
+    );
+  }
+
+  for (const text of ["甲殻類アレルギーはない", "卵アレルギーではない"]) {
+    assert(safetyR16.isSpecificAllergenNegationOnly(text), `r16-2 specific neg ${text}`);
+    assert(
+      safetyLineForFreeMemo(text) === null && saveHintForText(text) === null,
+      `r16-2 specific neg silent ${text}`,
+    );
+    const pseudo = safetyGuest(`R16-2-${text.slice(0, 4)}`, "health_allergy", text);
+    assert(!wouldBeSafetyMoment(pseudo), `r16-2 not safe ${text}`);
+    assert(allergySuspectLine(pseudo) === null, `r16-2 not suspect free ${text}`);
+  }
+  const noAllergyText = "アレルギーはありません";
+  assert(
+    !wouldBeSafetyMoment(safetyGuest("R16-2NA", "health_allergy", noAllergyText)),
+    "r16-2 アレルギーはありません not safe",
+  );
+  const residual = safetyGuest("R16-2res", "health_allergy", "ないが、えびでかゆい");
+  const residualSuspect = safetyR16.healthAllergySuspectLine({
+    categoryId: residual.categoryId,
+    summary: residual.summary,
+    visibility: residual.visibility,
+    unlinkReview: 0,
+    subjectWho: residual.subjectWho,
+  });
+  assert(
+    wouldBeSafetyMoment(residual) || Boolean(residualSuspect),
+    "r16-2 ないが、えびでかゆい signal",
+  );
+  const pureNegAvoidGuest = createGuest({ displayName: "PureNeg Avoid R16" });
+  createGuestMoment({
+    guestId: pureNegAvoidGuest.id,
+    categoryId: "avoid_dislikes",
+    summary: "避けたい・苦手: 特にアレルギーはないです",
+    createdBy: "テスト",
+  });
+  const { buildRepeatPrepBrief } = await import("../src/lib/profiling/repeat-prep");
+  const extPure = `REC-R16-PURE-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: extPure,
+        guest_name: "PureNeg Avoid R16",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "pure-neg-r16@example.com",
+        phone: "090-8000-7001",
+        guest_count: "1",
+        room: "301",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const resPure = getReservationByExternalId(extPure)!;
+  verifyStaffLink(resPure.id, pureNegAvoidGuest.id, "テスト");
+  const briefPure = buildRepeatPrepBrief(pureNegAvoidGuest.id, resPure.id);
+  assert(
+    !briefPure.priorityMoments.some((m) => /アレルギーはない/.test(m.summary)),
+    "r16-2 pure neg not in priority",
+  );
+
+  const { seedRecognitionPilot } = await import("./lib/seed-recognition-pilot");
+  const pilot = seedRecognitionPilot();
+  const crabFound = listMomentsForGuest(pilot.repeatGuestId).find((m) =>
+    /蟹|かに/.test(m.summary),
+  );
+  assert(crabFound !== undefined, "r16-3 pilot crab moment");
+  const crabM = crabFound!;
+  assert(
+    avoidDislikeConfirmPrepLabel(crabM) !== null,
+    "r16-3 蒸し蟹は苦手 prep label",
+  );
+  const extFujiR16 = `REC-R16-FUJI-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: extFujiR16,
+        guest_name: "藤原 修",
+        check_in: today,
+        check_out: addDays(today, 2),
+        email: "fujiwara@example.com",
+        phone: "090-1111-2222",
+        guest_name_kana: "フジワラ オサム",
+        guest_count: "2",
+        room: "401",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const resFujiR16 = getReservationByExternalId(extFujiR16)!;
+  verifyStaffLink(resFujiR16.id, pilot.repeatGuestId, "テスト");
+  const fujiRulesR16 = draftPrepRules(pilot.repeatGuestId, resFujiR16.id);
+  assert(
+    fujiRulesR16.some((p) => /蟹|かに/.test(p.label) && p.label.includes("要確認")),
+    "r16-3 linked prep crab 要確認",
+  );
+  setMomentUnlinkReview(crabM.id, true);
+  const fujiUnlinked = draftPrepRules(pilot.repeatGuestId, resFujiR16.id);
+  assert(
+    fujiUnlinked.some(
+      (p) =>
+        /蟹|かに/.test(p.label) &&
+        (p.label.includes("要確認") || p.label.includes("紐付け解除後")),
+    ),
+    "r16-3 after unlink crab still surfaced",
+  );
+  setMomentUnlinkReview(crabM.id, false);
+  const prefOnly = safetyR16.avoidDislikeConfirmPrepLabel({
+    categoryId: "avoid_dislikes",
+    summary: "カニは食べられない（本人の好み）",
+    visibility: "normal",
+    unlinkReview: 0,
+    subjectWho: null,
+  });
+  assert(prefOnly === null, "r16-3 （本人の好み） no crab confirm");
+
+  const dedupeR16 = createGuest({ displayName: "HdrDedupe R16" });
+  createGuestMoment({
+    guestId: dedupeR16.id,
+    categoryId: "health_allergy",
+    summary: "えびNG",
+    createdBy: "テスト",
+  });
+  createTimelineEntry({
+    guestId: dedupeR16.id,
+    body: "えびNG",
+    createdBy: "テスト",
+  });
+  const consolidated = buildConsolidatedSafetyLines(dedupeR16.id);
+  const ebiConsolidated = consolidated.filter((l) => l.includes("えび"));
+  assert(ebiConsolidated.length === 1, "r16-4 consolidated header dedupe");
+  const briefR16 = buildTodaysBrief();
+  const inBrief = briefR16.arrivals.find((a) => a.guestId === dedupeR16.id);
+  if (inBrief?.guestId) {
+    const briefLines = buildConsolidatedSafetyLines(inBrief.guestId);
+    assert(
+      briefLines.filter((l) => l.includes("えび")).length <= 1,
+      "r16-4 brief dedupe path",
+    );
+  }
+
+  assert(isPlaceholderEmail("none@example.com"), "r16-5 none@");
+  assert(isPlaceholderEmail("test@xxx.com"), "r16-5 test@xxx.com");
+  assert(isPlaceholderPhone("090-0000-0000"), "r16-5 090-0000-0000");
+  assert(isPlaceholderPhone("012-345-6789"), "r16-5 sequential phone");
+  assert(isPlaceholderPhone("0000000000"), "r16-5 all zeros");
+  process.env.FACILITY_CONTACT_EMAIL = "facility-r16@hotel.local";
+  assert(isPlaceholderEmail("facility-r16@hotel.local"), "r16-5 facility email skip");
+  delete process.env.FACILITY_CONTACT_EMAIL;
+
+  const lifeNotFood = safetyGuest("R16-7a", "health_allergy", "命に関わる手術、静かに過ごしたい");
+  assert(!wouldBeSafetyMoment(lifeNotFood), "r16-7 surgery not food safety");
+  const lifeStep = safetyGuest("R16-7b", "other_notable", "いかなる段差");
+  assert(!wouldBeSafetyMoment(lifeStep), "r16-7 段差 not safety");
+
+  const dietaryConfirm = [
+    "牡蠣不可",
+    "帆立NG",
+    "豚肉NG",
+    "ハラール希望",
+    "アルコール不可",
+  ];
+  for (const text of dietaryConfirm) {
+    const d = safetyR16.dietaryRestrictionConfirmLabel(text);
+    assert(Boolean(d?.includes("要確認")), `r16-8 dietary ${text}`);
+    assert(!wouldBeSafetyMoment(safetyGuest(`R16-8-${text}`, "health_allergy", text)), `r16-8 not safe ${text}`);
+  }
+  const opsNoSafety = [
+    "喫煙NG",
+    "朝食不可",
+    "写真NG",
+    "連絡不可",
+    "ペット不可",
+    "電話NG",
+  ];
+  for (const text of opsNoSafety) {
+    assert(
+      !wouldBeSafetyMoment(safetyGuest(`R16-8op-${text}`, "health_allergy", text)),
+      `r16-8 ops fp ${text}`,
+    );
+    assert(safetyR16.dietaryRestrictionConfirmLabel(text) === null, `r16-8 ops no dietary ${text}`);
+  }
+
+  const peerA = createGuest({
+    displayName: "別方 テスト",
+    contactEmail: "peer-a-r16@example.com",
+    contactPhone: "090-5001-6001",
+  });
+  const peerB = createGuest({
+    displayName: "別方 テスト",
+    contactEmail: "peer-a-r16@example.com",
+    contactPhone: "090-5001-6001",
+  });
+  createGuestMoment({
+    guestId: peerB.id,
+    categoryId: "health_allergy",
+    summary: "そば重度",
+    createdBy: "テスト",
+  });
+  const extPeer = `REC-R16-PEER-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: extPeer,
+        guest_name: "別方 テスト",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "peer-a-r16@example.com",
+        phone: "090-5001-6001",
+        guest_count: "1",
+        room: "110",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const resPeer = getReservationByExternalId(extPeer)!;
+  verifyStaffLink(resPeer.id, peerA.id, "テスト");
+  syncRepeatMatchSuggestion(resPeer.id);
+  recordRepeatMatchDecision({
+    reservationId: resPeer.id,
+    status: "confirmed_different",
+    decidedBy: "テスト",
+    candidateGuestId: peerB.id,
+    score: 0.42,
+    reasons: ["name_exact"],
+  });
+  appendRepeatMatchDecisionLog({
+    reservationId: resPeer.id,
+    candidateGuestId: peerB.id,
+    action: "confirmed_different",
+    decidedBy: "テスト",
+  });
+  assert(
+    duplicatePeerSafetyContentLine(peerA.id) === null,
+    "r16-9 peer content hidden when 別の方",
+  );
+
+  const prevAdmins = process.env.STAFF_ADMIN_NAMES;
+  process.env.STAFF_ADMIN_NAMES = "支配人A、副支配人B";
+  assert(parseStaffAdminNames().join("|") === "支配人A|副支配人B", "r16-10 admin parse");
+  process.env.STAFF_ADMIN_NAMES = "支配人A,  副支配人 B";
+  const adminsTrim = parseStaffAdminNames();
+  assert(adminsTrim.length === 2 && adminsTrim[1] === "副支配人 B", "r16-10 comma trim");
+  process.env.STAFF_ADMIN_NAMES = "";
+  assert(parseStaffAdminNames().length === 0, "r16-10 unset empty admins");
+  process.env.STAFF_ADMIN_NAMES = prevAdmins;
+
+  assert(!isUsableStaffDisplayName("々"), "r16-11 iteration 々");
+  assert(!isUsableStaffDisplayName("ゝ"), "r16-11 iteration ゝ");
+  assert(!isUsableStaffDisplayName("〆"), "r16-11 iteration 〆");
+
   writeFileSync(
-    "/tmp/wave15-screenshot-paths.json",
+    "/tmp/wave16-screenshot-paths.json",
     JSON.stringify(
       {
-        fuji: `/guests/${fujiPrepGuest.id}#repeat-prep`,
-        ebi: `/guests/${eggRegenGuest.id}#repeat-prep`,
+        fuji: `/guests/${pilot.repeatGuestId}#repeat-prep`,
+        header: `/guests/${dedupeR16.id}`,
       },
       null,
       2,

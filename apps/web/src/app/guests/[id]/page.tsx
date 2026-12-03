@@ -27,7 +27,7 @@ import {
 } from "@/lib/guests/display-name";
 import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
 import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
-import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import {
   getSessionFromCookies,
   staffLabelFromSession,
@@ -77,7 +77,7 @@ export default async function GuestDetailPage({ params }: Props) {
   const callName = guestCallName(id, current);
   const proxyLine = proxyBookerLine(current);
   const profileDisplay = buildGuestProfileDisplay(id);
-  const headerSafety = safetyHighlightLines(id);
+  const headerSafety = buildConsolidatedSafetyLines(id);
   const session = await getSessionFromCookies();
   const viewerIsAdmin = session
     ? isStaffAdmin(staffLabelFromSession(session))

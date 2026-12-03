@@ -10,9 +10,11 @@ import { listHandoffForGuest } from "@/lib/repositories/handoff";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import {
   allergySuspectLine,
+  avoidDislikeConfirmPrepLabel,
+  dietaryRestrictionConfirmLabel,
   extractAvoidFoodLabel,
+  healthAllergySuspectLine,
   isExactAllergyNegationOnly,
-  isPreferenceOnlySummary,
   isSafetyMoment,
   safetyLineForFreeMemo,
   unlinkReviewDisplay,
@@ -28,7 +30,6 @@ import {
   normalizePrepDedupeKey,
   prepSafetyRank,
 } from "@/lib/profiling/prep-label-rank";
-import { avoidDislikeConfirmPrepLabel } from "@/lib/moments/safety";
 
 const SAFETY_MIRROR_SOURCE = "safety-mirror";
 export const PEER_SAFETY_CONTENT_SOURCE = "peer-safety-content";
@@ -101,6 +102,7 @@ export function draftPrepRules(
   const all = allMoments.filter((m) => m.unlinkReview === 0);
   const noteText = reservation?.notes ?? "";
   const items: PrepRuleDraft[] = [];
+  const avoidConfirmMomentIds = new Set<string>();
   let order = 0;
 
   const peerContent = duplicatePeerSafetyContentLine(guestId);
@@ -134,27 +136,48 @@ export function draftPrepRules(
     });
   }
   for (const m of all) {
-    if (m.categoryId === "avoid_dislikes" && avoidDislikeConfirmPrepLabel(m)) {
-      continue;
+    if (m.categoryId === "health_allergy") {
+      const hSuspect = healthAllergySuspectLine(m);
+      if (hSuspect) {
+        items.push({
+          label: `${hSuspect} — 厨房・客室に必ず伝える`,
+          sourceMomentId: m.id,
+          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+          sortOrder: order++,
+          tier: "safety",
+        });
+        continue;
+      }
+      const dietary = dietaryRestrictionConfirmLabel(m.summary);
+      if (dietary && !isSafetyMoment(m)) {
+        items.push({
+          label: `${dietary} — 厨房・客室に必ず伝える`,
+          sourceMomentId: m.id,
+          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+          sortOrder: order++,
+          tier: "safety",
+        });
+        continue;
+      }
+    }
+    if (m.categoryId === "avoid_dislikes") {
+      const avoidConfirm = avoidDislikeConfirmPrepLabel(m);
+      if (avoidConfirm) {
+        avoidConfirmMomentIds.add(m.id);
+        items.push({
+          label: `${avoidConfirm} — 厨房・客室に必ず伝える`,
+          sourceMomentId: m.id,
+          sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+          sortOrder: order++,
+          tier: "safety",
+        });
+        continue;
+      }
     }
     const suspect = allergySuspectLine(m);
     if (!suspect) continue;
     items.push({
       label: `${suspect} — 厨房・客室に必ず伝える`,
-      sourceMomentId: m.id,
-      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
-      sortOrder: order++,
-      tier: "safety",
-    });
-  }
-
-  for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
-    const d = unlinkReviewDisplay(m);
-    if (!d) continue;
-    if (d.tier === "neutral") continue;
-    const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
-    items.push({
-      label: `${d.prepLabel}${kitchen}`,
       sourceMomentId: m.id,
       sourceExcerpt: attribution(m.createdBy, m.occurredAt),
       sortOrder: order++,
@@ -263,6 +286,20 @@ export function draftPrepRules(
     });
   }
 
+  for (const m of allMoments.filter((x) => x.unlinkReview === 1)) {
+    const d = unlinkReviewDisplay(m);
+    if (!d) continue;
+    if (d.tier === "neutral") continue;
+    const kitchen = d.kitchenSuffix ? " — 厨房・客室に必ず伝える" : "";
+    items.push({
+      label: `${d.prepLabel}${kitchen}`,
+      sourceMomentId: m.id,
+      sourceExcerpt: attribution(m.createdBy, m.occurredAt),
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
+
   const party = getPartyByReservationId(reservationId);
   const partyCollapsed = Boolean(party && party.childrenCount > 0);
   const collapsedCompanionIds = new Set<string>();
@@ -285,15 +322,7 @@ export function draftPrepRules(
     if (safetyIds.has(m.id)) continue;
     if (m.unlinkReview === 1) continue;
     if (isExactAllergyNegationOnly(m.summary)) continue;
-    const confirmLabel = avoidDislikeConfirmPrepLabel(m);
-    if (confirmLabel) {
-      items.push({
-        label: confirmLabel,
-        sourceMomentId: m.id,
-        sourceExcerpt: attribution(m.createdBy, m.occurredAt),
-        sortOrder: order++,
-        tier: "safety",
-      });
+    if (avoidConfirmMomentIds.has(m.id) || avoidDislikeConfirmPrepLabel(m)) {
       continue;
     }
     const food = extractAvoidFoodLabel(m.summary);

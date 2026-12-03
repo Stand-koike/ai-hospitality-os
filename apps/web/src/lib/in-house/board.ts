@@ -1,5 +1,5 @@
 import { guestCallName } from "@/lib/guests/display-name";
-import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { hasSafetyKeyword } from "@/lib/brief/safety-notes";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { listInHouseReservations } from "@/lib/brief/in-house";
@@ -15,7 +15,7 @@ function safetyFromGuest(guestId: string, notes: string | null): {
   hint: string | null;
   lines: string[];
 } {
-  const lines = safetyHighlightLines(guestId);
+  const lines = buildConsolidatedSafetyLines(guestId);
   if (lines.length > 0) {
     return { flag: true, hint: lines[0], lines };
   }

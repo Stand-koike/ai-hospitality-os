@@ -4,6 +4,9 @@ import {
   formatSafetyLabel,
   listSafetyMoments,
 } from "@/lib/repositories/moments";
+import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
+import { listReservations } from "@/lib/repositories/reservations";
+import { getRepeatMatchForReservation } from "@/lib/repositories/repeat-match";
 import { listStaysForGuest } from "@/lib/repositories/stays";
 import {
   normalizeEmail,
@@ -128,6 +131,7 @@ export function duplicatePeerSafetyContentLine(guestId: string): string | null {
   const { guest, dupes } = duplicatePeerGuests(guestId);
   if (!guest) return null;
   for (const peer of dupes) {
+    if (guestsJudgedDifferentPeople(guestId, peer.id)) continue;
     if (!guestsHaveMatchingContacts(guest, peer)) continue;
     const safety = listSafetyMoments(peer.id)[0];
     if (!safety) continue;
@@ -150,6 +154,7 @@ export function duplicatePeerSafetyConfirmMeta(
   const { guest, dupes } = duplicatePeerGuests(guestId);
   if (!guest) return null;
   for (const peer of dupes) {
+    if (guestsJudgedDifferentPeople(guestId, peer.id)) continue;
     if (!contactsPartiallyAlign(guest, peer)) continue;
     if (!peerHasConfirmedSafety(peer.id)) continue;
     const st = staySummary(peer.id);
@@ -160,6 +165,28 @@ export function duplicatePeerSafetyConfirmMeta(
     };
   }
   return null;
+}
+
+export function guestsJudgedDifferentPeople(
+  guestId: string,
+  peerId: string,
+): boolean {
+  for (const r of listReservations()) {
+    if (r.guestId !== guestId && r.guestId !== peerId) continue;
+    const otherId = r.guestId === guestId ? peerId : guestId;
+    const match = getRepeatMatchForReservation(r.id);
+    if (match?.status === "confirmed_different" && match.candidateGuestId === otherId) {
+      return true;
+    }
+    if (
+      listDecisionLogForReservation(r.id).some(
+        (d) => d.action === "confirmed_different" && d.candidateGuestId === otherId,
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function duplicatePeerGuests(guestId: string) {

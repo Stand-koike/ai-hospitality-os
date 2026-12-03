@@ -1,5 +1,6 @@
 import {
   allergySuspectLine,
+  healthAllergySuspectLine,
   isSafetyMoment,
   safetyLineForFreeMemo,
   unlinkReviewDisplay,
@@ -34,6 +35,11 @@ export function safetyHighlightLines(guestId: string | null | undefined): string
     }
     if (isSafetyMoment(m)) {
       lines.push(formatSafetyLabel(m.summary, m.subjectWho));
+      continue;
+    }
+    const healthSuspect = healthAllergySuspectLine(m);
+    if (healthSuspect) {
+      lines.push(healthSuspect);
       continue;
     }
     const suspect = allergySuspectLine(m);

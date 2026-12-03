@@ -5,7 +5,7 @@ import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
-import { safetyHighlightLines } from "@/lib/guests/safety-highlights";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { countUnlinkReviewItems } from "@/lib/guests/unlink-review-count";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
@@ -90,7 +90,7 @@ function toBriefRow(r: Reservation): BriefRow {
     profileGapCount,
     repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
-    safetyLines: safetyHighlightLines(guestId),
+    safetyLines: guestId ? buildConsolidatedSafetyLines(guestId) : [],
     unlinkReviewCount: guestId ? countUnlinkReviewItems(guestId) : 0,
   };
 }
