@@ -11,6 +11,10 @@ import {
 } from "@/lib/repositories/party";
 import { resolveLastVisitDates } from "@/lib/profiling/last-visit";
 import { getSeasonalContext } from "./seasonal-rules";
+import {
+  isExactAllergyNegationOnly,
+  isSpecificAllergenNegationOnly,
+} from "@/lib/moments/safety";
 
 const PRIORITY_CATEGORIES: MomentCategoryId[] = [
   "avoid_dislikes",
@@ -68,6 +72,12 @@ function formatMoments(map: Map<MomentCategoryId, { id: string; summary: string;
   for (const cat of PRIORITY_CATEGORIES) {
     const m = map.get(cat);
     if (!m) continue;
+    if (
+      isExactAllergyNegationOnly(m.summary) ||
+      isSpecificAllergenNegationOnly(m.summary)
+    ) {
+      continue;
+    }
     const entry: RepeatPrepMoment = {
       categoryId: cat,
       categoryLabel: getCategoryDef(cat)?.label ?? cat,

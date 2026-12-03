@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isAuthBypassed } from "@/lib/auth/config";
-import { AUTH_COOKIE_NAME, verifySessionToken } from "@/lib/auth/session-crypto";
+import { AUTH_COOKIE_NAME } from "@/lib/auth/session-crypto";
 
 const PUBLIC_PATHS = new Set([
   "/login",
   "/api/auth/login",
   "/api/auth/logout",
+  "/api/auth/session",
 ]);
 
 function isPublicPath(pathname: string): boolean {
@@ -13,6 +14,23 @@ function isPublicPath(pathname: string): boolean {
   if (pathname.startsWith("/_next/")) return true;
   if (pathname === "/favicon.ico") return true;
   return false;
+}
+
+async function sessionOk(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
+  if (!token) return false;
+  const url = new URL("/api/auth/session", request.url);
+  try {
+    const res = await fetch(url, {
+      headers: {
+        cookie: request.headers.get("cookie") ?? "",
+      },
+      cache: "no-store",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 export async function middleware(request: NextRequest) {
@@ -24,8 +42,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
-  const ok = await verifySessionToken(token);
+  const ok = await sessionOk(request);
 
   if (ok) {
     return NextResponse.next();

@@ -10,10 +10,8 @@ import { buildGuestSummary } from "../src/lib/guests/summary";
 import { markCheckInComplete } from "../src/lib/profiling/check-in-complete";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
-import {
-  resolveToExistingGuest,
-  resolveWithNewGuest,
-} from "../src/lib/resolution/resolve";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./lib/verify-link";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import {
   createGuestMoment,
@@ -64,7 +62,7 @@ function main() {
 
   const gaps0 = buildProfileGaps(guestId);
   assert(gaps0.isNewGuest, "new guest");
-  assert(gaps0.profileGapCount === 7, `gap count ${gaps0.profileGapCount}`);
+  assert(gaps0.profileGapCount === 8, `gap count ${gaps0.profileGapCount}`);
 
   const categories = [
     "food_drink",
@@ -86,7 +84,7 @@ function main() {
   assert(elapsed < 30_000, `3 moments too slow: ${elapsed}ms`);
 
   const gaps1 = buildProfileGaps(guestId);
-  assert(gaps1.profileGapCount === 4, `gaps after record ${gaps1.profileGapCount}`);
+  assert(gaps1.profileGapCount === 5, `gaps after record ${gaps1.profileGapCount}`);
 
   createGuestMoment({
     guestId,
@@ -134,7 +132,7 @@ function main() {
   importCanonicalRows([raw2], "manual");
   const res2 = getReservationByExternalId(ext2);
   assert(!!res2, "res2");
-  resolveToExistingGuest(res2!.id, guestId);
+  verifyStaffLink(res2!.id, guestId);
 
   const veteranSummary = buildGuestSummary(guestId, addDays(today, 30));
   assert(!!veteranSummary, "veteran summary");

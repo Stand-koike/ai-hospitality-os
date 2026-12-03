@@ -1,0 +1,1 @@
+ALTER TABLE `guest_moments` ADD `subject_who` text;

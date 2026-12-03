@@ -1,11 +1,17 @@
 import Link from "next/link";
+import { buildPrepChecklistForReservation } from "@/lib/profiling/prep-checklist";
 import { buildRepeatPrepBrief } from "@/lib/profiling/repeat-prep";
+import { PrepChecklistPanel } from "./prep-checklist-panel";
 
 type Props = { guestId: string; reservationId: string | null };
 
 export function RepeatPrepSection({ guestId, reservationId }: Props) {
   const prep = buildRepeatPrepBrief(guestId, reservationId);
   if (!prep.eligible) return null;
+  const checklist =
+    reservationId != null
+      ? buildPrepChecklistForReservation(guestId, reservationId)
+      : [];
 
   return (
     <section
@@ -36,6 +42,14 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
             <span className="ml-1 text-xs text-zinc-500">（予約履歴）</span>
           )}
         </p>
+      )}
+
+      {checklist.length > 0 && (
+        <PrepChecklistPanel
+          guestId={guestId}
+          reservationId={reservationId!}
+          items={checklist}
+        />
       )}
 
       {prep.priorityMoments.length > 0 && (

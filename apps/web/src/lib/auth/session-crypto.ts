@@ -41,6 +41,8 @@ export type SessionPayload = {
   exp: number;
   staffName?: string;
   shiftStartedAt?: string;
+  /** セッション固定 ID（同一表示名の別端末と区別） */
+  sid?: string;
 };
 
 export async function createSessionToken(
@@ -48,6 +50,7 @@ export async function createSessionToken(
     now?: number;
     staffName?: string;
     shiftStartedAt?: string;
+    sid?: string;
   },
 ): Promise<string> {
   const now = options?.now ?? Math.floor(Date.now() / 1000);
@@ -57,6 +60,7 @@ export async function createSessionToken(
     exp: now + MAX_AGE_SECONDS,
     staffName: options?.staffName?.trim() || undefined,
     shiftStartedAt: options?.shiftStartedAt,
+    sid: options?.sid ?? crypto.randomUUID().replace(/-/g, ""),
   };
   const body = toBase64Url(new TextEncoder().encode(JSON.stringify(payload)));
   const mac = await signPayload(body);

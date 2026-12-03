@@ -78,7 +78,7 @@ export function buildGuestSummary(
 
   return {
     guestId: guest.id,
-    displayName: guest.displayName,
+    displayName: guest.preferredCallName?.trim() || guest.displayName,
     contactEmail: guest.contactEmail,
     contactPhone: guest.contactPhone,
     currentReservation,

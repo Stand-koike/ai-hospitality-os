@@ -332,6 +332,17 @@ gaps = targetCategories - recordedCategories
 | シフト | **なし**（開始/終了/サマリーは実装しない） |
 | Verify | `verify:handoff2` |
 
+### 9.11 Phase A — リピート認識と先回り準備
+
+| 領域 | 仕様 |
+|------|------|
+| 認識 | 取込・手入力で未紐付け予約に `repeat_match_suggestions`（スコア・理由・pending）。**自動紐付けしない** |
+| UI | Resolution / Brief: 「前回いらした　〇〇様かもしれません」＋ **同じ方 / 別の方**（記録者・時刻） |
+| Guest | `guests.name_kana` を紐付け時に補完 |
+| 先回り | `prep_checklist_items` — Moment 根拠必須、チェックで who/when。リピート準備セクションに表示 |
+| メトリクス | Brief のみ: リピーター認識済み N/M · 準備完了 N/M |
+| Verify | `verify:recognition` · `scripts/lib/seed-recognition-pilot.ts` |
+
 ---
 
 ## 10. Acceptance Criteria

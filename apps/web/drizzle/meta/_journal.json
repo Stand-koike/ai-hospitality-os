@@ -36,6 +36,104 @@
       "when": 1796174000000,
       "tag": "0004_staff_shift_state",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796175000000,
+      "tag": "0005_recognition_prep",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796176000000,
+      "tag": "0006_recognition_safety_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796177000000,
+      "tag": "0007_moment_subject_who",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796178000000,
+      "tag": "0008_prep_source_no_fk",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796179000000,
+      "tag": "0009_moment_origin_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796180000000,
+      "tag": "0010_link_risk_consumed",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796181000000,
+      "tag": "0011_timeline_unlink_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796182000000,
+      "tag": "0012_session_rate_auth",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796183000000,
+      "tag": "0013_timeline_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1796184000000,
+      "tag": "0014_structured_allergies",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1796185000000,
+      "tag": "0015_guest_dietary_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1796186000000,
+      "tag": "0016_allergy_timeline_migration",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796187000000,
+      "tag": "0017_guest_allergy_linked_reservation",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796188000000,
+      "tag": "0018_guest_dietary_audit",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,10 @@
+import { guestCallName } from "@/lib/guests/display-name";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { hasSafetyKeyword } from "@/lib/brief/safety-notes";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { listInHouseReservations } from "@/lib/brief/in-house";
 import { getGuestById } from "@/lib/repositories/guests";
 import { listHandoffForGuestIds } from "@/lib/repositories/handoff";
-import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listReservations } from "@/lib/repositories/reservations";
 import type { InHouseBoard, InHouseGuestRow, InHouseSection } from "./types";
 
@@ -12,18 +13,16 @@ export type { InHouseBoard, InHouseGuestRow, InHouseSection } from "./types";
 function safetyFromGuest(guestId: string, notes: string | null): {
   flag: boolean;
   hint: string | null;
+  lines: string[];
 } {
+  const lines = buildConsolidatedSafetyLines(guestId);
+  if (lines.length > 0) {
+    return { flag: true, hint: lines[0], lines };
+  }
   if (hasSafetyKeyword(notes)) {
-    return { flag: true, hint: "予約メモに注意キーワード" };
+    return { flag: true, hint: "予約メモに注意キーワード", lines: [] };
   }
-  const moments = listMomentsForGuest(guestId);
-  for (const m of moments) {
-    const text = `${m.summary} ${m.detail ?? ""}`;
-    if (hasSafetyKeyword(text)) {
-      return { flag: true, hint: m.summary.slice(0, 40) };
-    }
-  }
-  return { flag: false, hint: null };
+  return { flag: false, hint: null, lines: [] };
 }
 
 export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
@@ -47,8 +46,10 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
 
   for (const r of all) {
     const guestId = r.guestId!;
-    const guest = getGuestById(guestId);
-    const displayName = guest?.displayName ?? r.bookerName;
+    const displayName =
+      r.guestId && r.guestResolutionStatus === "linked"
+        ? guestCallName(guestId, r)
+        : getGuestById(guestId)?.displayName ?? r.bookerName;
     if (inHouseIds.has(r.id)) {
       entries.push({
         section: "in_house",
@@ -114,6 +115,7 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
       checkOutDate: e.checkOutDate,
       hasSafetyFlag: safety.flag,
       safetyHint: safety.hint,
+      safetyLines: safety.lines,
       unackedActionCount,
       openInfoCount,
       handoffs,

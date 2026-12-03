@@ -11,10 +11,14 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Props) {
+  const session = await getSessionFromCookies();
+  if (!session) {
+    return Response.json({ error: "認証が必要です" }, { status: 401 });
+  }
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
   const entries = listMergedTimelineForGuest(id);
   return Response.json({ entries });
@@ -24,7 +28,7 @@ export async function POST(request: Request, { params }: Props) {
   const { id } = await params;
   const guest = getGuestById(id);
   if (!guest) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
 
   let body: unknown;
@@ -60,6 +64,9 @@ export async function POST(request: Request, { params }: Props) {
       : null;
 
   const session = await getSessionFromCookies();
+  if (!session) {
+    return Response.json({ error: "認証が必要です" }, { status: 401 });
+  }
   const entry = createTimelineEntry({
     guestId: id,
     body: text,
@@ -67,5 +74,8 @@ export async function POST(request: Request, { params }: Props) {
     createdBy: staffLabelFromSession(session),
   });
 
-  return Response.json({ entry }, { status: 201 });
+  const { memoCaptureHints } = await import("@/lib/dietary/registration-hint");
+  const captureHints = memoCaptureHints(text);
+  const saveHint = captureHints.allergy?.message ?? captureHints.dietary?.message ?? null;
+  return Response.json({ entry, saveHint, captureHints }, { status: 201 });
 }

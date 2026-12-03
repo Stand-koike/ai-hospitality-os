@@ -1,5 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("import");
+
 import { closeDb } from "../src/db/client";
 import { importCsvText } from "../src/lib/import/import-csv";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";

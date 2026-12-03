@@ -1,3 +1,4 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { syncCompanionMomentFromParty } from "@/lib/profiling/party-companion-moment";
 import { getPartyByReservationId, upsertParty } from "@/lib/repositories/party";
 import { getReservationById } from "@/lib/repositories/reservations";
@@ -7,6 +8,8 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const reservation = getReservationById(id);
   if (!reservation) {
@@ -17,10 +20,12 @@ export async function GET(_request: Request, { params }: Props) {
 }
 
 export async function PUT(request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const reservation = getReservationById(id);
   if (!reservation?.guestId || reservation.guestResolutionStatus !== "linked") {
-    return Response.json({ error: "Guest に紐付いていません" }, { status: 400 });
+    return Response.json({ error: "お客様に紐付いていません" }, { status: 400 });
   }
 
   let body: unknown;

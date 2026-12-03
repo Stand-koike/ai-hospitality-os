@@ -26,6 +26,8 @@ export function createTimelineEntry(input: NewTimelineEntryInput) {
     body: input.body,
     createdBy: input.createdBy ?? DEFAULT_STAFF_LABEL,
     relatedReservationId: input.relatedReservationId ?? null,
+    visibility: "normal",
+    unlinkReview: 0,
   };
   db.insert(timelineEntries).values(row).run();
   return row;
@@ -37,5 +39,14 @@ export function listTimelineForGuest(guestId: string) {
     .select()
     .from(timelineEntries)
     .where(eq(timelineEntries.guestId, guestId))
-    .all();
+    .all()
+    .filter((e) => e.visibility !== "hidden");
+}
+
+export function setTimelineHidden(entryId: string, hidden: boolean) {
+  getDb()
+    .update(timelineEntries)
+    .set({ visibility: hidden ? "hidden" : "normal" })
+    .where(eq(timelineEntries.id, entryId))
+    .run();
 }

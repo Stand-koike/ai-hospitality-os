@@ -2,9 +2,9 @@ import { getFacilityToday } from "../../src/lib/brief/timezone";
 import { importCanonicalRows } from "../../src/lib/import/run-import";
 import { validateCanonicalFields } from "../../src/lib/import/validate";
 import {
-  resolveToExistingGuest,
   resolveWithNewGuest,
 } from "../../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./verify-link";
 import { getReservationByExternalId } from "../../src/lib/repositories/reservations";
 import { createGuestMoment } from "../../src/lib/repositories/moments";
 import { createHandoffNote } from "../../src/lib/repositories/handoff";
@@ -102,7 +102,7 @@ export function seedShimodaPilot(): ShimodaSeed {
   });
 
   const repRes = getReservationByExternalId(rows[2].external_reservation_id)!;
-  resolveToExistingGuest(repRes.id, repeatGuestId);
+  verifyStaffLink(repRes.id, repeatGuestId, "seed");
 
   createGuestMoment({
     guestId: familyGuestId,

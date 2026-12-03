@@ -1,3 +1,4 @@
+import { countUnlinkReviewItems } from "@/lib/guests/unlink-review-count";
 import { listGuests } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
 import { listStaysForGuest } from "@/lib/repositories/stays";
@@ -10,6 +11,7 @@ export type GuestListItem = {
   createdAt: string;
   linkedReservationCount: number;
   completedStayCount: number;
+  unlinkReviewCount: number;
 };
 
 export function listGuestsWithStats(): GuestListItem[] {
@@ -32,6 +34,7 @@ export function listGuestsWithStats(): GuestListItem[] {
         createdAt: g.createdAt,
         linkedReservationCount,
         completedStayCount,
+        unlinkReviewCount: countUnlinkReviewItems(g.id),
       };
     })
     .sort((a, b) => a.displayName.localeCompare(b.displayName, "ja"));

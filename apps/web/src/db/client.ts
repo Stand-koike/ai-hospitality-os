@@ -29,6 +29,16 @@ export function getDb() {
   return dbInstance;
 }
 
+export function getSqlite(): Database.Database {
+  getDb();
+  if (!sqlite) throw new Error("database not initialized");
+  return sqlite;
+}
+
+export function withTransaction<T>(fn: () => T): T {
+  return getSqlite().transaction(fn)();
+}
+
 export function closeDb() {
   if (sqlite) {
     sqlite.close();
