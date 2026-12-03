@@ -60,6 +60,14 @@ function BriefList({
                     解除後レビュー {row.unlinkReviewCount}
                   </Link>
                 )}
+                {row.allergyUnconfirmed && row.guestId && (
+                  <Link
+                    href={`/guests/${row.guestId}#guest-allergies`}
+                    className="rounded bg-violet-200 px-1.5 py-0.5 text-xs font-medium text-violet-950"
+                  >
+                    アレルギー未確認
+                  </Link>
+                )}
                 {row.allergyMigrationPendingCount > 0 && row.guestId && (
                   <Link
                     href={`/guests/${row.guestId}#guest-allergies`}

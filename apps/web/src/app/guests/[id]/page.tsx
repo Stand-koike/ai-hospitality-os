@@ -57,8 +57,25 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
   const sp = await searchParams;
   const prefillCode =
     typeof sp.allergen === "string" ? (sp.allergen as AllergenCode) : null;
+  const prefillCodes =
+    typeof sp.allergens === "string"
+      ? sp.allergens.split(",").filter(Boolean)
+      : [];
+  const prefillSeverity =
+    typeof sp.severity === "string" &&
+    ["life", "symptoms", "unknown"].includes(sp.severity)
+      ? (sp.severity as "life" | "symptoms" | "unknown")
+      : "unknown";
   const migrationMomentId =
     typeof sp.migration === "string" ? sp.migration : null;
+  const allergyIntentKey = [
+    sp.allergen,
+    sp.allergens,
+    sp.severity,
+    sp.migration,
+  ]
+    .map((v) => (typeof v === "string" ? v : ""))
+    .join("|");
   const prefillDietary =
     typeof sp.dietary === "string" ? (sp.dietary as DietaryCode) : null;
   const summary = buildGuestSummary(id);
@@ -145,26 +162,6 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
         )}
       </header>
 
-      <AllergyMigrationBanner
-        guestId={id}
-        pending={listPendingAllergyMomentMigrations(id)}
-      />
-
-      <GuestAllergySection
-        guestId={id}
-        initialAllergies={listGuestAllergies(id)}
-        noneConfirmed={hasConfirmedNoAllergies(id)}
-        openPrefill={{ code: prefillCode, severity: "unknown" }}
-        sourceMomentId={migrationMomentId}
-        viewerIsAdmin={viewerIsAdmin}
-      />
-
-      <GuestDietarySection
-        guestId={id}
-        initialRestrictions={listGuestDietaryRestrictions(id)}
-        openPrefill={prefillDietary}
-      />
-
       {pendingPrompt && (
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
@@ -207,6 +204,31 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
           viewerIsAdmin={viewerIsAdmin}
         />
       </section>
+
+      <AllergyMigrationBanner
+        guestId={id}
+        pending={listPendingAllergyMomentMigrations(id)}
+      />
+
+      <GuestAllergySection
+        guestId={id}
+        initialAllergies={listGuestAllergies(id)}
+        noneConfirmed={hasConfirmedNoAllergies(id)}
+        openPrefill={{
+          code: prefillCode,
+          codes: prefillCodes as AllergenCode[],
+          severity: prefillSeverity,
+        }}
+        intentKey={allergyIntentKey}
+        sourceMomentId={migrationMomentId}
+        viewerIsAdmin={viewerIsAdmin}
+      />
+
+      <GuestDietarySection
+        guestId={id}
+        initialRestrictions={listGuestDietaryRestrictions(id)}
+        openPrefill={prefillDietary}
+      />
 
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>

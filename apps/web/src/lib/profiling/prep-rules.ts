@@ -23,6 +23,11 @@ import {
 } from "@/lib/dietary/catalog";
 import { listGuestDietaryRestrictions } from "@/lib/repositories/guest-dietary";
 import {
+  ALLERGY_UNCONFIRMED_PREP_LABEL,
+  ALLERGY_UNCONFIRMED_SOURCE,
+  needsAllergyCheckAtArrival,
+} from "@/lib/allergies/status";
+import {
   listGuestAllergies,
   listPendingAllergyMomentMigrations,
 } from "@/lib/repositories/guest-allergies";
@@ -136,6 +141,15 @@ export function draftPrepRules(
       label: line.prepLabel,
       sourceMomentId: line.allergyId,
       sourceExcerpt: "構造化アレルギー",
+      sortOrder: order++,
+      tier: "safety",
+    });
+  }
+  if (needsAllergyCheckAtArrival(guestId)) {
+    items.push({
+      label: ALLERGY_UNCONFIRMED_PREP_LABEL,
+      sourceMomentId: ALLERGY_UNCONFIRMED_SOURCE,
+      sourceExcerpt: "到着時ヒアリング",
       sortOrder: order++,
       tier: "safety",
     });

@@ -13,6 +13,10 @@ import {
 import { newId } from "@/lib/ids";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
+import { listGuestAllergies } from "@/lib/repositories/guest-allergies";
+import { listGuestDietaryRestrictions } from "@/lib/repositories/guest-dietary";
+import { listPendingAllergyMomentMigrations } from "@/lib/repositories/guest-allergies";
+import { ALLERGY_UNCONFIRMED_SOURCE } from "@/lib/allergies/status";
 import { appendRepeatMatchDecisionLog } from "@/lib/repositories/decision-log";
 import { getReservationById } from "@/lib/repositories/reservations";
 import { nowIso } from "@/lib/time";
@@ -68,6 +72,18 @@ export function syncPrepChecklistRows(
   if (drafts.length === 0) return;
   const momentIds = new Set(listMomentsForGuest(guestId).map((m) => m.id));
   const timelineIds = new Set(listTimelineForGuest(guestId).map((t) => t.id));
+  const allergyIds = new Set(
+    listGuestAllergies(guestId, {
+      includeDeleted: false,
+      includeUnlinkReview: true,
+    }).map((a) => a.id),
+  );
+  const dietaryIds = new Set(
+    listGuestDietaryRestrictions(guestId).map((d) => d.id),
+  );
+  const migrationMomentIds = new Set(
+    listPendingAllergyMomentMigrations(guestId).map((p) => p.momentId),
+  );
   const SYNTHETIC = new Set([
     "reservation-note",
     "handoff-note",
@@ -76,14 +92,29 @@ export function syncPrepChecklistRows(
     "safety-mirror",
     PEER_SAFETY_CONTENT_SOURCE,
     PEER_SAFETY_CONFIRM_SOURCE,
+    ALLERGY_UNCONFIRMED_SOURCE,
   ]);
-  const validDrafts = drafts.filter(
-    (d) =>
-      momentIds.has(d.sourceMomentId) ||
-      timelineIds.has(d.sourceMomentId) ||
-      SYNTHETIC.has(d.sourceMomentId),
-  );
-  if (validDrafts.length === 0) return;
+  const isValidSource = (sourceMomentId: string) =>
+    momentIds.has(sourceMomentId) ||
+    timelineIds.has(sourceMomentId) ||
+    allergyIds.has(sourceMomentId) ||
+    dietaryIds.has(sourceMomentId) ||
+    migrationMomentIds.has(sourceMomentId) ||
+    SYNTHETIC.has(sourceMomentId);
+
+  const validDrafts = drafts.filter((d) => isValidSource(d.sourceMomentId));
+  if (validDrafts.length === 0) {
+    const existing = listPrepChecklistForReservation(reservationId);
+    for (const row of existing) {
+      if (!row.checkedAt) {
+        getDb()
+          .delete(prepChecklistItems)
+          .where(eq(prepChecklistItems.id, row.id))
+          .run();
+      }
+    }
+    return;
+  }
 
   const existing = listPrepChecklistForReservation(reservationId);
   for (const row of existing) {

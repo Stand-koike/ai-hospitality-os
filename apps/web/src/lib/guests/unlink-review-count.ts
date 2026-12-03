@@ -1,5 +1,6 @@
 import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
+import { listUnlinkReviewAllergies } from "@/lib/repositories/guest-allergies";
 
 export function countUnlinkReviewItems(guestId: string): number {
   const moments = listMomentsForGuest(guestId).filter(
@@ -8,5 +9,6 @@ export function countUnlinkReviewItems(guestId: string): number {
   const timeline = listTimelineForGuest(guestId).filter(
     (t) => t.unlinkReview === 1,
   ).length;
-  return moments + timeline;
+  const structured = listUnlinkReviewAllergies(guestId).length;
+  return moments + timeline + structured;
 }

@@ -28,8 +28,15 @@ export type MemoCaptureHints = {
   dietary: DietaryRegistrationHint | null;
 };
 
+function hintBlockedByPreferenceTag(text: string): boolean {
+  return /（本人の好み）|\(本人の好み\)|アレルギーではない/u.test(text);
+}
+
 export function memoCaptureHints(text: string): MemoCaptureHints {
   const t = text.trim();
+  if (hintBlockedByPreferenceTag(t)) {
+    return { allergy: null, dietary: null };
+  }
   if (/アレルギー|アナフィラキシー/i.test(t)) {
     const allergy = allergyRegistrationHint(text);
     return { allergy, dietary: null };

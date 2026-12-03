@@ -10,7 +10,11 @@ import {
   isExactAllergyNegationOnly,
   isSpecificAllergenNegationOnly,
 } from "@/lib/moments/safety";
-import { buildStructuredSafetyHeaderLines } from "@/lib/allergies/structured-lines";
+import {
+  buildStructuredSafetyHeaderLines,
+  structuredLinesFromAllergy,
+} from "@/lib/allergies/structured-lines";
+import { freeTextMaySuggestAllergyCheck } from "@/lib/allergies/catalog";
 import { listGuestAllergies } from "@/lib/repositories/guest-allergies";
 
 export type CitationRef = {
@@ -55,6 +59,8 @@ function momentEligibleForPreferenceSuggestion(
   if (isExactAllergyNegationOnly(m.summary) || isSpecificAllergenNegationOnly(m.summary)) {
     return false;
   }
+  if (freeTextMaySuggestAllergyCheck(m.summary)) return false;
+  if (/アレルギー|重度（本人|アナフィ/i.test(m.summary)) return false;
   return true;
 }
 
@@ -68,16 +74,18 @@ function buildStubSuggestions(
   const salt = createHash("sha256").update(guestId).digest("hex").slice(0, 6);
 
   const allergyRows = listGuestAllergies(guestId);
-  const allergyLines = buildStructuredSafetyHeaderLines(allergyRows);
-  if (allergyLines.length > 0) {
+  const careBits = allergyRows
+    .flatMap((r) => structuredLinesFromAllergy(r))
+    .map((l) => l.headerLine.replace(/^【安全】/u, "").trim());
+  if (careBits.length > 0) {
     out.push({
       id: `s-${salt}-structured-allergy`,
-      text: `配慮すべき点（構造化アレルギー）: ${allergyLines.join(" / ")}`,
+      text: `配慮すべき点: ${careBits.join(" / ")}`,
       citations: allergyRows.slice(0, 3).map((a) => ({
         sourceKind: "guest_moment",
         sourceId: a.id,
         occurredAt: a.recordedAt,
-        excerpt: a.allergenCode ?? a.otherText ?? "アレルギー",
+        excerpt: careBits[0] ?? "アレルギー",
       })),
     });
   }

@@ -8,6 +8,7 @@ import {
   reservations,
   stays,
   timelineEntries,
+  guestAllergies,
 } from "@/db/schema";
 import { getDb, withTransaction } from "@/db/client";
 import { getGuestById, updateGuest } from "@/lib/repositories/guests";
@@ -138,6 +139,23 @@ export function unlinkReservationFromGuest(
         db.update(timelineEntries)
           .set({ unlinkReview: 1 })
           .where(eq(timelineEntries.id, t.id))
+          .run();
+      }
+    }
+
+    const allergies = db
+      .select()
+      .from(guestAllergies)
+      .where(eq(guestAllergies.guestId, guestId))
+      .all();
+    for (const a of allergies) {
+      if (a.deletedAt) continue;
+      const inWindow =
+        linkedSince && a.recordedAt >= linkedSince && a.recordedAt <= unlinkedAt;
+      if (inWindow) {
+        db.update(guestAllergies)
+          .set({ unlinkReview: 1 })
+          .where(eq(guestAllergies.id, a.id))
           .run();
       }
     }

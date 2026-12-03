@@ -170,6 +170,8 @@ async function verifyResolveHttp(
 async function main() {
   const { runRound17StructuredVerify } = await import("./verify-recognition-v17");
   await runRound17StructuredVerify();
+  const { runRound18Verify } = await import("./verify-recognition-v18");
+  await runRound18Verify();
   console.log("verify-recognition: ok");
   return;
 

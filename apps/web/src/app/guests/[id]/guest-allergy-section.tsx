@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   allergenLabel,
   commonAllergenDefs,
@@ -14,7 +14,12 @@ type Props = {
   guestId: string;
   initialAllergies: GuestAllergyRow[];
   noneConfirmed: boolean;
-  openPrefill?: { code: AllergenCode | null; severity: "unknown" };
+  openPrefill?: {
+    code: AllergenCode | null;
+    codes?: AllergenCode[];
+    severity: "life" | "symptoms" | "unknown";
+  };
+  intentKey?: string;
   sourceMomentId?: string | null;
   viewerIsAdmin?: boolean;
 };
@@ -24,6 +29,7 @@ export function GuestAllergySection({
   initialAllergies,
   noneConfirmed: initialNone,
   openPrefill,
+  intentKey,
   sourceMomentId,
   viewerIsAdmin = false,
 }: Props) {
@@ -40,6 +46,21 @@ export function GuestAllergySection({
   const [otherText, setOtherText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(
+    () => initialAllergies.length === 0 && !initialNone,
+  );
+
+  useEffect(() => {
+    const codes = openPrefill?.codes?.length
+      ? openPrefill.codes
+      : openPrefill?.code
+        ? [openPrefill.code]
+        : [];
+    if (codes.length === 0 && !openPrefill?.severity) return;
+    setSelected(new Set(codes));
+    setSeverity(openPrefill?.severity ?? "unknown");
+    setFormOpen(true);
+  }, [intentKey, openPrefill?.code, openPrefill?.severity, openPrefill?.codes]);
 
   const defs = useMemo(
     () => [...commonAllergenDefs(), ...(showMore ? moreAllergenDefs() : [])],
@@ -85,6 +106,9 @@ export function GuestAllergySection({
       }
       setSelected(new Set());
       setOtherText("");
+      setSeverity("unknown");
+      setSubjectWho("本人");
+      setFormOpen(false);
       await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "保存に失敗しました");
@@ -184,6 +208,18 @@ export function GuestAllergySection({
         <p className="mt-2 text-sm text-zinc-700">未入力 — チェック欄で登録してください</p>
       )}
 
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="min-h-11 rounded-lg border border-amber-700 px-3 py-2 text-sm font-medium text-amber-950"
+          onClick={() => setFormOpen((v) => !v)}
+        >
+          {formOpen ? "入力を閉じる" : "追加"}
+        </button>
+      </div>
+
+      {formOpen && (
+      <>
       <div className="mt-3 flex flex-wrap gap-2">
         {defs.map((d) => (
           <button
@@ -262,6 +298,8 @@ export function GuestAllergySection({
           アレルギーなし（確認済み）
         </button>
       </div>
+      </>
+      )}
 
       {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
     </section>

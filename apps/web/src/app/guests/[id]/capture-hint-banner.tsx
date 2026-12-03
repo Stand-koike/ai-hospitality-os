@@ -20,6 +20,7 @@ export function CaptureHintBanner({ guestId, allergy, dietary }: Props) {
           <Link
             href={`/guests/${guestId}?${new URLSearchParams({
               ...(allergy.guessedCode ? { allergen: allergy.guessedCode } : {}),
+              severity: allergy.guessedSeverity ?? "unknown",
             }).toString()}#guest-allergies`}
             className="min-h-11 inline-flex items-center rounded-lg bg-amber-800 px-3 py-2 text-xs font-medium text-white touch-manipulation"
           >

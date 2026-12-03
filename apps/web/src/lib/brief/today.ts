@@ -8,6 +8,7 @@ import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
 import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { countUnlinkReviewItems } from "@/lib/guests/unlink-review-count";
 import { countPendingAllergyMomentMigrations } from "@/lib/repositories/guest-allergies";
+import { needsAllergyCheckAtArrival } from "@/lib/allergies/status";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
   buildRecognitionBriefMetrics,
@@ -40,6 +41,7 @@ export type BriefRow = {
   safetyLines: string[];
   unlinkReviewCount: number;
   allergyMigrationPendingCount: number;
+  allergyUnconfirmed: boolean;
 };
 
 export type UnlinkReviewBriefGuest = {
@@ -97,6 +99,7 @@ function toBriefRow(r: Reservation): BriefRow {
     allergyMigrationPendingCount: guestId
       ? countPendingAllergyMomentMigrations(guestId)
       : 0,
+    allergyUnconfirmed: guestId ? needsAllergyCheckAtArrival(guestId) : false,
   };
 }
 

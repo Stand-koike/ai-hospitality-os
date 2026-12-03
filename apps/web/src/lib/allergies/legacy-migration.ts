@@ -19,5 +19,13 @@ export function momentNeedsAllergyMigration(moment: {
   summary: string;
 }): boolean {
   if (moment.categoryId === "health_allergy") return true;
-  return isMixedLegacyAllergySentence(moment.summary);
+  if (isMixedLegacyAllergySentence(moment.summary)) return true;
+  if (moment.categoryId === "avoid_dislikes") {
+    const s = moment.summary.trim();
+    if (/苦手|好み|避け/i.test(s) && !/アレルギー|アナフィ|重度|命に|症状/u.test(s)) {
+      return false;
+    }
+    return freeTextMayMentionAllergy(s);
+  }
+  return false;
 }
