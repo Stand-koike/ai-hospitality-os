@@ -2,24 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { buildGuestSummary } from "@/lib/guests/summary";
-import { getCategoryDef } from "@/lib/moments/categories";
-import { latestMomentsByCategory } from "@/lib/repositories/moments";
 import { getCapturePromptForReservation } from "@/lib/repositories/capture-prompts";
-import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
-import { PriorRecordsSection } from "./prior-records-section";
 import { CapturePromptBanner } from "./capture-prompt-banner";
 import { RepeatPrepSection } from "./repeat-prep-section";
 import { PartyCompositionRead } from "./party-composition-read";
 import { getPartyByReservationId } from "@/lib/repositories/party";
+import { getStayByReservationId } from "@/lib/repositories/stays";
 import { getGuestById } from "@/lib/repositories/guests";
-import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { GuestClientShell } from "./guest-client-shell";
 import {
   guestCallName,
   proxyBookerLine,
 } from "@/lib/guests/display-name";
-import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
 import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import {
@@ -29,6 +24,10 @@ import {
 import { isStaffAdmin } from "@/lib/auth/staff-admin";
 import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
 import { GuestAvoidSection } from "./guest-avoid-section";
+import { buildGuestKnowledge } from "@/lib/guests/knowledge";
+import { KnowledgeList } from "./knowledge-list";
+import { buildStayHistory } from "@/lib/guests/stay-history";
+import { StayHistoryList } from "./stay-history-list";
 
 export { dynamic };
 
@@ -41,25 +40,15 @@ export default async function GuestDetailPage({ params }: Props) {
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
   const guestRow = getGuestById(id);
-  const currentForParty = summary.currentReservation;
+  const current = summary.currentReservation;
   const partyRow =
-    currentForParty?.id != null
-      ? getPartyByReservationId(currentForParty.id)
-      : null;
+    current?.id != null ? getPartyByReservationId(current.id) : null;
+  const currentStay = current ? getStayByReservationId(current.id) : null;
 
   const today = getFacilityToday();
-  const latestMap = latestMomentsByCategory(id);
-  const latestByCategory = [...latestMap.entries()].map(([categoryId, m]) => ({
-    categoryId,
-    label: getCategoryDef(categoryId)?.label ?? categoryId,
-    summary: m.summary,
-    createdBy: m.createdBy,
-    recordedAt: m.recordedAt,
-  }));
-
-  const merged = listMergedTimelineForGuest(id);
-  const current = summary.currentReservation;
   const isRepeat = isReturningGuest(id);
+  const knowledge = buildGuestKnowledge(id);
+  const stayHistory = buildStayHistory(id, today);
 
   let pendingPrompt: { id: string; promptKind: string } | null = null;
   if (current?.guestId && current.checkInDate === today) {
@@ -76,7 +65,6 @@ export default async function GuestDetailPage({ params }: Props) {
 
   const callName = guestCallName(id, current);
   const proxyLine = proxyBookerLine(current);
-  const profileDisplay = buildGuestProfileDisplay(id);
   const headerSafety = buildConsolidatedSafetyLines(id);
   const session = await getSessionFromCookies();
   const viewerIsAdmin = session
@@ -135,33 +123,7 @@ export default async function GuestDetailPage({ params }: Props) {
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
 
-      <RepeatPrepSection
-        guestId={id}
-        reservationId={current?.id ?? null}
-      />
-
-      <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">いま分かっていること</h2>
-        {profileDisplay.careMealMoments.length === 0 &&
-        latestByCategory.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            まだカテゴリ付きの記録はありません。
-          </p>
-        ) : (
-          <ul className="mt-3 space-y-2 text-sm text-zinc-800">
-            {latestByCategory.map((m) => (
-              <li key={m.categoryId}>
-                <span className="mr-2 rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-900">
-                  {m.label}
-                </span>
-                {m.summary}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
+      <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
         {current ? (
           <>
@@ -169,7 +131,20 @@ export default async function GuestDetailPage({ params }: Props) {
             <div>
               <dt className="inline text-zinc-500">日程: </dt>
               <dd className="inline">
-                {current.checkInDate} – {current.checkOutDate}
+                <Link
+                  href={`/guests/${id}/stays/${current.id}`}
+                  className="font-medium text-sky-900 underline"
+                >
+                  {current.checkInDate}
+                </Link>
+                {" – "}
+                {current.checkOutDate}
+              </dd>
+            </div>
+            <div>
+              <dt className="inline text-zinc-500">目的: </dt>
+              <dd className="inline font-medium text-zinc-900">
+                {currentStay?.purpose?.trim() || "未記入"}
               </dd>
             </div>
             {summary.currentStayRoom && (
@@ -186,7 +161,7 @@ export default async function GuestDetailPage({ params }: Props) {
             )}
             {current.notes && (
               <div>
-                <dt className="inline text-zinc-500">メモ: </dt>
+                <dt className="inline text-zinc-500">予約メモ: </dt>
                 <dd className="inline">{current.notes}</dd>
               </div>
             )}
@@ -199,65 +174,25 @@ export default async function GuestDetailPage({ params }: Props) {
         )}
       </section>
 
+      <RepeatPrepSection
+        guestId={id}
+        reservationId={current?.id ?? null}
+      />
+
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">滞在履歴</h2>
-        <ul className="mt-3 space-y-1 text-sm text-zinc-700">
-          <li>完了した滞在: {summary.completedStayCount} 回</li>
-          <li>予定の滞在: {summary.plannedStayCount} 件</li>
-          <li>
-            直近のチェックアウト:{" "}
-            {summary.lastCompletedCheckOut ?? "（まだなし）"}
-          </li>
-        </ul>
-        {summary.completedStayCount > 0 && (
-          <p className="mt-2 text-xs text-sky-800">
-            リピートゲスト（過去に完了した滞在があります）
-          </p>
-        )}
+        <h2 className="font-medium text-zinc-800">このお客様について</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          滞在をまたいだナレッジです。日付と記入者は小さく表示します。
+        </p>
+        <KnowledgeList groups={knowledge} />
       </section>
 
-      <PriorRecordsSection guestId={id} />
-
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">記録の時系列（直近）</h2>
-        {merged.length === 0 ? (
-          <p className="mt-3 text-sm text-zinc-500">まだメモはありません。</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-zinc-100 text-sm">
-            {merged.slice(-5).map((e) => (
-              <li key={e.id} className="py-2">
-                <time className="text-xs text-zinc-500">
-                  {formatFacilityDateTime(e.occurredAt)}
-                </time>
-                {e.createdBy && (
-                  <span className="ml-2 text-xs text-zinc-500">
-                    · {e.createdBy}
-                  </span>
-                )}
-                {e.kind === "guest_moment" ? (
-                  <p className="mt-0.5 text-zinc-800">
-                    <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
-                      {e.categoryLabel}
-                    </span>
-                    {e.summary}
-                  </p>
-                ) : (
-                  <p className="mt-0.5 whitespace-pre-wrap text-zinc-800">
-                    {e.body}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <Link
-          href={`/guests/${id}/timeline`}
-          className="mt-2 inline-block text-sm text-blue-700 underline"
-        >
-          {merged.length > 0
-            ? `すべての記録（${merged.length} 件）`
-            : "タイムラインを開く"}
-        </Link>
+        <h2 className="font-medium text-zinc-800">滞在履歴</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          日付を押すと、その滞在の記録だけを見られます。
+        </p>
+        <StayHistoryList guestId={id} rows={stayHistory} />
       </section>
 
       <GuestAvoidSection

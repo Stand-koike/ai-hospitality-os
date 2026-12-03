@@ -55,7 +55,7 @@ export function ProfileGapsPanel({
 
       {!gaps.isNewGuest && nonCareLatest.length === 0 && (
         <p className="mt-2 text-sm text-zinc-600">
-          気づきをカテゴリ付きで残すと、準備リストと前回までの記録に反映されます。
+          気づきをカテゴリ付きで残すと、お客様のナレッジと滞在の記録に残ります。
         </p>
       )}
       {gaps.isNewGuest && gaps.profileGapCount > 0 && (

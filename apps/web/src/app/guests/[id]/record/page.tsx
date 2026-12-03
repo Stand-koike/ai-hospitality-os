@@ -14,7 +14,9 @@ import { ProfileGapsPanel } from "../profile-gaps-panel";
 import { CapturePromptBanner } from "../capture-prompt-banner";
 import { CheckInCompleteButton } from "../check-in-complete-button";
 import { PartyCompositionForm } from "../party-composition-form";
+import { StayPurposeForm } from "../stay-purpose-form";
 import { getPartyByReservationId } from "@/lib/repositories/party";
+import { getStayByReservationId } from "@/lib/repositories/stays";
 import { UnlinkReservationButton } from "../unlink-reservation-button";
 import { guestCallName } from "@/lib/guests/display-name";
 import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
@@ -124,6 +126,10 @@ export default async function GuestRecordPage({ params }: Props) {
             {showCheckInButton && (
               <CheckInCompleteButton reservationId={current.id} />
             )}
+            <StayPurposeForm
+              reservationId={current.id}
+              initialPurpose={getStayByReservationId(current.id)?.purpose ?? null}
+            />
             <PartyCompositionForm
               reservationId={current.id}
               initial={getPartyByReservationId(current.id) ?? null}

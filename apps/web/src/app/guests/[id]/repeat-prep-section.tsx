@@ -25,10 +25,6 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
         ) : (
           <li className="text-zinc-500">前回の一言: まだありません</li>
         )}
-        <li>
-          <span className="font-medium text-zinc-900">前回までの記録: </span>
-          <span className="text-zinc-700">{prep.priorRecordsLine}</span>
-        </li>
       </ol>
     </section>
   );

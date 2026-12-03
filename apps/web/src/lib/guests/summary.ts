@@ -23,7 +23,7 @@ export type GuestSummary = {
   timelineTotalCount: number;
 };
 
-function pickCurrentReservation(
+export function pickCurrentReservation(
   guestId: string,
   today: string,
 ): typeof reservations.$inferSelect | null {
