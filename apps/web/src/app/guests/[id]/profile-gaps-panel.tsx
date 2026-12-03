@@ -1,7 +1,11 @@
 "use client";
 
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+import { formatUnlinkReviewLine } from "@/lib/guests/profile-display-format";
+import { HiddenMomentRestore } from "./hidden-moment-restore";
+import { UnlinkReviewActions } from "./unlink-review-actions";
 import { QuickCapture } from "./quick-capture";
+import { TimelineNoteForm } from "./timeline-note-form";
 import { MOMENT_CATEGORIES } from "@/lib/moments/categories";
 
 type GapsPayload = {
@@ -10,10 +14,25 @@ type GapsPayload = {
   gaps: { categoryId: string; label: string }[];
 };
 
+type UnlinkReviewLine = {
+  id: string;
+  summary: string;
+  categoryLabel: string;
+  recordedAt: string;
+  createdBy: string | null;
+  timeline?: boolean;
+  adminDiscardOnly?: boolean;
+};
+
+type HiddenLine = UnlinkReviewLine;
+
 type Props = {
   guestId: string;
   gaps: GapsPayload;
   relatedReservationId: string | null;
+  safetyLines: string[];
+  unlinkReviewLines: UnlinkReviewLine[];
+  hiddenMoments?: HiddenLine[];
   latestByCategory: {
     categoryId: string;
     label: string;
@@ -21,6 +40,7 @@ type Props = {
     createdBy?: string | null;
     recordedAt?: string;
   }[];
+  viewerIsAdmin?: boolean;
 };
 
 const ALL_CATEGORIES = MOMENT_CATEGORIES;
@@ -29,16 +49,71 @@ export function ProfileGapsPanel({
   guestId,
   gaps,
   relatedReservationId,
+  safetyLines,
+  unlinkReviewLines,
+  hiddenMoments = [],
   latestByCategory,
+  viewerIsAdmin = false,
 }: Props) {
   const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
 
+  const nonCareLatest = latestByCategory.filter(
+    (m) =>
+      !["favorite", "memory", "anniversary"].includes(m.categoryId),
+  );
+
   return (
     <section className="mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-4">
-      <h2 className="font-medium text-violet-950">ゲスト・プロフィール</h2>
-      {!gaps.isNewGuest && latestByCategory.length === 0 && (
+      <h2 className="font-medium text-violet-950">プロフィール・配慮</h2>
+
+      {safetyLines.length > 0 && (
+        <div className="mt-3 rounded-lg border border-red-200 bg-red-50/80 p-3">
+          <h3 className="text-xs font-medium text-red-950">安全上の注意</h3>
+          <ul className="mt-1 space-y-1 text-sm text-red-950">
+            {safetyLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {hiddenMoments.length > 0 && (
+        <div className="mt-3 space-y-1">
+          {hiddenMoments.map((m) => (
+            <HiddenMomentRestore
+              key={m.id}
+              guestId={guestId}
+              momentId={m.id}
+              summary={m.summary}
+            />
+          ))}
+        </div>
+      )}
+
+      {unlinkReviewLines.length > 0 && (
+        <ul className="mt-3 space-y-1 text-sm text-amber-950">
+          {unlinkReviewLines.map((m) => (
+            <li
+              key={m.id}
+              className="rounded border border-amber-200 bg-amber-50/80 px-2 py-1"
+            >
+              {formatUnlinkReviewLine(m)}
+              <UnlinkReviewActions
+                guestId={guestId}
+                recordId={m.id}
+                summary={m.summary}
+                kind={m.timeline ? "timeline" : "moment"}
+                adminDiscardOnly={m.adminDiscardOnly}
+                viewerIsAdmin={viewerIsAdmin}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {!gaps.isNewGuest && nonCareLatest.length === 0 && (
         <p className="mt-2 text-sm text-violet-900">
-          リピートゲストです。気づきをカテゴリ付きで残すと準備と AI 提案に使えます。
+          リピートのお客様です。気づきをカテゴリ付きで残すと準備と AI 提案に使えます。
         </p>
       )}
       {gaps.isNewGuest && gaps.profileGapCount > 0 && (
@@ -59,9 +134,9 @@ export function ProfileGapsPanel({
           ))}
         </ul>
       )}
-      {latestByCategory.length > 0 && (
+      {nonCareLatest.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm text-zinc-800">
-          {latestByCategory.map((m) => (
+          {nonCareLatest.map((m) => (
             <li key={m.categoryId}>
               <span className="text-xs text-zinc-500">{m.label}: </span>
               {m.summary}
@@ -81,6 +156,12 @@ export function ProfileGapsPanel({
         categories={captureCategories}
         initialCategoryId={gaps.gaps[0]?.categoryId ?? null}
       />
+      <div className="mt-4 border-t border-violet-200/60 pt-3">
+        <TimelineNoteForm
+          guestId={guestId}
+          relatedReservationId={relatedReservationId}
+        />
+      </div>
     </section>
   );
 }

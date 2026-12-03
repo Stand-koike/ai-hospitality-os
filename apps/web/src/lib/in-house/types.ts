@@ -21,6 +21,7 @@ export type InHouseGuestRow = {
   checkOutDate: string;
   hasSafetyFlag: boolean;
   safetyHint: string | null;
+  safetyLines: string[];
   unackedActionCount: number;
   openInfoCount: number;
   handoffs: InHouseHandoffSnippet[];

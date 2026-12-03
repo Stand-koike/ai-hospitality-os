@@ -10,11 +10,11 @@ export default function ResolutionListPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
       <Link href="/" className="text-sm text-blue-700 underline">
-        ← Today&apos;s Brief
+        ← 今日のブリーフ
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold">Guest Resolution</h1>
+      <h1 className="mt-3 text-2xl font-semibold">同一人物の確認</h1>
       <p className="mt-2 text-sm text-zinc-600">
-        未紐付けの予約を既存 Guest に link するか、新規 Guest を作成します（人の確認必須）。
+        未紐付けの予約を既存のお客様に紐付けるか、新規で登録します（人の確認必須）。
       </p>
       {unresolved.length === 0 ? (
         <p className="mt-8 text-zinc-500">

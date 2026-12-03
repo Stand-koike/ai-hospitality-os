@@ -2,9 +2,9 @@ import { getFacilityToday } from "../../src/lib/brief/timezone";
 import { importCanonicalRows } from "../../src/lib/import/run-import";
 import { validateCanonicalFields } from "../../src/lib/import/validate";
 import {
-  resolveToExistingGuest,
   resolveWithNewGuest,
 } from "../../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./verify-link";
 import { getReservationByExternalId } from "../../src/lib/repositories/reservations";
 import { createGuestMoment } from "../../src/lib/repositories/moments";
 import { createHandoffNote } from "../../src/lib/repositories/handoff";
@@ -84,29 +84,29 @@ export function seedShimodaPilot(): ShimodaSeed {
   const { guestId: repeatGuestId } = resolveWithNewGuest(pastRes.id);
   createGuestMoment({
     guestId: repeatGuestId,
-    categoryId: "food_drink",
+    categoryId: "favorite",
     summary: "日本酒より焼酎。魚介は好き",
     createdBy: "昼番 佐藤",
   });
   createGuestMoment({
     guestId: repeatGuestId,
-    categoryId: "avoid_dislikes",
+    categoryId: "memory",
     summary: "蒸し蟹は苦手",
     createdBy: "昼番 佐藤",
   });
   createGuestMoment({
     guestId: repeatGuestId,
-    categoryId: "food_drink",
+    categoryId: "favorite",
     summary: "朝食は和食コース",
     createdBy: "昼番 佐藤",
   });
 
   const repRes = getReservationByExternalId(rows[2].external_reservation_id)!;
-  resolveToExistingGuest(repRes.id, repeatGuestId);
+  verifyStaffLink(repRes.id, repeatGuestId, "seed");
 
   createGuestMoment({
     guestId: familyGuestId,
-    categoryId: "avoid_dislikes",
+    categoryId: "memory",
     summary: "甲殻類アレルギー（要エプロン・別盛）",
     createdBy: "昼番 鈴木",
   });

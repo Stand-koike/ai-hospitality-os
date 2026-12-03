@@ -1,78 +1,53 @@
-# apps/web — 藍 ai Phase 1 MVP
+# apps/web — 藍 ai（簡素ピロット）
 
-**ステータス**: Step 8 完了（認証 + AI 参考要約） / 次は Step 9 Paper Output
+**ならいの風**を想定した簡素 MVP：ゲスト認識・クイックメモ・構造化された「避けたい食材／アレルギー確認」チップのみ。自由文からのアレルギー推測・移行フロー・準備チェックリストは含みません。
 
 ## スタック
 
 Next.js 15 · TypeScript · Drizzle ORM · SQLite（`data/lan-ai.db`）
-
-→ [decision-log/20261001-phase1-tech-stack.md](../../decision-log/20261001-phase1-tech-stack.md)
 
 ## セットアップ
 
 ```bash
 cd apps/web
 cp .env.example .env
-# .env で STAFF_ACCESS_PIN と AUTH_SESSION_SECRET を必ず設定（本番）
 npm ci
 npm run db:migrate
 ```
 
 ### 認証
 
-7室規模の **施設共有 PIN**（`STAFF_ACCESS_PIN`）とセッション署名用 `AUTH_SESSION_SECRET`（16文字以上）。
+施設共有 PIN（`STAFF_ACCESS_PIN`）と `AUTH_SESSION_SECRET`。`STAFF_ADMIN_NAMES` で管理者表示名を指定（避けたい食材の削除は管理者のみ）。
 
-- 未ログイン時は `/login` へリダイレクト（ページ・API とも）
-- セッション Cookie: `lan_ai_session`（HttpOnly · 14日）
-- 開発のみ: PIN 未設定時は `dev-pin`（本番では不可）
+### データモデル（簡素）
 
-### AI 参考要約
+- `guest_food_avoidances` — チップ選択 + その他自由文・対象者・確認済フラグ
+- `guest_moments` — クイックメモ（好きなもの / 思い出 / 場所 / 記念日 / その他）
+- 既存のゲスト・予約・リピートマッチ・ハンドオフ・タイムライン
 
-Guest Summary ページに 3–8 文の **参考用** 要約（接客指示なし）。
+マイグレーションは `drizzle/0000_lan_ai_simple.sql` の単一ファイルです。
 
-| 環境変数 | 説明 |
-|----------|------|
-| `AI_PROVIDER=stub` | 決定的スタブ（CI 既定） |
-| `AI_PROVIDER=openai` + `OPENAI_API_KEY` | OpenAI Chat Completions |
-| `OPENAI_MODEL` | 省略時 `gpt-4o-mini` |
+## 検証
 
-API 失敗時はスタブにフォールバックし、ページは常に表示されます。
+```bash
+npm run typecheck
+npm run verify:all
+```
+
+`verify:all` = foundation · import · resolution · recognition · simple
+
+## 予約取り込み（ねっぱん）
+
+日次で **ねっぱん** からエクスポートした CSV を `/import` からアップロードします。いまは藍 ai 標準列（`templates/standard-reservation-import.csv`）に合わせて取り込みます。ねっぱん固有の列名マッピングは設定ファイル化を次フェーズとし、README 上で期待列を追記していきます。
+
+## ピロット運用メモ
+
+- **対象**: 下田市外浦・漁師の民宿 **ならいの風**（7 室）
+- **意図的に後回し**: 個人 PIN、APPI 同意フロー、再訪ナッジ、利用メトリクス、音声入力
 
 ## 開発
 
 ```bash
-npm run dev          # http://localhost:3000
-npm run verify:foundation
-npm run verify:import
-npm run verify:resolution
-npm run verify:all
-curl -s http://localhost:3000/api/health
-curl -s http://localhost:3000/api/brief/today
-```
-
-## 実装順
-
-[specs/phase-1-implementation.md](../../specs/phase-1-implementation.md) §12
-
-| Step | 状態 |
-|------|------|
-| 1 Foundation | **完了** |
-| 2 Import + upsert | **完了** |
-| 3 Guest 一覧 | **完了**（`/guests`） |
-| 4 Guest Resolution | **完了**（`/resolution`, 候補・Stay 生成） |
-| 5 Today's Brief | **完了**（`/` ホーム, `/api/brief/today`） |
-| 6 Guest Summary | **完了**（`/guests/[id]`） |
-| 7 Timeline | **完了**（追記 API + `/guests/[id]/timeline`） |
-| 8 AI 参考要約 | **完了** |
-| 9 Paper | 未着手 |
-
-共有 PIN 認証は全画面・PII を含む API を保護。
-
-## ディレクトリ
-
-```text
-src/db/           … スキーマ・マイグレーション
-src/lib/repositories/ … Guest / Reservation / Stay / Timeline CRUD
-src/app/          … Next.js UI（ホーム = Today's Brief, Guest Summary, Timeline）
-src/lib/brief/    … 施設日付・到着/出発一覧
+npm run dev
+npm run seed:recognition-pilot
 ```

@@ -41,7 +41,7 @@
 
 ## パイロット（確定）
 
-個人経営・**7 室**・**1 施設**（名称・地域・OTA は未決定）。
+個人経営・漁師の民宿 **ならいの風**（下田市外浦）・**7 室**。ねっぱん CSV の日次取り込みからスタート。
 
 ## 開発ステータス
 
@@ -57,10 +57,10 @@ cp .env.example .env
 npm ci
 npm run db:migrate
 npm run dev             # http://localhost:3000 → /login
-npm run verify:all      # DB 直叩き（HTTP 認証不要）
+npm run verify:all      # foundation · import · resolution · recognition · simple
 ```
 
-**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`。AI は任意（`AI_PROVIDER=stub` で API キー不要）。詳細は [apps/web/README.md](apps/web/README.md)。
+**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`, `STAFF_ADMIN_NAMES`（食べられないものの削除は管理者のみ）。AI は任意（`AI_PROVIDER=stub` で API キー不要）。**後回し**: 個人 PIN、APPI、再訪ナッジ、月次メトリクス、音声入力。詳細は [apps/web/README.md](apps/web/README.md)。
 
 ## ライセンス
 

@@ -71,7 +71,7 @@ export function HandoffPanel({
     <section className="mt-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
       <h2 className="font-medium text-amber-950">シフト申し送り</h2>
       <p className="mt-1 text-xs text-amber-900/80">
-        次の担当が PMS メモだけでなく、ここで「要対応」と記録者を確認できます。
+        次の担当が予約メモだけでなく、ここで「要対応」と記録者を確認できます。
       </p>
       {pending.length > 0 && (
         <p className="mt-2 text-sm font-medium text-red-800">
@@ -108,7 +108,7 @@ export function HandoffPanel({
             <p className="mt-1 whitespace-pre-wrap text-zinc-900">{n.body}</p>
             {n.acknowledgedAt ? (
               <p className="mt-2 text-xs text-emerald-800">
-                確認済み（{n.acknowledgedBy} ·{" "}
+                読んだ · 対応した（{n.acknowledgedBy} ·{" "}
                 {formatFacilityDateTime(n.acknowledgedAt)}）
               </p>
             ) : n.priority === "action_required" ? (
@@ -117,7 +117,7 @@ export function HandoffPanel({
                 onClick={() => ack(n.id)}
                 className="mt-2 min-h-10 rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white touch-manipulation"
               >
-                確認しました
+                対応した
               </button>
             ) : null}
           </li>

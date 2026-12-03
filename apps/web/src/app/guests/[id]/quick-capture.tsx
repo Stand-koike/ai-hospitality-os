@@ -21,6 +21,7 @@ export function QuickCapture({
   const [categoryId, setCategoryId] = useState<string | null>(
     initialCategoryId ?? null,
   );
+  const [draftSummary, setDraftSummary] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,20 +41,21 @@ export function QuickCapture({
         relatedReservationId: relatedReservationId ?? undefined,
       }),
     });
-    const data = await res.json();
+    const data = (await res.json()) as { error?: string };
     setLoading(false);
     if (!res.ok) {
       setError(data.error ?? "保存に失敗しました");
       return;
     }
     setCategoryId(null);
+    setDraftSummary("");
     router.refresh();
   }
 
   return (
     <div className="mt-3">
       <p className="text-xs text-zinc-500">
-        クイックキャプチャ（カテゴリ → プリセットで 3 タップ）
+        クイックメモ（カテゴリ → プリセットで素早く記録）
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         {categories.map((c) => (
@@ -73,19 +75,40 @@ export function QuickCapture({
         ))}
       </div>
       {active && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {active.presets.map((p) => (
+        <>
+          <input
+            type="text"
+            value={draftSummary}
+            onChange={(e) => setDraftSummary(e.target.value)}
+            placeholder="自由入力（メモのみ・食材推測はしません）"
+            className="mt-3 w-full min-h-11 rounded-lg border border-zinc-300 px-3 text-sm"
+          />
+          <div className="mt-3 flex flex-wrap gap-2">
+            {active.presets.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                disabled={loading}
+                onMouseEnter={() => setDraftSummary(p.summary)}
+                onFocus={() => setDraftSummary(p.summary)}
+                onClick={() => saveMoment(p.summary, p.key)}
+                className="min-h-11 touch-manipulation rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-950 hover:bg-violet-100"
+              >
+                {p.summary}
+              </button>
+            ))}
+          </div>
+          {draftSummary.trim().length >= 4 && (
             <button
-              key={p.key}
               type="button"
               disabled={loading}
-              onClick={() => saveMoment(p.summary, p.key)}
-              className="min-h-11 touch-manipulation rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-950 hover:bg-violet-100"
+              className="mt-2 min-h-11 rounded-lg border border-violet-400 px-3 py-2 text-sm text-violet-900"
+              onClick={() => saveMoment(draftSummary.trim())}
             >
-              {p.summary}
+              この内容で保存
             </button>
-          ))}
-        </div>
+          )}
+        </>
       )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>

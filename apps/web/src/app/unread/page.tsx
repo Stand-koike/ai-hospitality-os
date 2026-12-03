@@ -24,7 +24,7 @@ export default async function UnreadPage() {
         </p>
         <h1 className="mt-2 text-2xl font-semibold">未読</h1>
         <p className="mt-1 text-sm text-zinc-500">
-          他のスタッフが記録した申し送り・Moment（ログイン以降に作成されたもの）
+          他のスタッフが記録した申し送り・お客様記録（ログイン以降に作成されたもの）
         </p>
       </header>
       <UnreadList items={items} />

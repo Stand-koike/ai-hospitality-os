@@ -1,3 +1,4 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { findCandidates, reasonLabel } from "@/lib/resolution/candidates";
 import { getReservationById } from "@/lib/repositories/reservations";
 
@@ -6,6 +7,8 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   const reservation = getReservationById(id);
   if (!reservation) {

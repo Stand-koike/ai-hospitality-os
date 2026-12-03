@@ -86,7 +86,7 @@ export function ImportPanel() {
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           未 Resolution の予約が <strong>{resolvePrompt}</strong> 件あります。{" "}
           <Link href="/resolution" className="font-medium underline">
-            Guest Resolution を開く
+            同一人物の確認を開く
           </Link>
         </p>
       )}

@@ -1,3 +1,7 @@
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("foundation");
+
 import { closeDb } from "../src/db/client";
 import { createGuest } from "../src/lib/repositories/guests";
 import { createReservation } from "../src/lib/repositories/reservations";

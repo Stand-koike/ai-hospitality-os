@@ -5,36 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1790865074749,
-      "tag": "0000_light_the_initiative",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1796167522380,
-      "tag": "0001_numerous_mad_thinker",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1796172201803,
-      "tag": "0002_chubby_sally_floyd",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1796173000000,
-      "tag": "0003_handoff_notes",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1796174000000,
-      "tag": "0004_staff_shift_state",
+      "when": 1796189000000,
+      "tag": "0000_lan_ai_simple",
       "breakpoints": true
     }
   ]

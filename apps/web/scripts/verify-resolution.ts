@@ -1,8 +1,15 @@
+import { prepareIsolatedVerifyDb } from "./verify-isolated-db";
+
+prepareIsolatedVerifyDb("resolution");
+process.env.AUTH_SESSION_SECRET =
+  process.env.AUTH_SESSION_SECRET ?? "verify-test-secret-key-32chars";
+
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
 import { closeDb } from "../src/db/client";
 import { findCandidates } from "../src/lib/resolution/candidates";
-import { resolveToExistingGuest, resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { resolveWithNewGuest } from "../src/lib/resolution/resolve";
+import { verifyStaffLink } from "./lib/verify-link";
 import { getGuestById } from "../src/lib/repositories/guests";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
 import { getStayByReservationId } from "../src/lib/repositories/stays";
@@ -44,7 +51,7 @@ function main() {
   if (!candidates.some((c) => c.guestId === guest.id)) {
     throw new Error("expected email match candidate");
   }
-  resolveToExistingGuest(reservation2.id, guest.id);
+  verifyStaffLink(reservation2.id, guest.id);
   const linked = getReservationByExternalId(ext2);
   if (linked?.guestResolutionStatus !== "linked" || linked.guestId !== guest.id) {
     throw new Error("link failed");

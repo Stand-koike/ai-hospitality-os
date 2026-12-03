@@ -87,6 +87,13 @@ function InHouseRow({
       <p className="mt-1 text-xs text-zinc-500">
         {row.checkInDate} – {row.checkOutDate}
       </p>
+      {row.safetyLines.length > 0 && (
+        <ul className="mt-1 space-y-0.5 text-xs text-red-900">
+          {row.safetyLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      )}
       {pending.length > 0 && (
         <ul className="mt-2 space-y-2 rounded-lg border border-amber-100 bg-amber-50/60 p-2">
           {pending.map((n) => (
@@ -100,7 +107,7 @@ function InHouseRow({
                 className="mt-1 rounded bg-emerald-700 px-2 py-1 text-xs text-white"
                 onClick={() => onAck(row.guestId, n.id)}
               >
-                確認しました
+                対応した
               </button>
             </li>
           ))}
@@ -110,7 +117,7 @@ function InHouseRow({
         href={`/guests/${row.guestId}`}
         className="mt-2 inline-block text-xs text-blue-700 underline"
       >
-        Guest Summary で申し送り
+        お客様情報で申し送り
       </Link>
     </li>
   );

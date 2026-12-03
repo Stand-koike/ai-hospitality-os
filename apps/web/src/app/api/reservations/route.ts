@@ -1,8 +1,11 @@
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
 import { listReservations } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const auth = await enforceApiSession(request);
+  if (auth instanceof Response) return auth;
   const rows = listReservations().map((r) => ({
     id: r.id,
     externalReservationId: r.externalReservationId,

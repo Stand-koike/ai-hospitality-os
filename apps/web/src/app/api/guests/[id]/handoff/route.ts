@@ -4,27 +4,29 @@ import {
   listHandoffForGuest,
 } from "@/lib/repositories/handoff";
 import type { HandoffPriority } from "@/db/schema";
-import {
-  getSessionFromCookies,
-  staffLabelFromSession,
-} from "@/lib/auth/request-session";
+import { enforceApiSession } from "@/lib/auth/enforce-api-session";
+import { staffLabelFromSession } from "@/lib/auth/request-session";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(_req: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   if (!getGuestById(id)) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
   return Response.json({ notes: listHandoffForGuest(id) });
 }
 
 export async function POST(request: Request, { params }: Props) {
+  const auth = await enforceApiSession();
+  if (auth instanceof Response) return auth;
   const { id } = await params;
   if (!getGuestById(id)) {
-    return Response.json({ error: "Guest が見つかりません" }, { status: 404 });
+    return Response.json({ error: "お客様が見つかりません" }, { status: 404 });
   }
   let body: unknown;
   try {
@@ -43,8 +45,7 @@ export async function POST(request: Request, { params }: Props) {
   if (!text) {
     return Response.json({ error: "内容を入力してください" }, { status: 400 });
   }
-  const session = await getSessionFromCookies();
-  const createdBy = staffLabelFromSession(session);
+  const createdBy = staffLabelFromSession(auth.session);
   const note = createHandoffNote({
     guestId: id,
     reservationId,

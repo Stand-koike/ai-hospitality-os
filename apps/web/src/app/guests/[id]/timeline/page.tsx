@@ -23,11 +23,13 @@ export default async function GuestTimelinePage({ params }: Props) {
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
       <Link href={`/guests/${id}`} className="text-sm text-blue-700 underline">
-        ← Guest Summary
+        ← お客様情報
       </Link>
-      <h1 className="mt-3 text-2xl font-semibold">Timeline — {guest.displayName}</h1>
+      <h1 className="mt-3 text-2xl font-semibold">
+        記録の時系列 — {guest.displayName}
+      </h1>
       <p className="mt-1 text-sm text-zinc-600">
-        自由メモとプロフィール（Moment）を時系列で表示します。追記のみ。
+        自由メモとカテゴリ記録を時系列で表示します。追記のみ。
       </p>
 
       <section className="mt-6 rounded-xl border border-zinc-200 bg-white p-4">
@@ -45,6 +47,11 @@ export default async function GuestTimelinePage({ params }: Props) {
                     <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
                       {e.categoryLabel}
                     </span>
+                    {e.unlinkReview ? (
+                      <span className="mr-1 text-xs font-medium text-amber-900">
+                        要確認（紐付け解除済みの予約で記録）
+                      </span>
+                    ) : null}
                     {e.summary}
                     {e.detail && (
                       <span className="mt-1 block text-xs text-zinc-600">

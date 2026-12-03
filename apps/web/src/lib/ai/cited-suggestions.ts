@@ -6,6 +6,7 @@ import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { listTimelineForGuest } from "@/lib/repositories/timeline";
 import { getPartyByReservationId, listPastPartiesForGuest } from "@/lib/repositories/party";
 import { buildGuestSummary } from "@/lib/guests/summary";
+import { buildAvoidSafetyLines } from "@/lib/repositories/guest-avoid";
 
 export type CitationRef = {
   sourceKind: "guest_moment" | "staff_note" | "seasonal_rule";
@@ -42,6 +43,10 @@ function momentCitation(m: {
   };
 }
 
+function momentEligibleForPreferenceSuggestion(): boolean {
+  return true;
+}
+
 function buildStubSuggestions(
   guestId: string,
   checkInDate: string | null,
@@ -51,7 +56,25 @@ function buildStubSuggestions(
   const out: CitedSuggestion[] = [];
   const salt = createHash("sha256").update(guestId).digest("hex").slice(0, 6);
 
-  const avoid = [...moments].find((m) => m.categoryId === "avoid_dislikes");
+  const careBits = buildAvoidSafetyLines(guestId);
+  if (careBits.length > 0) {
+    out.push({
+      id: `s-${salt}-structured-avoid`,
+      text: `配慮すべき点: ${careBits.join(" / ")}`,
+      citations: [
+        {
+          sourceKind: "guest_moment",
+          sourceId: `avoid-${salt}`,
+          occurredAt: new Date().toISOString(),
+          excerpt: careBits[0] ?? "避けたい食材",
+        },
+      ],
+    });
+  }
+
+  const avoid = [...moments].find(
+    (m) => m.categoryId === "favorite" && momentEligibleForPreferenceSuggestion(),
+  );
   if (avoid) {
     out.push({
       id: `s-${salt}-avoid`,
@@ -60,7 +83,9 @@ function buildStubSuggestions(
     });
   }
 
-  const food = [...moments].find((m) => m.categoryId === "food_drink");
+  const food = [...moments].find(
+    (m) => m.categoryId === "memory" && momentEligibleForPreferenceSuggestion(),
+  );
   if (food) {
     out.push({
       id: `s-${salt}-food`,
@@ -69,14 +94,15 @@ function buildStubSuggestions(
     });
   }
 
-  if (checkInDate && moments[0]) {
+  const citeMoment = moments[0];
+  if (checkInDate && citeMoment) {
     const seasonal = getSeasonalContext(checkInDate);
     const rule = seasonal.rules[0];
     out.push({
       id: `s-${salt}-season`,
       text: `${rule.excerpt} 過去のゲスト記録と合わせて声かけの参考にしてください。`,
       citations: [
-        momentCitation(moments[0]),
+        momentCitation(citeMoment),
         {
           sourceKind: "seasonal_rule",
           sourceId: rule.ruleId,
@@ -87,7 +113,7 @@ function buildStubSuggestions(
     });
   }
 
-  const conv = byCategory.get("conversation_interests");
+  const conv = byCategory.get("place");
   if (conv && out.length < 4) {
     out.push({
       id: `s-${salt}-conv`,
@@ -110,12 +136,15 @@ function resolveProvider(): "openai" | "stub" {
 }
 
 export const THIN_AI_MESSAGE =
-  "記録されたゲスト・ファクト（Moment）が 3 件未満のため、出典付きの AI 提案は表示していません。予約メモと Timeline を確認し、接客後に気づきを残してください。";
+  "記録が3件未満のため、出典付きの AI 提案は表示していません。予約メモと接客メモを確認し、接客後に気づきを残してください。";
 
 export async function generateCitedSuggestions(
   guestId: string,
 ): Promise<CitedSuggestionsResult> {
-  const moments = listMomentsForGuest(guestId);
+  const moments = listMomentsForGuest(guestId).filter(
+    (m) => m.unlinkReview === 0,
+  );
+  void listTimelineForGuest(guestId).filter((t) => t.unlinkReview === 0);
   const momentCount = moments.length;
   const summary = buildGuestSummary(guestId);
 
@@ -169,6 +198,7 @@ async function callOpenAiCited(
   if (!apiKey) throw new Error("missing key");
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini";
   const notes = listTimelineForGuest(guestId)
+    .filter((e) => e.unlinkReview === 0)
     .slice(0, 5)
     .map((e) => ({ id: e.id, body: e.body, at: e.occurredAt }));
     const party = summaryPartyContext(guestId);

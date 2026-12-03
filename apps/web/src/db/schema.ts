@@ -3,7 +3,7 @@ import { sqliteTable, text, integer, index, uniqueIndex } from "drizzle-orm/sqli
 export const importSources = ["manual", "csv_import", "table_import"] as const;
 export type ImportSource = (typeof importSources)[number];
 
-export const resolutionStatuses = ["unresolved", "linked"] as const;
+export const resolutionStatuses = ["unresolved", "linked", "reconfirm"] as const;
 export type ResolutionStatus = (typeof resolutionStatuses)[number];
 
 export const stayStatuses = ["planned", "completed", "cancelled"] as const;
@@ -12,9 +12,15 @@ export type StayStatus = (typeof stayStatuses)[number];
 export const timelineEntryTypes = ["staff_note"] as const;
 export type TimelineEntryType = (typeof timelineEntryTypes)[number];
 
+export const repeatMatchStatuses = ["pending", "confirmed_same", "confirmed_different"] as const;
+export type RepeatMatchStatus = (typeof repeatMatchStatuses)[number];
+
 export const guests = sqliteTable("guests", {
   id: text("id").primaryKey(),
   displayName: text("display_name").notNull(),
+  nameKana: text("name_kana"),
+  nameAliases: text("name_aliases"),
+  preferredCallName: text("preferred_call_name"),
   contactEmail: text("contact_email"),
   contactPhone: text("contact_phone"),
   createdAt: text("created_at").notNull(),
@@ -44,12 +50,45 @@ export const reservations = sqliteTable(
       .notNull()
       .$type<ResolutionStatus>(),
     guestId: text("guest_id").references(() => guests.id),
+    identitySnapshotAtLink: text("identity_snapshot_at_link"),
   },
   (t) => [
     uniqueIndex("reservations_external_id_unique").on(t.externalReservationId),
     index("reservations_guest_id_idx").on(t.guestId),
   ],
 );
+
+export const repeatMatchDecisionLog = sqliteTable(
+  "repeat_match_decision_log",
+  {
+    id: text("id").primaryKey(),
+    reservationId: text("reservation_id")
+      .notNull()
+      .references(() => reservations.id),
+    candidateGuestId: text("candidate_guest_id"),
+    action: text("action").notNull(),
+    decidedBy: text("decided_by").notNull(),
+    decidedAt: text("decided_at").notNull(),
+    detailJson: text("detail_json"),
+  },
+  (t) => [index("repeat_match_decision_reservation_idx").on(t.reservationId)],
+);
+
+export const repeatMatchSuggestions = sqliteTable("repeat_match_suggestions", {
+  reservationId: text("reservation_id")
+    .primaryKey()
+    .references(() => reservations.id),
+  candidateGuestId: text("candidate_guest_id")
+    .notNull()
+    .references(() => guests.id),
+  score: integer("score").notNull(),
+  reasonsJson: text("reasons_json").notNull(),
+  status: text("status").notNull().$type<RepeatMatchStatus>().default("pending"),
+  decidedBy: text("decided_by"),
+  decidedAt: text("decided_at"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
 
 export const stays = sqliteTable(
   "stays",
@@ -74,14 +113,11 @@ export const stays = sqliteTable(
 );
 
 export const momentCategories = [
-  "food_drink",
-  "room_bedding",
-  "companions",
-  "trip_purpose",
-  "conversation_interests",
-  "avoid_dislikes",
-  "service_style",
-  "other_notable",
+  "favorite",
+  "memory",
+  "place",
+  "anniversary",
+  "other",
 ] as const;
 export type MomentCategoryId = (typeof momentCategories)[number];
 
@@ -111,6 +147,9 @@ export const guestMoments = sqliteTable(
     relatedStayId: text("related_stay_id").references(() => stays.id),
     supersedesMomentId: text("supersedes_moment_id"),
     visibility: text("visibility").notNull().default("normal"),
+    subjectWho: text("subject_who"),
+    createdOrigin: text("created_origin").notNull().default("staff"),
+    unlinkReview: integer("unlink_review").notNull().default(0),
   },
   (t) => [
     index("guest_moments_guest_id_idx").on(t.guestId),
@@ -230,6 +269,40 @@ export const timelineEntries = sqliteTable(
     relatedReservationId: text("related_reservation_id").references(
       () => reservations.id,
     ),
+    unlinkReview: integer("unlink_review").notNull().default(0),
+    visibility: text("visibility").notNull().default("normal"),
   },
   (t) => [index("timeline_guest_id_idx").on(t.guestId)],
+);
+
+export const guestFoodAvoidances = sqliteTable(
+  "guest_food_avoidances",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    itemCode: text("item_code"),
+    otherText: text("other_text"),
+    subjectWho: text("subject_who"),
+    allergyConfirmed: integer("allergy_confirmed").notNull().default(0),
+    recordedBy: text("recorded_by").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    deletedAt: text("deleted_at"),
+  },
+  (t) => [index("guest_food_avoidances_guest_idx").on(t.guestId)],
+);
+
+export const guestAvoidAudit = sqliteTable(
+  "guest_avoid_audit",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id").notNull(),
+    avoidanceId: text("avoidance_id"),
+    action: text("action").notNull(),
+    actor: text("actor").notNull(),
+    at: text("at").notNull(),
+    detailJson: text("detail_json"),
+  },
+  (t) => [index("guest_avoid_audit_guest_idx").on(t.guestId)],
 );

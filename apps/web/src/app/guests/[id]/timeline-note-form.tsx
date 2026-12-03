@@ -27,7 +27,7 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
         relatedReservationId: relatedReservationId ?? undefined,
       }),
     });
-    const data = await res.json();
+    const data = (await res.json()) as { error?: string };
     setLoading(false);
     if (!res.ok) {
       setError(data.error ?? "保存に失敗しました");
@@ -46,7 +46,7 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
         className="mt-2 w-full rounded-lg border border-zinc-300 p-3 text-sm"
         rows={3}
         maxLength={2000}
-        placeholder="短いメモ（接客の気づき、好み、注意点など）"
+        placeholder="短いメモ（接客の気づき、好みなど。食材の推測はしません）"
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
@@ -54,9 +54,9 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
         type="button"
         disabled={loading || !body.trim()}
         onClick={submit}
-        className="mt-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40"
+        className="mt-2 rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-50"
       >
-        {loading ? "保存中…" : "Timeline に追記"}
+        保存
       </button>
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>

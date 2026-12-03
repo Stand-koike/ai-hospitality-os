@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { buildRepeatPrepBrief } from "@/lib/profiling/repeat-prep";
+import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 
 type Props = { guestId: string; reservationId: string | null };
 
 export function RepeatPrepSection({ guestId, reservationId }: Props) {
   const prep = buildRepeatPrepBrief(guestId, reservationId);
   if (!prep.eligible) return null;
+  const safetyLines = buildConsolidatedSafetyLines(guestId);
 
   return (
     <section
@@ -18,6 +20,13 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
           到着予定: {prep.checkInDate}
           {prep.seasonLabel ? ` · ${prep.seasonLabel}` : ""}
         </p>
+      )}
+      {safetyLines.length > 0 && (
+        <ul className="mt-2 space-y-1 rounded border border-red-100 bg-white p-2 text-sm text-red-950">
+          {safetyLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       )}
       {prep.seasonalRules.length > 0 && (
         <ul className="mt-2 text-xs text-emerald-900">
@@ -40,7 +49,7 @@ export function RepeatPrepSection({ guestId, reservationId }: Props) {
 
       {prep.priorityMoments.length > 0 && (
         <div className="mt-3">
-          <h3 className="text-xs font-medium text-zinc-600">配慮・食事（優先）</h3>
+          <h3 className="text-xs font-medium text-zinc-600">覚えておきたいこと（優先）</h3>
           <ul className="mt-1 space-y-1 text-sm text-zinc-800">
             {prep.priorityMoments.map((m) => (
               <li key={m.momentId}>
