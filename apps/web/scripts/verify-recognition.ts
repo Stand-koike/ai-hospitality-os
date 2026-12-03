@@ -56,5 +56,24 @@ const cands2 = scoreRepeatMatchCandidates(res!, 3);
 const dummyRow = cands2.find((c) => c.guestId === dummy.id);
 assert(!dummyRow || dummyRow.score === 0, "unrelated guest score is zero");
 
+const extDummy = `REC-VERIFY-DUMMY-${Date.now()}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: extDummy,
+      guest_name: "検証 太郎",
+      check_in: today,
+      check_out: addDays(today, 1),
+      email: "nomail@hotel.example",
+      phone: "00000000000",
+    },
+  ],
+  "manual",
+);
+const resDummy = getReservationByExternalId(extDummy);
+assert(resDummy, "dummy-contact reservation seeded");
+const candsDummy = scoreRepeatMatchCandidates(resDummy!, 5);
+assert(candsDummy.length === 0, "dummy email+phone reservation yields score 0 list");
+
 console.log("verify-recognition: ok");
 closeDb();
