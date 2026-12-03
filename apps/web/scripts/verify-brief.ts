@@ -4,6 +4,11 @@ prepareIsolatedVerifyDb("brief");
 
 import { closeDb } from "../src/db/client";
 import { buildTodaysBrief } from "../src/lib/brief/today";
+import { compareBriefRows, splitRepeatRows } from "../src/lib/brief/sort-rows";
+import {
+  buildCaptureDraftItems,
+  togglePresetKey,
+} from "../src/lib/moments/capture-draft";
 import { getFacilityToday } from "../src/lib/brief/timezone";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { validateCanonicalFields } from "../src/lib/import/validate";
@@ -52,6 +57,30 @@ function main() {
   if (foundLinked.guestResolutionStatus !== "linked") {
     throw new Error("should be linked");
   }
+
+  const first = compareBriefRows(
+    { isRepeatGuest: true, guestResolutionStatus: "linked", displayName: "B" },
+    { isRepeatGuest: false, guestResolutionStatus: "linked", displayName: "A" },
+  );
+  if (first >= 0) throw new Error("repeat rows must sort first");
+  const split = splitRepeatRows([
+    { isRepeatGuest: false, displayName: "新規" },
+    { isRepeatGuest: true, displayName: "再来" },
+  ]);
+  if (split.repeats.length !== 1 || split.others.length !== 1) {
+    throw new Error("splitRepeatRows");
+  }
+  const items = buildCaptureDraftItems({
+    presets: [{ key: "fav_sake", summary: "日本酒が好き" }],
+    selectedPresetKeys: ["fav_sake"],
+    freeText: "梅酒も好き",
+  });
+  if (items.length !== 2) throw new Error("free text keeps category draft items");
+  if (items[1]?.summary !== "梅酒も好き" || items[1]?.presetKey) {
+    throw new Error("free text item should have no preset key");
+  }
+  const toggled = togglePresetKey(["fav_sake"], "fav_sake");
+  if (toggled.length !== 0) throw new Error("toggle off");
 
   console.log("verify-brief: ok");
   closeDb();

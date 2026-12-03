@@ -28,7 +28,7 @@
     "verify:recognition": "tsx scripts/verify-recognition.ts",
     "verify:simple": "tsx scripts/verify-simple.ts",
     "seed:recognition-pilot": "tsx scripts/seed-recognition-pilot-cli.ts",
-    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:recognition && npm run verify:simple"
+    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:recognition && npm run verify:simple && npm run verify:brief"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

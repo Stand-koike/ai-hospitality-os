@@ -1,4 +1,5 @@
 import { guestCallName } from "@/lib/guests/display-name";
+import { isReturningGuest } from "@/lib/guests/repeat";
 import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { hasSafetyKeyword } from "@/lib/brief/safety-notes";
 import { getFacilityToday } from "@/lib/brief/timezone";
@@ -98,6 +99,7 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
       hasSafetyFlag: safety.flag,
       safetyHint: safety.hint,
       safetyLines: safety.lines,
+      isRepeatGuest: isReturningGuest(e.guestId),
     };
   });
 
@@ -110,6 +112,7 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
   rows.sort((a, b) => {
     const s = order[a.section] - order[b.section];
     if (s !== 0) return s;
+    if (a.isRepeatGuest !== b.isRepeatGuest) return a.isRepeatGuest ? -1 : 1;
     return a.displayName.localeCompare(b.displayName, "ja");
   });
 

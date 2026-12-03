@@ -10,6 +10,7 @@ type Prompt = {
 
 export function CapturePromptBanner({
   prompt,
+  guestId,
 }: {
   prompt: Prompt;
   guestId: string;
@@ -28,12 +29,11 @@ export function CapturePromptBanner({
     <div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
       <p className="font-medium">チェックインお疲れさまです</p>
       <p className="mt-1">
-        ひとこと、気づいたことを残せますか？下のクイックキャプチャから 30
-        秒で保存できます。
+        ひとこと、気づいたことを残せますか？記録画面から 30 秒で保存できます。
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
         <a
-          href="#profile-capture"
+          href={`/guests/${guestId}/record#profile-capture`}
           className="rounded bg-amber-800 px-3 py-1 text-xs text-white"
         >
           記録する

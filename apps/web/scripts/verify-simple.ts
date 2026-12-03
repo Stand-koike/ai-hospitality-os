@@ -32,6 +32,7 @@ import { buildShortPrep } from "../src/lib/profiling/prep-short";
 import { createGuestMoment } from "../src/lib/repositories/moments";
 import { importCanonicalRows } from "../src/lib/import/run-import";
 import { getFacilityToday } from "../src/lib/brief/timezone";
+import { addFacilityDays } from "../src/lib/import/parse-date";
 import { listGuests } from "../src/lib/repositories/guests";
 import { DETACHED_GUEST_ID } from "../src/lib/guests/detached-guest";
 import { getReservationByExternalId } from "../src/lib/repositories/reservations";
@@ -137,7 +138,7 @@ importCanonicalRows(
       external_reservation_id: extUnconf,
       guest_name: "未確認 太郎",
       check_in: today,
-      check_out: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+      check_out: addFacilityDays(today, 1),
       email: "unconf@example.com",
       phone: "090-9999-8888",
     },

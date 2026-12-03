@@ -21,6 +21,7 @@ type Props = {
     createdBy?: string | null;
     recordedAt?: string;
   }[];
+  recordedPresetKeys?: string[];
 };
 
 const ALL_CATEGORIES = MOMENT_CATEGORIES;
@@ -31,8 +32,9 @@ export function ProfileGapsPanel({
   relatedReservationId,
   safetyLines,
   latestByCategory,
+  recordedPresetKeys = [],
 }: Props) {
-  const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
+  const captureCategories = ALL_CATEGORIES;
 
   const nonCareLatest = latestByCategory.filter(
     (m) =>
@@ -66,6 +68,7 @@ export function ProfileGapsPanel({
         guestId={guestId}
         categories={captureCategories}
         relatedReservationId={relatedReservationId}
+        recordedPresetKeys={recordedPresetKeys}
       />
     </section>
   );

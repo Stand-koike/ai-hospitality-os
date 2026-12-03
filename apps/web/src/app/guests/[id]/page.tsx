@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFacilityToday } from "@/lib/brief/timezone";
-import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { buildGuestSummary } from "@/lib/guests/summary";
 import { getCategoryDef } from "@/lib/moments/categories";
 import { latestMomentsByCategory } from "@/lib/repositories/moments";
@@ -9,23 +8,20 @@ import { getCapturePromptForReservation } from "@/lib/repositories/capture-promp
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { dynamic } from "@/lib/route-segment-config";
 import { PriorRecordsSection } from "./prior-records-section";
-import { ProfileGapsPanel } from "./profile-gaps-panel";
 import { CapturePromptBanner } from "./capture-prompt-banner";
-import { CheckInCompleteButton } from "./check-in-complete-button";
 import { RepeatPrepSection } from "./repeat-prep-section";
-import { PartyCompositionForm } from "./party-composition-form";
+import { PartyCompositionRead } from "./party-composition-read";
 import { getPartyByReservationId } from "@/lib/repositories/party";
 import { getGuestById } from "@/lib/repositories/guests";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { GuestClientShell } from "./guest-client-shell";
-import { UnlinkReservationButton } from "./unlink-reservation-button";
 import {
   guestCallName,
   proxyBookerLine,
 } from "@/lib/guests/display-name";
 import { buildGuestProfileDisplay } from "@/lib/guests/profile-display";
-import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
 import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
+import { isReturningGuest } from "@/lib/guests/repeat";
 import {
   getSessionFromCookies,
   staffLabelFromSession,
@@ -50,13 +46,8 @@ export default async function GuestDetailPage({ params }: Props) {
     currentForParty?.id != null
       ? getPartyByReservationId(currentForParty.id)
       : null;
-  const partyMemberNames = (partyRow?.memberNames ?? "")
-    .split(/[、,\n]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
 
   const today = getFacilityToday();
-  const gaps = buildProfileGaps(id);
   const latestMap = latestMomentsByCategory(id);
   const latestByCategory = [...latestMap.entries()].map(([categoryId, m]) => ({
     categoryId,
@@ -68,9 +59,9 @@ export default async function GuestDetailPage({ params }: Props) {
 
   const merged = listMergedTimelineForGuest(id);
   const current = summary.currentReservation;
+  const isRepeat = isReturningGuest(id);
 
   let pendingPrompt: { id: string; promptKind: string } | null = null;
-  let showCheckInButton = false;
   if (current?.guestId && current.checkInDate === today) {
     const existing = getCapturePromptForReservation(
       id,
@@ -78,9 +69,7 @@ export default async function GuestDetailPage({ params }: Props) {
       "after_check_in",
       today,
     );
-    if (!existing) {
-      showCheckInButton = true;
-    } else if (existing.status === "pending") {
+    if (existing?.status === "pending") {
       pendingPrompt = { id: existing.id, promptKind: existing.promptKind };
     }
   }
@@ -106,8 +95,15 @@ export default async function GuestDetailPage({ params }: Props) {
       </Link>
 
       <header className="mt-3">
-        <p className="text-sm font-medium text-zinc-500">お客様情報</p>
-        <h1 className="text-2xl font-semibold">{callName}</h1>
+        <p className="text-sm font-medium text-zinc-500">お客様情報（閲覧）</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold">{callName}</h1>
+          {isRepeat && (
+            <span className="rounded bg-sky-800 px-2 py-0.5 text-sm font-semibold text-white">
+              リピーター
+            </span>
+          )}
+        </div>
         {proxyLine && (
           <p className="mt-1 text-sm text-zinc-600">{proxyLine}</p>
         )}
@@ -117,12 +113,6 @@ export default async function GuestDetailPage({ params }: Props) {
               登録名: {guestRow.displayName}
             </p>
           )}
-        <Link
-          href={`/guests/${id}/capture`}
-          className="mt-2 inline-block rounded-lg border border-zinc-400 px-4 py-2 text-sm touch-manipulation"
-        >
-          モバイルで記録
-        </Link>
         <p className="mt-1 text-sm text-zinc-600">
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
@@ -133,6 +123,12 @@ export default async function GuestDetailPage({ params }: Props) {
             ))}
           </ul>
         )}
+        <Link
+          href={`/guests/${id}/record`}
+          className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white touch-manipulation"
+        >
+          記録・編集する
+        </Link>
       </header>
 
       {pendingPrompt && (
@@ -144,21 +140,25 @@ export default async function GuestDetailPage({ params }: Props) {
         reservationId={current?.id ?? null}
       />
 
-      <section className="mt-4" id="profile-capture">
-        <ProfileGapsPanel
-          guestId={id}
-          gaps={{
-            isNewGuest: gaps.isNewGuest,
-            profileGapCount: gaps.profileGapCount,
-            gaps: gaps.gaps,
-          }}
-          relatedReservationId={relatedReservationIdForCapture(
-            id,
-            current?.id ?? null,
-          )}
-          safetyLines={profileDisplay.safetyLines}
-          latestByCategory={latestByCategory}
-        />
+      <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
+        <h2 className="font-medium text-zinc-800">いま分かっていること</h2>
+        {profileDisplay.careMealMoments.length === 0 &&
+        latestByCategory.length === 0 ? (
+          <p className="mt-3 text-sm text-zinc-500">
+            まだカテゴリ付きの記録はありません。
+          </p>
+        ) : (
+          <ul className="mt-3 space-y-2 text-sm text-zinc-800">
+            {latestByCategory.map((m) => (
+              <li key={m.categoryId}>
+                <span className="mr-2 rounded bg-violet-100 px-1.5 py-0.5 text-xs text-violet-900">
+                  {m.label}
+                </span>
+                {m.summary}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-4">
@@ -191,19 +191,11 @@ export default async function GuestDetailPage({ params }: Props) {
               </div>
             )}
           </dl>
-          <UnlinkReservationButton reservationId={current.id} />
+          <h3 className="mt-4 text-sm font-medium text-zinc-800">同行</h3>
+          <PartyCompositionRead party={partyRow ?? null} />
           </>
         ) : (
           <p className="mt-2 text-sm text-zinc-500">紐付け済みの予約がありません。</p>
-        )}
-        {showCheckInButton && current && (
-          <CheckInCompleteButton reservationId={current.id} />
-        )}
-        {current && (
-          <PartyCompositionForm
-            reservationId={current.id}
-            initial={getPartyByReservationId(current.id) ?? null}
-          />
         )}
       </section>
 
@@ -258,29 +250,21 @@ export default async function GuestDetailPage({ params }: Props) {
             ))}
           </ul>
         )}
-        {merged.length > 5 && (
-          <Link
-            href={`/guests/${id}/timeline`}
-            className="mt-2 inline-block text-sm text-blue-700 underline"
-          >
-            すべての記録（{merged.length} 件）
-          </Link>
-        )}
-        {merged.length <= 5 && merged.length > 0 && (
-          <Link
-            href={`/guests/${id}/timeline`}
-            className="mt-2 inline-block text-sm text-blue-700 underline"
-          >
-            タイムラインを開く
-          </Link>
-        )}
+        <Link
+          href={`/guests/${id}/timeline`}
+          className="mt-2 inline-block text-sm text-blue-700 underline"
+        >
+          {merged.length > 0
+            ? `すべての記録（${merged.length} 件）`
+            : "タイムラインを開く"}
+        </Link>
       </section>
 
       <GuestAvoidSection
         guestId={id}
         initialAvoidances={listGuestAvoidances(id)}
         viewerIsAdmin={viewerIsAdmin}
-        partyMemberNames={partyMemberNames}
+        allowEdit={false}
       />
     </main>
     </>
