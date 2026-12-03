@@ -13,8 +13,6 @@ import {
   createSessionToken,
 } from "@/lib/auth/session-crypto";
 import { validatePin } from "@/lib/auth/session";
-import { ensureStaffProfileOnLogin } from "@/lib/repositories/staff-read";
-
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
@@ -32,7 +30,7 @@ export async function POST(request: Request) {
 
   if (!isUsableStaffDisplayName(staffName)) {
     return Response.json(
-      { error: "表示名を入力してください（申し送り・記録に使用されます）。" },
+      { error: "表示名を入力してください（記録の記入者として使用します）。" },
       { status: 400 },
     );
   }
@@ -58,7 +56,6 @@ export async function POST(request: Request) {
   }
 
   recordLoginSuccess(request, staffName);
-  ensureStaffProfileOnLogin(staffName);
   const token = await createSessionToken({ staffName });
   const response = Response.json({ ok: true });
   void clientAddressFromRequest(request);

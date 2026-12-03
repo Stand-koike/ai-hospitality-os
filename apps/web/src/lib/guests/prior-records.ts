@@ -107,28 +107,22 @@ export function buildPriorGuestRecords(
   const avoidLine = buildCompactAvoidLine(guestId);
   const lastNoteLine = buildLastNoteLine(guestId, today);
   const citations = listRecordCitations(guestId);
-  const recordLines = groupedPlainLines(citations);
-
-  const body: string[] = [];
-  if (avoidLine) body.push(avoidLine);
-  if (lastNoteLine) body.push(lastNoteLine);
-  if (recordLines.length === 0) {
-    if (!avoidLine && !lastNoteLine) {
-      body.push("記録: まだありません");
-    }
-  } else {
-    body.push(...recordLines);
-  }
-
-  const text = body.join("\n");
-  assertNoInternalCodes(text);
+  const citationLines = groupedPlainLines(citations);
+  const text = [
+    ...(avoidLine ? [avoidLine] : []),
+    ...(lastNoteLine ? [lastNoteLine] : []),
+    ...citationLines,
+  ];
+  if (text.length === 0) text.push("記録: まだありません");
+  const joined = text.join("\n");
+  assertNoInternalCodes(joined);
 
   return {
     phaseLabel,
     avoidLine,
     lastNoteLine,
     citations,
-    text,
+    text: joined,
   };
 }
 

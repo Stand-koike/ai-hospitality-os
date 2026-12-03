@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { BriefRow, TodaysBrief } from "@/lib/brief/today";
-import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { matchReasonLabel } from "@/lib/recognition/match-reasons";
 import { BriefNoteLine } from "./brief-note-line";
 
@@ -92,47 +91,13 @@ function BriefList({
   );
 }
 
-export function BriefSections({
-  brief,
-  unreadCount = 0,
-}: {
-  brief: TodaysBrief;
-  unreadCount?: number;
-}) {
+export function BriefSections({ brief }: { brief: TodaysBrief }) {
   return (
     <div className="flex flex-col gap-6">
       {brief.avoidUnconfirmedLine && (
-        <p className="rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-medium text-violet-950">
+        <p className="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-900">
           {brief.avoidUnconfirmedLine}
         </p>
-      )}
-      {brief.pendingHandoffs.length > 0 && (
-        <section className="rounded-xl border border-red-200 bg-red-50/50">
-          <h2 className="border-b border-red-100 px-4 py-3 font-medium text-red-950">
-            申し送り（要対応 · {brief.pendingHandoffs.length}）
-          </h2>
-          <ul className="divide-y divide-red-100">
-            {brief.pendingHandoffs.map((h) => (
-              <li key={h.noteId} className="px-4 py-3 text-sm">
-                <Link
-                  href={`/guests/${h.guestId}`}
-                  className="font-medium text-blue-800 underline"
-                >
-                  {h.guestName}
-                </Link>
-                {h.roomLabel && (
-                  <span className="ml-2 text-xs text-zinc-600">
-                    {h.roomLabel}
-                  </span>
-                )}
-                <p className="mt-1 text-zinc-800">{h.body}</p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {formatFacilityDateTime(h.recordedAt)} · {h.createdBy}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
       {brief.unresolvedCount > 0 && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -226,14 +191,6 @@ export function BriefSections({
           <Link href="/in-house" className="font-medium text-blue-800 underline">
             館内一覧
           </Link>
-          {unreadCount > 0 && (
-            <>
-              {" · "}
-              <Link href="/unread" className="font-medium text-blue-800 underline">
-                未読 {unreadCount}
-              </Link>
-            </>
-          )}
         </p>
       )}
       <BriefList

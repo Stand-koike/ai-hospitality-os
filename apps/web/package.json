@@ -25,8 +25,6 @@
     "verify:gamma2": "tsx scripts/verify-gamma2.ts",
     "verify:gamma3": "tsx scripts/verify-gamma3.ts",
     "verify:gamma4": "tsx scripts/verify-gamma4.ts",
-    "verify:handoff": "tsx scripts/verify-handoff.ts",
-    "verify:handoff2": "tsx scripts/verify-handoff2.ts",
     "verify:recognition": "tsx scripts/verify-recognition.ts",
     "verify:simple": "tsx scripts/verify-simple.ts",
     "seed:recognition-pilot": "tsx scripts/seed-recognition-pilot-cli.ts",

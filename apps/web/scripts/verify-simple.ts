@@ -121,9 +121,12 @@ assert(prep.priorRecordsLine.length > 5, "prep includes prior records");
 
 const aiForbidden =
   /api\.openai\.com|OPENAI_API_KEY|OPENAI_MODEL|chat\/completions/i;
+const handoffForbidden =
+  /handoff_notes|staff_read_marks|staff_profiles|\/unread|申し送り/;
 for (const file of walk(srcRoot)) {
   const text = readFileSync(file, "utf8");
   assert(!aiForbidden.test(text), `no external AI API in ${file}`);
+  assert(!handoffForbidden.test(text), `no handoff/read in ${file}`);
 }
 
 const today = getFacilityToday();
