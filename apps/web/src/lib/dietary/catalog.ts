@@ -23,6 +23,10 @@ const DEFS: DietaryDef[] = [
 
 const BY_CODE = new Map(DEFS.map((d) => [d.code, d]));
 
+export function listDietaryDefs(): DietaryDef[] {
+  return [...DEFS];
+}
+
 export function commonDietaryDefs(): DietaryDef[] {
   return DEFS.filter((d) => d.common);
 }

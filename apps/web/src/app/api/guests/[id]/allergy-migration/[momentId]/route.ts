@@ -56,7 +56,19 @@ export async function POST(request: Request, { params }: Props) {
         { status: 403 },
       );
     }
-    dismissAllergyRecordMigration(recordId, target.kind, actor);
+    try {
+      dismissAllergyRecordMigration(recordId, target.kind, actor, {
+        guestId: id,
+      });
+    } catch (e) {
+      if (e instanceof Error && e.message === "guest_mismatch") {
+        return Response.json({ error: "記録が見つかりません" }, { status: 403 });
+      }
+      if (e instanceof Error && e.message === "not_found") {
+        return Response.json({ error: "記録が見つかりません" }, { status: 404 });
+      }
+      throw e;
+    }
     return Response.json({ ok: true });
   }
   if (action === "confirm_none") {

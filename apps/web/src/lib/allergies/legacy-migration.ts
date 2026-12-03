@@ -8,7 +8,7 @@ const PREFERENCE_BLOCK =
   /（本人の好み）|\(本人の好み\)|アレルギーではない/u;
 
 const ALLERGY_MIGRATION_TRIGGERS =
-  /アレルギー|ＮＧ|NG|不可|ダメ|だめ|食べられない/u;
+  /アレルギー|ＮＧ|NG|不可|ダメ|だめ|食べられない|命に関わ|重度/u;
 
 const SYMPTOM_WORDS =
   /かゆみ?|痒み?|腹れ|腫れ|唇が|下痢|気持ち悪|吐き気|息苦し|じんましん|蕁麻疹|蕁麻/u;

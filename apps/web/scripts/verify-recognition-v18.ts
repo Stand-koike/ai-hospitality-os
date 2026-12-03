@@ -43,6 +43,7 @@ import {
 import { needsAllergyCheckAtArrival } from "../src/lib/allergies/status";
 import { generateCitedSuggestions } from "../src/lib/ai/cited-suggestions";
 import { momentNeedsAllergyMigration } from "../src/lib/allergies/legacy-migration";
+import { eq } from "drizzle-orm";
 
 function assert(cond: boolean, msg: string) {
   if (!cond) throw new Error(msg);
@@ -102,6 +103,7 @@ export async function runRound18Verify() {
     subjectWho: "本人",
     recordedBy: "テスト",
     source: "profile",
+    linkedReservationId: unlinkResId,
   });
   unlinkReservationFromGuest(unlinkResId, "支配人");
   const allergiesAfter = listGuestAllergies(pilot.repeatGuestId, {
@@ -492,4 +494,256 @@ export async function runRound18Verify() {
   assert(isStaffAdmin("店長 佐藤"), "r18-V admin name with space");
   assert(!isStaffAdmin("店長"), "r18-V space not split");
   process.env.STAFF_ADMIN_NAMES = prevAdm;
+
+  const { legacyTextFullyCoveredByStructured } = await import(
+    "../src/lib/allergies/legacy-requirements"
+  );
+  const wGuest = createGuest({ displayName: "LegacyW" });
+  addGuestAllergy({
+    guestId: wGuest.id,
+    allergenCode: "ebi",
+    severity: "symptoms",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  assert(
+    !legacyTextFullyCoveredByStructured(
+      listGuestAllergies(wGuest.id),
+      "子どもは卵アレルギー、本人はえびアレルギー",
+      null,
+    ),
+    "r18-W child egg partial not covered",
+  );
+  const nutGuest = createGuest({ displayName: "NutW" });
+  addGuestAllergy({
+    guestId: nutGuest.id,
+    allergenCode: "kurumi",
+    severity: "unknown",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  assert(
+    !legacyTextFullyCoveredByStructured(
+      listGuestAllergies(nutGuest.id),
+      "落花生アレルギー",
+      "本人",
+    ),
+    "r18-W kurumi not peanut",
+  );
+  const foodPending = createGuest({ displayName: "FoodPend" });
+  createGuestMoment({
+    guestId: foodPending.id,
+    categoryId: "food_drink",
+    summary: "卵アレルギー（代表者）",
+    createdBy: "テスト",
+  });
+  assert(
+    listPendingAllergyMomentMigrations(foodPending.id).length === 1,
+    "r18-W food_drink pending",
+  );
+
+  const xGuest = createGuest({ displayName: "UnlinkX" });
+  const xMom = createGuestMoment({
+    guestId: xGuest.id,
+    categoryId: "food_drink",
+    summary: "そばアレルギー（重度・接触注意）",
+    createdBy: "テスト",
+  });
+  const { setMomentUnlinkReview, listMomentsForGuest } = await import(
+    "../src/lib/repositories/moments"
+  );
+  setMomentUnlinkReview(xMom.id, true);
+  const xMomUnlink = listMomentsForGuest(xGuest.id).find((m) => m.id === xMom.id)!;
+  const { discardRequiresAdmin, unlinkReviewLineForMoment } = await import(
+    "../src/lib/moments/safety"
+  );
+  assert(discardRequiresAdmin(xMom), "r18-X unlink discard admin");
+  assert(
+    unlinkReviewLineForMoment(xMomUnlink) !== null,
+    "r18-X unlink prep line",
+  );
+
+  const { duplicatePeerSafetyContentLine } = await import(
+    "../src/lib/resolution/duplicate-guest-hints"
+  );
+  const yPeer = createGuest({
+    displayName: "山田 太郎",
+    contactEmail: "real1@inn.local",
+    contactPhone: "090-1234-5678",
+  });
+  addGuestAllergy({
+    guestId: yPeer.id,
+    allergenCode: "tamago",
+    severity: "life",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  const ySelf = createGuest({
+    displayName: "山田 太郎",
+    contactEmail: "real1@inn.local",
+    contactPhone: "090-1234-5678",
+  });
+  assert(
+    duplicatePeerSafetyContentLine(ySelf.id) !== null,
+    "r18-Y content both real contacts",
+  );
+  const yEmailOnly = createGuest({
+    displayName: "山田 太郎",
+    contactEmail: "real1@inn.local",
+    contactPhone: "090-0000-0000",
+  });
+  assert(
+    duplicatePeerSafetyContentLine(yEmailOnly.id) === null,
+    "r18-Y no content email-only",
+  );
+  const { scoreRepeatMatchCandidates } = await import(
+    "../src/lib/recognition/match-score"
+  );
+  const extDmy = `REC-R18-DMY-${Date.now()}`;
+  importCanonicalRows(
+    [
+      {
+        external_reservation_id: extDmy,
+        guest_name: "山田 太郎",
+        check_in: today,
+        check_out: addDays(today, 1),
+        email: "nomail@hotel.example",
+        phone: "090-0000-0000",
+        guest_count: "1",
+        room: "501",
+        source: "直接",
+        booked_at: "",
+        notes: "",
+      },
+    ],
+    "manual",
+  );
+  const resDmy = getReservationByExternalId(extDmy)!;
+  assert(scoreRepeatMatchCandidates(resDmy, 3).length === 0, "r18-Y dummy score zero");
+
+  const { validateAllergyCreateBody, AllergyValidationError } = await import(
+    "../src/lib/allergies/validate-allergy-input"
+  );
+  try {
+    validateAllergyCreateBody({ allergenCode: "not_real", severity: "life" });
+    assert(false, "r18-Z bad code");
+  } catch (e) {
+    assert(e instanceof AllergyValidationError, "r18-Z bad code throws");
+  }
+  addGuestAllergy({
+    guestId: wGuest.id,
+    allergenCode: "soba",
+    severity: "unknown",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  let dup = false;
+  try {
+    addGuestAllergy({
+      guestId: wGuest.id,
+      allergenCode: "soba",
+      severity: "life",
+      subjectWho: "本人",
+      recordedBy: "テスト",
+      source: "profile",
+    });
+  } catch (e) {
+    dup = e instanceof Error && e.message === "duplicate_allergy";
+  }
+  assert(dup, "r18-Z duplicate allergy");
+
+  const aaOther = createGuest({ displayName: "AaOther" });
+  const aaMoment = createGuestMoment({
+    guestId: aaOther.id,
+    categoryId: "health_allergy",
+    summary: "えびアレルギー",
+    createdBy: "テスト",
+  });
+  let crossDismiss = false;
+  try {
+    dismissAllergyMomentMigration(aaMoment.id, "支配人", {
+      guestId: wGuest.id,
+    });
+  } catch (e) {
+    crossDismiss = e instanceof Error && e.message === "guest_mismatch";
+  }
+  assert(crossDismiss, "r18-AA cross-guest dismiss");
+
+  const restoreRow = addGuestAllergy({
+    guestId: wGuest.id,
+    allergenCode: "kani",
+    severity: "unknown",
+    subjectWho: "不明",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  const { getDb } = await import("../src/db/client");
+  const { guestAllergyAudit } = await import("../src/db/schema");
+  const auditBefore = getDb()
+    .select()
+    .from(guestAllergyAudit)
+    .where(eq(guestAllergyAudit.guestId, wGuest.id))
+    .all().length;
+  const { restoreGuestAllergy } = await import(
+    "../src/lib/repositories/guest-allergies"
+  );
+  restoreGuestAllergy(restoreRow.id, "テスト", { guestId: wGuest.id });
+  const auditAfter = getDb()
+    .select()
+    .from(guestAllergyAudit)
+    .where(eq(guestAllergyAudit.guestId, wGuest.id))
+    .all().length;
+  assert(auditAfter === auditBefore, "r18-AA restore active no extra audit");
+  const linesUnknown = buildConsolidatedSafetyLines(wGuest.id);
+  assert(linesUnknown.some((l) => l.includes("不明")), "r18-Z subject 不明 display");
+
+  const { softDeleteGuestDietary } = await import(
+    "../src/lib/repositories/guest-dietary"
+  );
+  const dRow = addGuestDietaryRestriction({
+    guestId: wGuest.id,
+    restrictionCode: "pork_ng",
+    subjectWho: "本人",
+    recordedBy: "テスト",
+    source: "profile",
+  });
+  softDeleteGuestDietary(dRow.id, "テスト", { guestId: wGuest.id });
+  const { guestDietaryAudit } = await import("../src/db/schema");
+  assert(
+    getDb().select().from(guestDietaryAudit).all().some((a) => a.action === "remove"),
+    "r18-AB dietary delete audit",
+  );
+
+  assert(Boolean(allergyRegistrationHint("えびNG")), "r18-AC note ebi hint");
+  const resNote = getReservationByExternalId(ext)!;
+  const notePrep = draftPrepRules(pilot.repeatGuestId, resNote.id, resNote);
+  const resWithNote = { ...resNote, notes: "えびNG（当日）" };
+  const notePrep2 = draftPrepRules(pilot.repeatGuestId, resNote.id, resWithNote);
+  assert(
+    notePrep2.some((p) => p.label.includes("要確認（記録の文章）")),
+    "r18-AC res note migration prep",
+  );
+  void notePrep;
+
+  const { validateCanonicalFields } = await import(
+    "../src/lib/import/validate"
+  );
+  const badName = validateCanonicalFields({
+    external_reservation_id: "X",
+    guest_name: "ヿ",
+    check_in: today,
+    check_out: addDays(today, 1),
+    email: "",
+    phone: "",
+    guest_count: "1",
+    room: "1",
+    source: "直接",
+    booked_at: "",
+    notes: "",
+  });
+  assert(!badName.ok, "r18-AC yo name 400");
 }

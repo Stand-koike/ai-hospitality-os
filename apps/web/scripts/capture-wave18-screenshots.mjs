@@ -26,13 +26,21 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ ...devices["iPhone 12"] });
 
 async function login() {
-  await page.goto(`${base}/login`, { waitUntil: "domcontentloaded", timeout: 90000 });
-  const pin = page.locator('input[type="password"], input[name="pin"]');
-  if (await pin.count()) {
-    await pin.fill("847291");
-    await page.getByRole("button", { name: /ログイン/ }).click();
+  await page.goto(`${base}/login`, { waitUntil: "networkidle", timeout: 90000 });
+  const pinInput = page.locator('input[type="password"]');
+  await pinInput.click();
+  await pinInput.pressSequentially("847291", { delay: 40 });
+  await page.getByPlaceholder(/田中/).fill("支配人");
+  for (let i = 0; i < 50; i++) {
+    const disabled = await page
+      .getByRole("button", { name: /ログイン/ })
+      .getAttribute("disabled");
+    if (disabled === null) break;
+    await page.waitForTimeout(100);
   }
-  await page.waitForTimeout(800);
+  await page.getByRole("button", { name: /ログイン/ }).click();
+  await page.waitForURL((url) => !url.pathname.includes("/login"), { timeout: 30000 });
+  await page.waitForTimeout(400);
 }
 
 await login();
@@ -72,6 +80,15 @@ await page.locator("#guest-allergies").screenshot({
 await page.goto(`${base}${paths.brief}`, { waitUntil: "domcontentloaded", timeout: 90000 });
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${outDir}/wave18-brief-migration-badge.png`, fullPage: false });
+
+await page.goto(`${base}${paths.maedaPrep}`, {
+  waitUntil: "domcontentloaded",
+  timeout: 90000,
+});
+await page.waitForSelector("#repeat-prep", { timeout: 60000 });
+await page.locator("#repeat-prep").screenshot({
+  path: `${outDir}/wave18-maeda-prep-restriction.png`,
+});
 
 console.log("saved wave18 screenshots");
 await browser.close();

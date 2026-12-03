@@ -74,6 +74,12 @@ export function scoreRepeatMatchCandidates(
   reservation: Reservation,
   limit = 5,
 ): RepeatMatchCandidate[] {
+  if (
+    isPlaceholderEmail(reservation.contactEmail) &&
+    isPlaceholderPhone(reservation.contactPhone)
+  ) {
+    return [];
+  }
   const resEmail = normalizeEmail(reservation.contactEmail);
   const resPhone = normalizePhone(reservation.contactPhone);
 

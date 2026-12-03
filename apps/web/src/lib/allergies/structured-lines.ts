@@ -8,7 +8,9 @@ import { normalizePrepDedupeKey } from "@/lib/profiling/prep-label-rank";
 
 function whoSuffix(subjectWho: string | null | undefined): string {
   const w = subjectWho?.trim();
-  if (!w || w === "代表者" || w === "不明") return "本人";
+  if (!w) return "本人";
+  if (w === "代表者") return "本人";
+  if (w === "不明") return "不明";
   return w;
 }
 
@@ -30,13 +32,30 @@ export function structuredLinesFromAllergy(
 ): StructuredSafetyLine[] {
   if (row.deletedAt) return [];
   const who = whoSuffix(row.subjectWho);
+  const unlinkPrefix = opts?.unlinkPrefix ?? row.unlinkReview === 1;
   const code = row.allergenCode ?? "other";
+  if (code === "other") {
+    const ot = row.otherText?.trim();
+    const label = ot ? `その他（要確認）：${ot.slice(0, 40)}` : "その他（要確認）";
+    const core = lineCore(label, row.severity, who);
+    const safety = unlinkPrefix
+      ? `要確認（紐付け解除後）${core}`
+      : `${core}`;
+    return [
+      {
+        allergyId: row.id,
+        dedupeKey: normalizePrepDedupeKey(`struct:${label}:${who}:${row.severity}`),
+        headerLine: safety,
+        prepLabel: `${safety} — 厨房・客室に必ず伝える`,
+        unlinkReview: unlinkPrefix,
+      },
+    ];
+  }
   const expansions = expandAllergenCodes(code);
   const lines: StructuredSafetyLine[] = [];
-  const unlinkPrefix = opts?.unlinkPrefix ?? row.unlinkReview === 1;
 
-  for (const part of expansions.length ? expansions : [{ code: "other" as const, label: allergenLabel("other", row.otherText) }]) {
-    const label = code === "other" ? allergenLabel("other", row.otherText) : part.label;
+  for (const part of expansions) {
+    const label = part.label;
     const core = lineCore(label, row.severity, who);
     const safety = unlinkPrefix
       ? `要確認（紐付け解除後）【安全】${core}`

@@ -4,7 +4,7 @@ const DUMMY_LOCAL_PART =
   /^(none|noemail|nomail|no-mail|test|xxx|dummy|placeholder|null)$/i;
 
 const DUMMY_EMAIL_DOMAINS =
-  /^(xxx\.com|example\.(com|invalid|test)|test\.com|invalid|localhost)$/i;
+  /^(xxx\.com|example\.(com|invalid|test)|hotel\.example|test\.com|invalid|localhost)$/i;
 
 function digitsOnly(phone: string): string {
   return phone.replace(/\D/g, "");

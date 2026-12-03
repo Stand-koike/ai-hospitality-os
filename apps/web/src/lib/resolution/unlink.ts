@@ -163,9 +163,10 @@ export function unlinkReservationFromGuest(
       .all();
     for (const a of allergies) {
       if (a.deletedAt) continue;
+      const tiedToRes = a.linkedReservationId === reservationId;
       const inWindow =
         linkedSince && a.recordedAt >= linkedSince && a.recordedAt <= unlinkedAt;
-      if (inWindow) {
+      if (tiedToRes || inWindow) {
         db.update(guestAllergies)
           .set({ unlinkReview: 1 })
           .where(eq(guestAllergies.id, a.id))

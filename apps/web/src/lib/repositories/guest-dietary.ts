@@ -1,13 +1,37 @@
-import { eq, isNull } from "drizzle-orm";
-import { guestDietaryRestrictions, type DietarySource } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { guestDietaryAudit, guestDietaryRestrictions, type DietarySource } from "@/db/schema";
 import { getDb } from "@/db/client";
 import { newId } from "@/lib/ids";
 import { nowIso } from "@/lib/time";
 import { listReservations } from "@/lib/repositories/reservations";
 import { syncPrepChecklistRows } from "@/lib/repositories/prep-checklist";
 import type { DietaryCode } from "@/lib/dietary/catalog";
+import { listDietaryDefs } from "@/lib/dietary/catalog";
 
 export type GuestDietaryRow = typeof guestDietaryRestrictions.$inferSelect;
+
+const ALLOWED_DIETARY = new Set(listDietaryDefs().map((d) => d.code));
+
+function dietaryAudit(
+  guestId: string,
+  action: string,
+  actor: string,
+  restrictionId?: string | null,
+  detail?: Record<string, unknown>,
+) {
+  getDb()
+    .insert(guestDietaryAudit)
+    .values({
+      id: newId(),
+      guestId,
+      restrictionId: restrictionId ?? null,
+      action,
+      actor,
+      at: nowIso(),
+      detailJson: detail ? JSON.stringify(detail) : null,
+    })
+    .run();
+}
 
 function syncPrepForGuest(guestId: string) {
   for (const r of listReservations().filter(
@@ -37,6 +61,9 @@ export function addGuestDietaryRestriction(input: {
   recordedBy: string;
   source: DietarySource;
 }): GuestDietaryRow {
+  if (!ALLOWED_DIETARY.has(input.restrictionCode)) {
+    throw new Error("invalid_restriction");
+  }
   const existing = listGuestDietaryRestrictions(input.guestId).find(
     (r) =>
       r.restrictionCode === input.restrictionCode &&
@@ -55,20 +82,32 @@ export function addGuestDietaryRestriction(input: {
     deletedAt: null,
   };
   getDb().insert(guestDietaryRestrictions).values(row).run();
+  dietaryAudit(input.guestId, "add", input.recordedBy, row.id, {
+    code: row.restrictionCode,
+  });
   syncPrepForGuest(input.guestId);
   return row;
 }
 
-export function softDeleteGuestDietary(id: string) {
-  getDb()
-    .update(guestDietaryRestrictions)
-    .set({ deletedAt: nowIso() })
-    .where(eq(guestDietaryRestrictions.id, id))
-    .run();
+export function softDeleteGuestDietary(
+  id: string,
+  actor: string,
+  opts?: { guestId?: string },
+) {
   const row = getDb()
     .select()
     .from(guestDietaryRestrictions)
     .where(eq(guestDietaryRestrictions.id, id))
     .get();
-  if (row) syncPrepForGuest(row.guestId);
+  if (!row || row.deletedAt) throw new Error("not_found");
+  if (opts?.guestId && row.guestId !== opts.guestId) {
+    throw new Error("guest_mismatch");
+  }
+  getDb()
+    .update(guestDietaryRestrictions)
+    .set({ deletedAt: nowIso() })
+    .where(eq(guestDietaryRestrictions.id, id))
+    .run();
+  dietaryAudit(row.guestId, "remove", actor, id);
+  syncPrepForGuest(row.guestId);
 }

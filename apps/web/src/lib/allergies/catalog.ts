@@ -125,7 +125,8 @@ const GUESS_PATTERNS: { re: RegExp; code: AllergenCode }[] = [
   { re: /卵|たまご|egg/i, code: "tamago" },
   { re: /乳|牛乳|ヨーグルト|yogurt|milk/i, code: "nyuu" },
   { re: /小麦|こむぎ|wheat/i, code: "komugi" },
-  { re: /くるみ|胡桃|peanut|ナッツ|落花生/i, code: "kurumi" },
+  { re: /落花生|ピーナッツ|peanut/i, code: "rakkasei" },
+  { re: /くるみ|胡桃/i, code: "kurumi" },
   { re: /牡蠣|かき(?!\w)/i, code: "kaki" },
   { re: /帆立|ほたて/i, code: "hotate" },
   { re: /貝|かい/i, code: "kai" },
@@ -168,15 +169,17 @@ export function freeTextMaySuggestAllergyCheck(text: string): boolean {
 export function allergenCodesImpliedByText(text: string): Set<AllergenCode> {
   const out = new Set<AllergenCode>();
   const t = text.trim();
-  if (/甲殻類|shellfish/i.test(t) || guessAllergenFromFreeText(t) === "koukaku") {
+  if (/甲殻類|shellfish/i.test(t)) {
     out.add("ebi");
     out.add("kani");
     return out;
   }
-  const g = guessAllergenFromFreeText(t);
-  if (!g) return out;
-  for (const e of expandAllergenCodes(g)) {
-    out.add(e.code);
+  for (const { re, code } of GUESS_PATTERNS) {
+    if (re.test(t)) {
+      for (const e of expandAllergenCodes(code)) {
+        out.add(e.code);
+      }
+    }
   }
   return out;
 }

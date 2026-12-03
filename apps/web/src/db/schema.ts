@@ -326,10 +326,25 @@ export const guestAllergies = sqliteTable(
     recordedAt: text("recorded_at").notNull(),
     source: text("source").notNull().$type<AllergySource>(),
     sourceMomentId: text("source_moment_id"),
+    linkedReservationId: text("linked_reservation_id"),
     unlinkReview: integer("unlink_review").notNull().default(0),
     deletedAt: text("deleted_at"),
   },
   (t) => [index("guest_allergies_guest_idx").on(t.guestId)],
+);
+
+export const guestDietaryAudit = sqliteTable(
+  "guest_dietary_audit",
+  {
+    id: text("id").primaryKey(),
+    guestId: text("guest_id").notNull(),
+    restrictionId: text("restriction_id"),
+    action: text("action").notNull(),
+    actor: text("actor").notNull(),
+    at: text("at").notNull(),
+    detailJson: text("detail_json"),
+  },
+  (t) => [index("guest_dietary_audit_guest_idx").on(t.guestId)],
 );
 
 export const guestAllergyNone = sqliteTable("guest_allergy_none", {

@@ -8,8 +8,10 @@ import {
   listGuestAllergies,
   setConfirmedNoAllergies,
 } from "@/lib/repositories/guest-allergies";
-import type { AllergySeverity, AllergySource } from "@/db/schema";
-import type { AllergenCode } from "@/lib/allergies/catalog";
+import {
+  AllergyValidationError,
+  validateAllergyCreateBody,
+} from "@/lib/allergies/validate-allergy-input";
 
 export const dynamic = "force-dynamic";
 
@@ -45,41 +47,45 @@ export async function POST(request: Request, { params }: Props) {
   const actor = staffLabelFromSession(auth.session);
 
   if (o.noneConfirmed === true) {
-    setConfirmedNoAllergies(id, actor);
-    return Response.json({ ok: true });
+    try {
+      setConfirmedNoAllergies(id, actor);
+      return Response.json({ ok: true });
+    } catch (e) {
+      if (e instanceof Error && e.message === "allergy_entries_exist") {
+        return Response.json(
+          { error: "アレルギー記録があるため「なし」は登録できません" },
+          { status: 409 },
+        );
+      }
+      throw e;
+    }
   }
   if (o.action === "clear_none" || o.noneConfirmed === false) {
     clearConfirmedNoAllergies(id, actor);
     return Response.json({ ok: true });
   }
 
-  const allergenCode =
-    typeof o.allergenCode === "string" ? (o.allergenCode as AllergenCode) : null;
-  const otherText = typeof o.otherText === "string" ? o.otherText.trim() : null;
-  const severity = (typeof o.severity === "string"
-    ? o.severity
-    : "unknown") as AllergySeverity;
-  const subjectWho =
-    typeof o.subjectWho === "string" ? o.subjectWho.trim() : "本人";
-  const source = (typeof o.source === "string"
-    ? o.source
-    : "profile") as AllergySource;
-  const sourceMomentId =
-    typeof o.sourceMomentId === "string" ? o.sourceMomentId : null;
-
   try {
+    const validated = validateAllergyCreateBody(o);
     const row = addGuestAllergy({
       guestId: id,
-      allergenCode,
-      otherText,
-      severity,
-      subjectWho,
+      allergenCode: validated.allergenCode === "other" ? "other" : validated.allergenCode,
+      otherText: validated.otherText,
+      severity: validated.severity,
+      subjectWho: validated.subjectWho,
       recordedBy: actor,
-      source,
-      sourceMomentId,
+      source: validated.source,
+      sourceMomentId: validated.sourceMomentId,
+      linkedReservationId: validated.linkedReservationId,
     });
     return Response.json({ allergy: row }, { status: 201 });
   } catch (e) {
+    if (e instanceof AllergyValidationError) {
+      return Response.json({ error: e.message }, { status: e.status });
+    }
+    if (e instanceof Error && e.message === "duplicate_allergy") {
+      return Response.json({ error: "同じ内容が既に登録されています" }, { status: 409 });
+    }
     const msg = e instanceof Error ? e.message : "保存に失敗しました";
     return Response.json({ error: msg }, { status: 400 });
   }

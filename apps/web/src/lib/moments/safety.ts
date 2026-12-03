@@ -1,6 +1,7 @@
 import type { guestMoments } from "@/db/schema";
 import { normalizeSafetyText } from "./safety-text";
 import { allergyRegistrationHint } from "@/lib/allergies/registration-hint";
+import { freeTextNeedsAllergyMigration } from "@/lib/allergies/legacy-migration";
 
 type Moment = typeof guestMoments.$inferSelect;
 
@@ -725,6 +726,7 @@ export function discardRequiresAdmin(
   if (wouldBeSafetyMoment(pseudo)) return true;
   if (allergySuspectLine(pseudo)) return true;
   if (safetyLineForFreeMemo(input.summary.trim())) return true;
+  if (freeTextNeedsAllergyMigration(input.summary)) return true;
   return false;
 }
 

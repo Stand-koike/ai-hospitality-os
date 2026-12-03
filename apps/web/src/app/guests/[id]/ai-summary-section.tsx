@@ -58,7 +58,7 @@ export async function AiSummarySection({ guestId }: Props) {
       </ul>
       {legacy.thinFacts ? null : (
         <details className="mt-4 text-xs text-zinc-500">
-          <summary className="cursor-pointer">従来の要約スタブ（参考）</summary>
+          <summary className="cursor-pointer">従来の短文要約（参考）</summary>
           <p className="mt-2 whitespace-pre-wrap">{legacy.text}</p>
         </details>
       )}

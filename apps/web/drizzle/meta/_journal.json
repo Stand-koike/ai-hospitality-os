@@ -120,6 +120,20 @@
       "when": 1796186000000,
       "tag": "0016_allergy_timeline_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796187000000,
+      "tag": "0017_guest_allergy_linked_reservation",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796188000000,
+      "tag": "0018_guest_dietary_audit",
+      "breakpoints": true
     }
   ]
 }

@@ -359,6 +359,7 @@ export default async function GuestDetailPage({ params, searchParams }: Props) {
         sourceMomentId={migrationMomentId}
         viewerIsAdmin={viewerIsAdmin}
         partyMemberNames={partyMemberNames}
+        linkedReservationId={current?.id ?? null}
       />
 
       <GuestDietarySection

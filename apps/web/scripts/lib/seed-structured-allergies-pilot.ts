@@ -48,7 +48,7 @@ export function seedLegacyAllergyTextDemo(guestId: string) {
   createGuestMoment({
     guestId,
     categoryId: "health_allergy",
-    summary: "海老は少し気になる（移し替え待ちデモ）",
+    summary: "海老は少し気になる（デモ・好みメモ）",
     createdBy: "キッチン",
     subjectWho: "本人",
   });

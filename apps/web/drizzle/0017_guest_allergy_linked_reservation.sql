@@ -1,0 +1,1 @@
+ALTER TABLE guest_allergies ADD COLUMN linked_reservation_id TEXT;

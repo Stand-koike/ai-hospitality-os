@@ -25,6 +25,7 @@ type Props = {
   sourceMomentId?: string | null;
   viewerIsAdmin?: boolean;
   partyMemberNames?: string[];
+  linkedReservationId?: string | null;
 };
 
 export function GuestAllergySection({
@@ -36,6 +37,7 @@ export function GuestAllergySection({
   sourceMomentId,
   viewerIsAdmin = false,
   partyMemberNames = [],
+  linkedReservationId = null,
 }: Props) {
   const [allergies, setAllergies] = useState(initialAllergies);
   const [noneConfirmed, setNoneConfirmed] = useState(initialNone);
@@ -139,6 +141,7 @@ export function GuestAllergySection({
             subjectWho,
             source: sourceMomentId ? "migration" : "profile",
             sourceMomentId: sourceMomentId ?? undefined,
+            linkedReservationId: linkedReservationId ?? undefined,
           }),
         });
         if (!res.ok) {

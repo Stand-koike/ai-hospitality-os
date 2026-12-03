@@ -32,7 +32,10 @@ import {
   listPendingAllergyMigrations,
   migratedAllergyMomentIds,
 } from "@/lib/repositories/guest-allergies";
-import { timelineBodyNeedsAllergyMigration } from "@/lib/allergies/legacy-migration";
+import {
+  freeTextNeedsAllergyMigration,
+  timelineBodyNeedsAllergyMigration,
+} from "@/lib/allergies/legacy-migration";
 import {
   duplicatePeerSafetyConfirmMeta,
   duplicatePeerSafetyContentLine,
@@ -186,7 +189,7 @@ export function draftPrepRules(
     items.push({
       label: buildDietaryPrepLabel(d.restrictionCode as DietaryCode, d.subjectWho),
       sourceMomentId: d.id,
-      sourceExcerpt: "構造化・食事の制限",
+      sourceExcerpt: "食事の制限（チェック欄）",
       sortOrder: order++,
       tier: "memo",
     });
@@ -213,6 +216,16 @@ export function draftPrepRules(
         sourceExcerpt: `予約メモ · ${line}`,
         sortOrder: order++,
         tier: "memo",
+      });
+      continue;
+    }
+    if (freeTextNeedsAllergyMigration(line)) {
+      items.push({
+        label: `${migrationPrepLabel(line)} — 厨房・客室に必ず伝える`,
+        sourceMomentId: `reservation-note-${order}`,
+        sourceExcerpt: `予約メモ · ${line}`,
+        sortOrder: order++,
+        tier: "safety",
       });
       continue;
     }

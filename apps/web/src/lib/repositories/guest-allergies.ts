@@ -119,7 +119,19 @@ export type AddAllergyInput = {
   recordedBy: string;
   source: AllergySource;
   sourceMomentId?: string | null;
+  linkedReservationId?: string | null;
 };
+
+function allergyDuplicateKey(
+  allergenCode: string | null,
+  otherText: string | null,
+  subjectWho: string | null,
+): string {
+  const who = subjectWho?.trim() || "本人";
+  const code = allergenCode ?? "other";
+  const other = code === "other" ? (otherText?.trim().toLowerCase() ?? "") : "";
+  return `${code}\0${who}\0${other}`;
+}
 
 export function addGuestAllergy(input: AddAllergyInput): GuestAllergyRow {
   if (hasConfirmedNoAllergies(input.guestId)) {
@@ -127,17 +139,29 @@ export function addGuestAllergy(input: AddAllergyInput): GuestAllergyRow {
   }
   const code = input.allergenCode ?? (input.otherText ? "other" : null);
   if (!code && !input.otherText?.trim()) throw new Error("invalid_allergen");
+  const who = input.subjectWho?.trim() || "本人";
+  const dupKey = allergyDuplicateKey(
+    code,
+    input.otherText?.trim() || null,
+    who,
+  );
+  const existing = listGuestAllergies(input.guestId).find(
+    (r) =>
+      allergyDuplicateKey(r.allergenCode, r.otherText, r.subjectWho) === dupKey,
+  );
+  if (existing) throw new Error("duplicate_allergy");
   const row: GuestAllergyRow = {
     id: newId(),
     guestId: input.guestId,
     allergenCode: code === "other" ? "other" : code,
     otherText: input.otherText?.trim() || null,
     severity: input.severity,
-    subjectWho: input.subjectWho?.trim() || null,
+    subjectWho: who,
     recordedBy: input.recordedBy,
     recordedAt: nowIso(),
     source: input.source,
     sourceMomentId: input.sourceMomentId ?? null,
+    linkedReservationId: input.linkedReservationId ?? null,
     unlinkReview: 0,
     deletedAt: null,
   };
@@ -156,6 +180,7 @@ export function addGuestAllergy(input: AddAllergyInput): GuestAllergyRow {
 export function softDeleteGuestAllergy(
   allergyId: string,
   actor: string,
+  opts?: { guestId?: string },
 ): void {
   const db = getDb();
   const row = db
@@ -164,6 +189,9 @@ export function softDeleteGuestAllergy(
     .where(eq(guestAllergies.id, allergyId))
     .get();
   if (!row || row.deletedAt) throw new Error("not_found");
+  if (opts?.guestId && row.guestId !== opts.guestId) {
+    throw new Error("guest_mismatch");
+  }
   if (!isStaffAdmin(actor)) {
     throw new Error("admin_required");
   }
@@ -176,7 +204,11 @@ export function softDeleteGuestAllergy(
   syncPrepForGuest(row.guestId);
 }
 
-export function restoreGuestAllergy(allergyId: string, actor: string) {
+export function restoreGuestAllergy(
+  allergyId: string,
+  actor: string,
+  opts?: { guestId?: string },
+) {
   const db = getDb();
   const row = db
     .select()
@@ -184,6 +216,20 @@ export function restoreGuestAllergy(allergyId: string, actor: string) {
     .where(eq(guestAllergies.id, allergyId))
     .get();
   if (!row) throw new Error("not_found");
+  if (opts?.guestId && row.guestId !== opts.guestId) {
+    throw new Error("guest_mismatch");
+  }
+  if (!row.deletedAt) return row;
+  if (hasConfirmedNoAllergies(row.guestId)) {
+    throw new Error("none_confirmed_conflict");
+  }
+  const dup = listGuestAllergies(row.guestId).find(
+    (r) =>
+      r.id !== row.id &&
+      allergyDuplicateKey(r.allergenCode, r.otherText, r.subjectWho) ===
+        allergyDuplicateKey(row.allergenCode, row.otherText, row.subjectWho),
+  );
+  if (dup) throw new Error("duplicate_allergy");
   db
     .update(guestAllergies)
     .set({ deletedAt: null })
@@ -191,6 +237,7 @@ export function restoreGuestAllergy(allergyId: string, actor: string) {
     .run();
   audit(row.guestId, "restore", actor, allergyId);
   syncPrepForGuest(row.guestId);
+  return row;
 }
 
 export function setAllergyUnlinkReview(allergyId: string, on: boolean) {
@@ -335,7 +382,11 @@ export function reopenAllergyRecordMigration(recordId: string, kind: "moment" | 
   else reopenAllergyMomentMigration(recordId);
 }
 
-export function dismissAllergyMomentMigration(momentId: string, actor: string) {
+export function dismissAllergyMomentMigration(
+  momentId: string,
+  actor: string,
+  opts?: { guestId?: string },
+) {
   const at = nowIso();
   const db = getDb();
   const moment = db
@@ -343,6 +394,10 @@ export function dismissAllergyMomentMigration(momentId: string, actor: string) {
     .from(guestMoments)
     .where(eq(guestMoments.id, momentId))
     .get();
+  if (!moment) throw new Error("not_found");
+  if (opts?.guestId && moment.guestId !== opts.guestId) {
+    throw new Error("guest_mismatch");
+  }
   db
     .insert(guestAllergyMomentMigration)
     .values({
@@ -368,6 +423,7 @@ export function dismissAllergyMomentMigration(momentId: string, actor: string) {
 export function dismissAllergyTimelineMigration(
   timelineEntryId: string,
   actor: string,
+  opts?: { guestId?: string },
 ) {
   const at = nowIso();
   const db = getDb();
@@ -376,6 +432,10 @@ export function dismissAllergyTimelineMigration(
     .from(timelineEntries)
     .where(eq(timelineEntries.id, timelineEntryId))
     .get();
+  if (!entry) throw new Error("not_found");
+  if (opts?.guestId && entry.guestId !== opts.guestId) {
+    throw new Error("guest_mismatch");
+  }
   db
     .insert(guestAllergyTimelineMigration)
     .values({
@@ -402,9 +462,11 @@ export function dismissAllergyRecordMigration(
   recordId: string,
   kind: "moment" | "timeline",
   actor: string,
+  opts?: { guestId?: string },
 ) {
-  if (kind === "timeline") dismissAllergyTimelineMigration(recordId, actor);
-  else dismissAllergyMomentMigration(recordId, actor);
+  if (kind === "timeline") {
+    dismissAllergyTimelineMigration(recordId, actor, opts);
+  } else dismissAllergyMomentMigration(recordId, actor, opts);
 }
 
 function markMomentMigrated(

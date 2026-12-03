@@ -160,12 +160,23 @@ export type PeerSafetyConfirmMeta = {
   sourceExcerpt: string;
 };
 
+function bothRealContactsMatch(
+  a: NonNullable<ReturnType<typeof getGuestById>>,
+  b: NonNullable<ReturnType<typeof getGuestById>>,
+): boolean {
+  const emA = usableNormalizedEmail(a.contactEmail);
+  const emB = usableNormalizedEmail(b.contactEmail);
+  const phA = usableNormalizedPhone(a.contactPhone);
+  const phB = usableNormalizedPhone(b.contactPhone);
+  return Boolean(emA && emB && emA === emB && phA && phB && phA === phB);
+}
+
 export function duplicatePeerSafetyContentLine(guestId: string): string | null {
   const { guest, dupes } = duplicatePeerGuests(guestId);
   if (!guest) return null;
   for (const peer of dupes) {
     if (guestsJudgedDifferentPeople(guestId, peer.id)) continue;
-    if (!guestsHaveMatchingContacts(guest, peer)) continue;
+    if (!bothRealContactsMatch(guest, peer)) continue;
     const lines = buildStructuredSafetyHeaderLines(listGuestAllergies(peer.id));
     if (!lines[0]) continue;
     const body = lines[0].replace(/^【安全】/u, "").trim();
