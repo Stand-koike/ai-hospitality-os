@@ -8,6 +8,10 @@ import {
   type AvoidItemCode,
 } from "@/lib/avoid/catalog";
 import type { GuestAvoidanceRow } from "@/lib/repositories/guest-avoid";
+import {
+  validateAvoidOtherText,
+  validateAvoidSubjectWho,
+} from "@/lib/avoid/validate-input";
 
 type Props = {
   guestId: string;
@@ -55,8 +59,16 @@ export function GuestAvoidSection({
       setError("食材を選ぶか「その他」を入力してください");
       return;
     }
-    if (wantsOther && !otherText.trim()) {
-      setError("その他の内容を入力してください");
+    if (wantsOther) {
+      const v = validateAvoidOtherText(otherText);
+      if (!v.ok) {
+        setError(v.message);
+        return;
+      }
+    }
+    const whoV = validateAvoidSubjectWho(subjectWho);
+    if (!whoV.ok) {
+      setError(whoV.message);
       return;
     }
     setBusy(true);

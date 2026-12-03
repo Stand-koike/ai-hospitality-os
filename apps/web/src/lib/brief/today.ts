@@ -1,12 +1,11 @@
 import type { reservations } from "@/db/schema";
-import { getGuestById, listGuests } from "@/lib/repositories/guests";
+import { getGuestById } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
 import { buildProfileGaps } from "@/lib/guests/profile-gaps";
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
 import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
-import { countUnlinkReviewItems } from "@/lib/guests/unlink-review-count";
 import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
@@ -38,28 +37,20 @@ export type BriefRow = {
   repeatPrepAvailable: boolean;
   primaryHref: string;
   safetyLines: string[];
-  unlinkReviewCount: number;
-  allergyMigrationPendingCount: number;
-  allergyUnconfirmed: boolean;
-};
-
-export type UnlinkReviewBriefGuest = {
-  guestId: string;
-  displayName: string;
-  count: number;
 };
 
 export type TodaysBrief = {
   date: string;
   unresolvedCount: number;
-  allergyMigrationPendingTotal: number;
   arrivals: BriefRow[];
   departures: BriefRow[];
   inHouseCount: number;
   pendingHandoffs: HandoffAlertRow[];
   recognitionMetrics: RecognitionBriefMetrics;
   pendingRepeatMatches: PendingRepeatMatchBriefRow[];
-  unlinkReviewGuests: UnlinkReviewBriefGuest[];
+  /** 食べられない・避けたいものが1件もない紐付け済みお客様 */
+  avoidUnconfirmedNames: string[];
+  avoidUnconfirmedLine: string | null;
 };
 
 function toBriefRow(r: Reservation): BriefRow {
@@ -95,12 +86,19 @@ function toBriefRow(r: Reservation): BriefRow {
     repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,
     safetyLines: guestId ? buildConsolidatedSafetyLines(guestId) : [],
-    unlinkReviewCount: guestId ? countUnlinkReviewItems(guestId) : 0,
-    allergyMigrationPendingCount: 0,
-    allergyUnconfirmed: guestId
-      ? listGuestAvoidances(guestId).some((a) => a.allergyConfirmed === 0)
-      : false,
   };
+}
+
+function linkedGuestIdsForDay(
+  all: Reservation[],
+  today: string,
+  inHouse: Reservation[],
+): string[] {
+  const ids = new Set<string>();
+  for (const r of [...all.filter((x) => x.checkInDate === today), ...all.filter((x) => x.checkOutDate === today), ...inHouse]) {
+    if (r.guestResolutionStatus === "linked" && r.guestId) ids.add(r.guestId);
+  }
+  return [...ids];
 }
 
 function sortByName(rows: BriefRow[]): BriefRow[] {
@@ -138,25 +136,27 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     inHouse.map((r) => r.guestId).filter(Boolean),
   ).size;
 
-  const unlinkReviewGuests = listGuests()
-    .map((g) => ({
-      guestId: g.id,
-      displayName: g.displayName,
-      count: countUnlinkReviewItems(g.id),
-    }))
-    .filter((g) => g.count > 0)
-    .sort((a, b) => a.displayName.localeCompare(b.displayName, "ja"));
+  const scopedGuestIds = linkedGuestIdsForDay(all, today, inHouse);
+  const avoidUnconfirmedNames = scopedGuestIds
+    .filter((gid) => listGuestAvoidances(gid).length === 0)
+    .map((gid) => getGuestById(gid)?.displayName ?? "（不明）")
+    .sort((a, b) => a.localeCompare(b, "ja"));
+
+  const avoidUnconfirmedLine =
+    avoidUnconfirmedNames.length > 0
+      ? `食べられない・避けたいもの未確認: ${avoidUnconfirmedNames.length}名（${avoidUnconfirmedNames.join("、")}）`
+      : null;
 
   return {
     date: today,
     unresolvedCount,
-    allergyMigrationPendingTotal: 0,
     arrivals,
     departures,
     inHouseCount: inHouseGroups,
     pendingHandoffs: buildHandoffAlerts(),
     recognitionMetrics: buildRecognitionBriefMetrics(today),
     pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),
-    unlinkReviewGuests,
+    avoidUnconfirmedNames,
+    avoidUnconfirmedLine,
   };
 }

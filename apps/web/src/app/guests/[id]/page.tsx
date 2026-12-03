@@ -173,10 +173,7 @@ export default async function GuestDetailPage({ params }: Props) {
             current?.id ?? null,
           )}
           safetyLines={profileDisplay.safetyLines}
-          unlinkReviewLines={profileDisplay.unlinkReviewLines}
-          hiddenMoments={profileDisplay.hiddenMoments}
           latestByCategory={latestByCategory}
-          viewerIsAdmin={viewerIsAdmin}
         />
       </section>
 
@@ -266,11 +263,6 @@ export default async function GuestDetailPage({ params }: Props) {
                     <span className="mr-2 rounded bg-violet-100 px-1 text-xs text-violet-900">
                       {e.categoryLabel}
                     </span>
-                    {e.unlinkReview ? (
-                      <span className="mr-1 text-xs font-medium text-amber-900">
-                        要確認（紐付け解除済みの予約で記録）
-                      </span>
-                    ) : null}
                     {e.summary}
                   </p>
                 ) : (

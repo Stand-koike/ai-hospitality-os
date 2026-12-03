@@ -9,6 +9,10 @@ import {
   isValidAvoidItemCode,
   type AvoidItemCode,
 } from "@/lib/avoid/catalog";
+import {
+  validateAvoidOtherText,
+  validateAvoidSubjectWho,
+} from "@/lib/avoid/validate-input";
 
 export type GuestAvoidanceRow = typeof guestFoodAvoidances.$inferSelect;
 
@@ -69,6 +73,12 @@ export function addGuestAvoidance(input: AddAvoidanceInput): GuestAvoidanceRow {
   let code = input.itemCode ?? null;
   const other = input.otherText?.trim() || null;
   if (!code && other) code = "other";
+  if (code === "other") {
+    const v = validateAvoidOtherText(other);
+    if (!v.ok) throw new Error(v.message);
+  }
+  const whoCheck = validateAvoidSubjectWho(input.subjectWho);
+  if (!whoCheck.ok) throw new Error(whoCheck.message);
   if (code === "other" && !other) throw new Error("invalid_avoid_item");
   if (code && code !== "other" && !isValidAvoidItemCode(code)) {
     throw new Error("invalid_avoid_item");
@@ -160,6 +170,18 @@ export function softDeleteGuestAvoidance(
 }
 
 /** Compact safety lines for brief / prep — confirmed first, one line per item. */
+/** 確認済みを先に、1行にまとめた表示（準備リスト先頭用） */
+export function buildCompactAvoidLine(guestId: string): string | null {
+  const lines = buildAvoidSafetyLines(guestId);
+  if (lines.length === 0) return null;
+  const plain = lines.map((l) =>
+    l
+      .replace(/^【安全・確認済】/, "確認済·")
+      .replace(/^【避けたい】/, ""),
+  );
+  return `食べられない・避けたいもの: ${plain.join(" / ")}`;
+}
+
 export function buildAvoidSafetyLines(guestId: string): string[] {
   const rows = listGuestAvoidances(guestId);
   const sorted = [...rows].sort(

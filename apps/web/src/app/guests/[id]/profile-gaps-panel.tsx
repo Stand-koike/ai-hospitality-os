@@ -1,9 +1,5 @@
 "use client";
 
-import { formatFacilityDateTime } from "@/lib/time/format-facility";
-import { formatUnlinkReviewLine } from "@/lib/guests/profile-display-format";
-import { HiddenMomentRestore } from "./hidden-moment-restore";
-import { UnlinkReviewActions } from "./unlink-review-actions";
 import { QuickCapture } from "./quick-capture";
 import { TimelineNoteForm } from "./timeline-note-form";
 import { MOMENT_CATEGORIES } from "@/lib/moments/categories";
@@ -14,25 +10,11 @@ type GapsPayload = {
   gaps: { categoryId: string; label: string }[];
 };
 
-type UnlinkReviewLine = {
-  id: string;
-  summary: string;
-  categoryLabel: string;
-  recordedAt: string;
-  createdBy: string | null;
-  timeline?: boolean;
-  adminDiscardOnly?: boolean;
-};
-
-type HiddenLine = UnlinkReviewLine;
-
 type Props = {
   guestId: string;
   gaps: GapsPayload;
   relatedReservationId: string | null;
   safetyLines: string[];
-  unlinkReviewLines: UnlinkReviewLine[];
-  hiddenMoments?: HiddenLine[];
   latestByCategory: {
     categoryId: string;
     label: string;
@@ -40,7 +22,6 @@ type Props = {
     createdBy?: string | null;
     recordedAt?: string;
   }[];
-  viewerIsAdmin?: boolean;
 };
 
 const ALL_CATEGORIES = MOMENT_CATEGORIES;
@@ -50,10 +31,7 @@ export function ProfileGapsPanel({
   gaps,
   relatedReservationId,
   safetyLines,
-  unlinkReviewLines,
-  hiddenMoments = [],
   latestByCategory,
-  viewerIsAdmin = false,
 }: Props) {
   const captureCategories = ALL_CATEGORIES.filter((c) => c.includeInGapNudges);
 
@@ -77,90 +55,27 @@ export function ProfileGapsPanel({
         </div>
       )}
 
-      {hiddenMoments.length > 0 && (
-        <div className="mt-3 space-y-1">
-          {hiddenMoments.map((m) => (
-            <HiddenMomentRestore
-              key={m.id}
-              guestId={guestId}
-              momentId={m.id}
-              summary={m.summary}
-            />
-          ))}
-        </div>
-      )}
-
-      {unlinkReviewLines.length > 0 && (
-        <ul className="mt-3 space-y-1 text-sm text-amber-950">
-          {unlinkReviewLines.map((m) => (
-            <li
-              key={m.id}
-              className="rounded border border-amber-200 bg-amber-50/80 px-2 py-1"
-            >
-              {formatUnlinkReviewLine(m)}
-              <UnlinkReviewActions
-                guestId={guestId}
-                recordId={m.id}
-                summary={m.summary}
-                kind={m.timeline ? "timeline" : "moment"}
-                adminDiscardOnly={m.adminDiscardOnly}
-                viewerIsAdmin={viewerIsAdmin}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-
       {!gaps.isNewGuest && nonCareLatest.length === 0 && (
         <p className="mt-2 text-sm text-violet-900">
-          リピートのお客様です。気づきをカテゴリ付きで残すと準備と AI 提案に使えます。
+          リピートのお客様です。気づきをカテゴリ付きで残すと準備と今日のまとめに使えます。
         </p>
       )}
       {gaps.isNewGuest && gaps.profileGapCount > 0 && (
         <p className="mt-2 text-sm text-violet-900">
-          まだ分かっていないこと（
-          <strong>{gaps.profileGapCount}</strong>）— 気づいたら短く残してください
+          初めてのお客様です（未記録のカテゴリ {gaps.profileGapCount}）
         </p>
       )}
-      {gaps.isNewGuest && gaps.profileGapCount === 0 && (
-        <p className="mt-2 text-sm text-emerald-800">
-          初回プロフィールの主要カテゴリは記録済みです
-        </p>
-      )}
-      {gaps.isNewGuest && gaps.gaps.length > 0 && (
-        <ul className="mt-2 list-inside list-disc text-sm text-violet-900">
-          {gaps.gaps.map((g) => (
-            <li key={g.categoryId}>{g.label}</li>
-          ))}
-        </ul>
-      )}
-      {nonCareLatest.length > 0 && (
-        <ul className="mt-3 space-y-1 text-sm text-zinc-800">
-          {nonCareLatest.map((m) => (
-            <li key={m.categoryId}>
-              <span className="text-xs text-zinc-500">{m.label}: </span>
-              {m.summary}
-              {m.recordedAt && (
-                <span className="ml-2 text-xs text-zinc-400">
-                  ({formatFacilityDateTime(m.recordedAt)}
-                  {m.createdBy ? ` · ${m.createdBy}` : ""})
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <QuickCapture
-        guestId={guestId}
-        relatedReservationId={relatedReservationId}
-        categories={captureCategories}
-        initialCategoryId={gaps.gaps[0]?.categoryId ?? null}
-      />
-      <div className="mt-4 border-t border-violet-200/60 pt-3">
-        <TimelineNoteForm
+
+      <div className="mt-4">
+        <QuickCapture
           guestId={guestId}
+          categories={captureCategories}
           relatedReservationId={relatedReservationId}
         />
+      </div>
+
+      <div className="mt-4">
+        <TimelineNoteForm guestId={guestId} />
       </div>
     </section>
   );

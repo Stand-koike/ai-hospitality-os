@@ -1,8 +1,9 @@
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { guests } from "@/db/schema";
 import { newId } from "@/lib/ids";
 import { nowIso } from "@/lib/time";
+import { DETACHED_GUEST_ID } from "@/lib/guests/detached-guest";
 
 export type NewGuestInput = {
   displayName: string;
@@ -32,13 +33,18 @@ export function createGuest(input: NewGuestInput) {
 }
 
 export function getGuestById(id: string) {
+  if (id === DETACHED_GUEST_ID) return undefined;
   const db = getDb();
   return db.select().from(guests).where(eq(guests.id, id)).get();
 }
 
 export function listGuests() {
   const db = getDb();
-  return db.select().from(guests).all();
+  return db
+    .select()
+    .from(guests)
+    .where(ne(guests.id, DETACHED_GUEST_ID))
+    .all();
 }
 
 export function updateGuest(

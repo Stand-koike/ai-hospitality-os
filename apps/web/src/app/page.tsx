@@ -15,15 +15,12 @@ type HomeProps = {
   searchParams: Promise<{
     notice?: string;
     guestId?: string;
-    review?: string;
   }>;
 };
 
 export default async function HomePage({ searchParams }: HomeProps) {
   const sp = await searchParams;
   const notice = sp.notice;
-  const reviewGuestId = sp.guestId;
-  const reviewCount = sp.review ? Number(sp.review) : 0;
   const brief = buildTodaysBrief();
   const session = await getSessionFromCookies();
   const staffName = staffLabelFromSession(session);
@@ -37,11 +34,6 @@ export default async function HomePage({ searchParams }: HomeProps) {
           今日のブリーフ
         </h1>
         <p className="mt-1 text-sm text-zinc-500">{brief.date}</p>
-        {brief.allergyMigrationPendingTotal > 0 && (
-          <p className="mt-1 text-sm text-orange-900">
-            移し替え待ち 合計 {brief.allergyMigrationPendingTotal} 件
-          </p>
-        )}
       </header>
 
       {notice === "unlinked" && (
@@ -49,19 +41,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
           className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
           role="status"
         >
-          紐付けを外しました。
-          {reviewCount > 0 && reviewGuestId ? (
-            <>
-              {" "}
-              要確認の記録が {reviewCount} 件あります。{" "}
-              <Link
-                className="font-medium text-emerald-950 underline"
-                href={`/guests/${reviewGuestId}`}
-              >
-                お客様ページで確認
-              </Link>
-            </>
-          ) : null}
+          紐付けを外しました。記録は予約に残っています。
         </p>
       )}
       <BriefSections brief={brief} unreadCount={unreadCount} />

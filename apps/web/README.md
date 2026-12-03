@@ -38,7 +38,16 @@ npm run verify:all
 
 ## 予約取り込み（ねっぱん）
 
-日次で **ねっぱん** からエクスポートした CSV を `/import` からアップロードします。いまは藍 ai 標準列（`templates/standard-reservation-import.csv`）に合わせて取り込みます。ねっぱん固有の列名マッピングは設定ファイル化を次フェーズとし、README 上で期待列を追記していきます。
+日次で **ねっぱん** からエクスポートした CSV を `/import` からアップロードします。
+
+| 環境変数 | 説明 |
+|----------|------|
+| `IMPORT_CSV_PROFILE` | `standard`（既定）または `neppan` |
+| `IMPORT_CSV_MAP_JSON` | 任意。canonical 列名 → 施設 CSV ヘッダー の JSON |
+
+**藍 ai 標準列（canonical）**: `external_reservation_id`, `guest_name`, `check_in`, `check_out`, `email`, `phone`, `guest_name_kana`, `guest_count`, `room`, `source`, `booked_at`, `notes`
+
+**ねっぱんプロファイル**（`IMPORT_CSV_PROFILE=neppan`）は上記の別名を自動推測します（例: `予約番号`→`external_reservation_id`, `宿泊者名`→`guest_name`, `チェックイン`→`check_in`）。足りない列は `IMPORT_CSV_MAP_JSON` で指定してください。
 
 ## ピロット運用メモ
 

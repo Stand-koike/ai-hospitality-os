@@ -33,7 +33,7 @@ function linkActiveSince(reservationId: string): string | null {
   return row?.decidedAt ?? null;
 }
 
-const DETACHED_GUEST_ID = "__detached__";
+import { DETACHED_GUEST_ID } from "@/lib/guests/detached-guest";
 
 function deleteOrphanGuestIfNeeded(guestId: string) {
   const linked = listReservations().filter(
@@ -69,7 +69,7 @@ function ensureDetachedGuest(db: ReturnType<typeof getDb>) {
   db.insert(guests)
     .values({
       id: DETACHED_GUEST_ID,
-      displayName: "（紐付け解除・未整理）",
+      displayName: "退避記録",
       createdAt: at,
       updatedAt: at,
     })

@@ -38,11 +38,6 @@ export default function GuestsPage() {
                 予約 {g.linkedReservationCount} · 完了滞在 {g.completedStayCount}
                 {g.contactEmail ? ` · ${g.contactEmail}` : ""}
                 {g.contactPhone ? ` · ${g.contactPhone}` : ""}
-                {g.unlinkReviewCount > 0 ? (
-                  <span className="ml-2 rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-950">
-                    要確認 {g.unlinkReviewCount}
-                  </span>
-                ) : null}
               </p>
             </li>
           ))}

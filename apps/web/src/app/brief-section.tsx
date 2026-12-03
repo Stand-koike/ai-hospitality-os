@@ -52,22 +52,6 @@ function BriefList({
                     リピート準備
                   </span>
                 )}
-                {row.unlinkReviewCount > 0 && row.guestId && (
-                  <Link
-                    href={`/guests/${row.guestId}`}
-                    className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-950"
-                  >
-                    解除後レビュー {row.unlinkReviewCount}
-                  </Link>
-                )}
-                {row.allergyUnconfirmed && row.guestId && (
-                  <Link
-                    href={`/guests/${row.guestId}#guest-avoid`}
-                    className="rounded bg-violet-200 px-1.5 py-0.5 text-xs font-medium text-violet-950"
-                  >
-                    食材・未確認あり
-                  </Link>
-                )}
               </div>
               <p className="mt-1 text-xs text-zinc-500">
                 {row.checkInDate} – {row.checkOutDate}
@@ -117,26 +101,9 @@ export function BriefSections({
 }) {
   return (
     <div className="flex flex-col gap-6">
-      {brief.allergyMigrationPendingTotal > 0 && (
-        <p className="text-sm text-orange-950">
-          移し替え待ち 合計{" "}
-          <strong>{brief.allergyMigrationPendingTotal}</strong> 件
-        </p>
-      )}
-      {brief.unlinkReviewGuests.length > 0 && (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          紐付け解除後の要確認:{" "}
-          {brief.unlinkReviewGuests.map((g, i) => (
-            <span key={g.guestId}>
-              {i > 0 ? "、" : ""}
-              <Link
-                href={`/guests/${g.guestId}`}
-                className="font-medium underline"
-              >
-                {g.displayName}（{g.count}件）
-              </Link>
-            </span>
-          ))}
+      {brief.avoidUnconfirmedLine && (
+        <p className="rounded-lg border border-violet-200 bg-violet-50 px-4 py-3 text-sm font-medium text-violet-950">
+          {brief.avoidUnconfirmedLine}
         </p>
       )}
       {brief.pendingHandoffs.length > 0 && (
