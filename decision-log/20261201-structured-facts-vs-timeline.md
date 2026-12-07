@@ -32,7 +32,7 @@
 ### ルール
 
 1. **上書きしない**。カテゴリの「現在理解」は最新 `occurred_at` の Moment を表示用に採用する。
-2. **AI（Batch β）** は Moment を **出典付き**で優先引用し、`staff_note` は補助。Moment 件数が閾値未満のときは **提案を出さない**（別 ADR / 仕様でゲート）。
+2. **将来の LLM 補助**（製品方針）: Moment を **出典付き**で優先引用し、`staff_note` は補助。件数ゲート等は [phase-1.5](../specs/phase-1.5-profiling.md) 参照。**ピロットでは未実装**（[20261208 ADR](./20261208-ai-deferred-not-rejected.md)）。
 3. **アレルギー等の予約メモ**は PMS/OTA 由来として Brief で表示し続ける。Moment の **代替ではない**。
 4. Phase 1.5 では `timeline_entries` に `guest_moment` 型を **追加しない**（二重正本を避ける）。
 
@@ -45,8 +45,8 @@
 ## フォローアップ
 
 1. ~~PO が §4 カテゴリ一覧を確定~~ — **完了**（2026-12-02）。`phase-1.5-profiling.md` **v0.1**。
-2. Batch α 実装: Drizzle migration と API — **進行中**。
-3. Batch β: AI 入力スキーマ。最小 Moment **3 件**ゲートは PO 確定済み。
+2. ピロット: Moment + Timeline 統合 — **main に一部反映**（範囲は [pilot-narai-scope.md](../specs/pilot-narai-scope.md)）。
+3. 出典付き **LLM 要約** — **先送り**（[20261208 ADR](./20261208-ai-deferred-not-rejected.md)）。Moment **3 件**ゲート等は将来実装時に参照。
 
 ## 却下した案の扱い
 

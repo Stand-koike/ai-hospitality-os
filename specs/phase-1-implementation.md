@@ -358,7 +358,7 @@ Import / 手動作成（unresolved）
 
 ## 15. Phase 1 Implementation Readiness
 
-**判定: Ready**
+**判定: Ready**（製品仕様として実装開始可能だった時点の判定）
 
 **理由**
 
@@ -368,9 +368,24 @@ Import / 手動作成（unresolved）
 
 ---
 
+## 16. ならいの風ピロット（現行 `main`）
+
+**実装の正本**: [pilot-narai-scope.md](./pilot-narai-scope.md) · **AI 先送り**: [decision-log/20261208-ai-deferred-not-rejected.md](../decision-log/20261208-ai-deferred-not-rejected.md)
+
+| 仕様 Step | 製品での意味 | ピロット（2026-12） |
+|-----------|--------------|---------------------|
+| 1–7 | コア縦スライス | **実装済** |
+| 8 | LLM Guest 要約 | **先送り**（決定的「前回までの記録」で理解補助） |
+| 9 | Paper Output | **先送り** |
+
+§12 の表は **製品の実装順**のまま維持する。進捗報告では §16 と pilot スコープを使う。
+
+---
+
 ## 変更履歴
 
 | 日付 | 内容 |
 |------|------|
 | 2026-09-30 | v1.0 初版（docs + ADR 整合、コードなし） |
 | 2026-10-01 | Minor Decision 確定、Readiness **Ready** |
+| 2026-12-08 | §16 ピロットスコープ参照（Step 8/9 先送りの整理） |

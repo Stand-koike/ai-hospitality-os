@@ -4,7 +4,7 @@
 
 宿泊施設で働く人の**行動変容**を起点に、お客様への理解・記録・共有をつなぎ、接客と関係性を支えるプロダクトです。
 
-**いまの状況**: [STATUS.md](STATUS.md)（Phase 1 MVP Step 8 まで・Paper Output が残り）
+**いまの状況**: [STATUS.md](STATUS.md) · 現行実装スコープは [specs/pilot-narai-scope.md](specs/pilot-narai-scope.md)
 
 | 項目 | 内容 |
 |------|------|
@@ -46,7 +46,7 @@
 ## 開発ステータス
 
 - **Phase 0**：プロダクト定義ドキュメント整備 — **完了**
-- **Phase 1**：MVP Build — 仕様は `specs/`、実装は [`apps/web/`](apps/web/)（**Step 8 まで**、残り印刷） — [docs/09_ROADMAP.md](docs/09_ROADMAP.md)
+- **ならいの風ピロット**：[`apps/web/`](apps/web/) でコア縦スライス稼働中。LLM 要約・印刷は **意図的に先送り**（[ADR](decision-log/20261208-ai-deferred-not-rejected.md)）— 製品目標は [specs/](specs/) · [09_ROADMAP](docs/09_ROADMAP.md)
 
 ### Quick Start（ローカル）
 
@@ -60,7 +60,7 @@ npm run dev             # http://localhost:3000 → /login
 npm run verify:all      # foundation · import · resolution · recognition · simple
 ```
 
-**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`, `STAFF_ADMIN_NAMES`（食べられないものの削除は管理者のみ）。外部 AI API は使いません。**後回し**: 個人 PIN、APPI、再訪ナッジ、月次メトリクス、音声入力。詳細は [apps/web/README.md](apps/web/README.md)。
+**本番で必須の環境変数**: `STAFF_ACCESS_PIN`, `AUTH_SESSION_SECRET`, `STAFF_ADMIN_NAMES`（食べられないものの削除は管理者のみ）。**ピロットでは LLM API は使わない**（将来の補助要約は方針として残し、用途が設計に落ちるまで先送り — [ADR](decision-log/20261208-ai-deferred-not-rejected.md)）。**後回し**: 個人 PIN、APPI、Paper Output、再訪ナッジ、月次メトリクス、音声入力。詳細は [apps/web/README.md](apps/web/README.md)。
 
 ## ライセンス
 

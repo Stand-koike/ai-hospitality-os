@@ -2,9 +2,11 @@
 
 **ステータス**: 合意ブロック（Project チャット / Coordinator メモ）  
 **前提**: [09_ROADMAP.md](../docs/09_ROADMAP.md) §4 · [specs/phase-1-implementation.md](./phase-1-implementation.md)  
-**パイロット**: 個人経営・7 室・1 施設（ADR）
+**パイロット**: ならいの風（7 室）— [pilot-narai-scope.md](./pilot-narai-scope.md) が **現行実装の出口正本**
 
-Phase 1 完了＝**Phase 2（Pilot）に入れる実装状態**。数値 KPI は設定しない。
+Phase 1 完了＝**Phase 2（Pilot）に入れる実装状態**（製品としての長期目標）。数値 KPI は設定しない。
+
+> **読み方（2026-12）**: 本書 §1–5 は **製品の目標**。**ならいの風ピロット**で満たすかどうかは [pilot-narai-scope.md](./pilot-narai-scope.md) で判定する。A1・P1–P2 および B3 の AI 部分はピロットでは **意図的に先送り**（[ADR](../decision-log/20261208-ai-deferred-not-rejected.md)）。
 
 ---
 
@@ -38,13 +40,15 @@ Phase 1 完了＝**Phase 2（Pilot）に入れる実装状態**。数値 KPI は
 |---|------|
 | B1 | **本日到着・本日出発**が 7 室規模で一覧でき、未 Resolution が見逃しにくい |
 | B2 | 到着 Guest から **Guest Summary** へ迷わず遷移できる |
-| B3 | Guest Summary で **今回予約＋過去滞在回数（Stay 集計）＋短文要約（AI）** を把握できる |
+| B3 | Guest Summary で **今回予約＋過去滞在回数（Stay 集計）＋理解の補助**を把握できる（製品目標: 短文 **AI** 要約。ピロット: **前回までの記録**等の決定的表示で代替 — pilot スコープ） |
 | B4 | Timeline に **短いテキストを追記**でき、時系列で閲覧できる（上書き一本化しない） |
 | B5 | Brief に **売上・稼働率・経営 KPI を載せない** |
 
 ---
 
 ## 4. AI Summary · Paper Output
+
+**ピロット**: 本節は **製品目標**。**ならいの風**では未実装（意図的）。範囲は [pilot-narai-scope.md](./pilot-narai-scope.md) · [ADR](../decision-log/20261208-ai-deferred-not-rejected.md)。
 
 | # | 条件 |
 |---|------|
@@ -66,7 +70,7 @@ Phase 1 完了＝**Phase 2（Pilot）に入れる実装状態**。数値 KPI は
 
 ## 6. Phase 1 → Phase 2（Roadmap 整合）
 
-[09_ROADMAP.md](../docs/09_ROADMAP.md) §4「Phase 1 → Phase 2」に加え、上記ブロック **1–5 をすべて満たす**。
+[09_ROADMAP.md](../docs/09_ROADMAP.md) §4「Phase 1 → Phase 2」に加え、製品としては上記ブロック **1–5 をすべて満たす**。**ピロット**は [pilot-narai-scope.md](./pilot-narai-scope.md) §1 の出口で Phase 2 試行に進める。
 
 - MVP **主要フローが操作可能**
 - Guest Resolution が **人の確認付きで**操作可能
@@ -95,4 +99,4 @@ Phase 1 完了＝**Phase 2（Pilot）に入れる実装状態**。数値 KPI は
 
 ---
 
-*更新: 2026-10-01*
+*更新: 2026-10-01（製品目標）· 2026-12-08（ピロット読み方・pilot スコープ参照）*
