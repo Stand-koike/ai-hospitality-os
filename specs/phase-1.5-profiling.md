@@ -1,6 +1,6 @@
 # Phase 1.5 — Profiling Specification（Batch α）
 
-**ステータス**: **v0.1 確定**（Batch α 実装中）  
+**ステータス**: **v0.1 設計書**（Batch α/β の参照用。 **ならいの風ピロットの実装範囲は [pilot-narai-scope.md](./pilot-narai-scope.md) を正とする**）  
 **バージョン**: v0.1  
 **前提**: [phase-1-implementation.md](./phase-1-implementation.md) · [phase-1-exit-criteria.md](./phase-1-exit-criteria.md) · [docs/02](../docs/02_PRODUCT_DEFINITION.md)〜[05](../docs/05_UI_UX.md) · [ADR: 構造化ファクトと Timeline](../decision-log/20261201-structured-facts-vs-timeline.md)  
 **後続**: Batch β（リピート準備ブリーフ・同行メタ）— §9 の obsolete 節を除き本仕様で入力とする
@@ -12,7 +12,7 @@
 | 項目 | 内容 |
 |------|------|
 | **主目的** | **リピーター**にワンランク上のもてなしを可能にする **ゲスト・プロファイリングの土台**を置く。**新規**では、現場が **細かい気づきを 30 秒以内に残し、残したいと感じる** 行動を起こせるようにする |
-| **差別化の線引き** | アレルギー・予約メモの可視化は **テーブルステークス**。差別化は **人に紐づく構造化ファクト（Guest Moment）の蓄積**と **決定的な「前回までの記録」表示**（外部 AI・申し送り機能は採用しない） |
+| **差別化の線引き** | アレルギー・予約メモの可視化は **テーブルステークス**。差別化は **人に紐づく構造化ファクト（Guest Moment）の蓄積**と **決定的な「前回までの記録」表示**。ピロットでは **LLM 要約は先送り**（否定ではなく用途未確定 — [ADR](../decision-log/20261208-ai-deferred-not-rejected.md)）。旧・申し送り/既読 UI は採用しない |
 | **行動ループ（拡張）** | 理解 → 接客 → **気づきをカテゴリ付きで残す** → 共有 → 次の接客。**自由メモ（Timeline）** は残し、**構造化 Moment** と併用する |
 
 ---
@@ -28,7 +28,7 @@
 | P3 | **「まだ分かっていない」ナッジ** | **新規 Guest**（下記定義）向けに、未記録カテゴリを Guest Summary 等に表示 |
 | P4 | **イベント駆動キャプチャ** | **チェックイン後**にアプリ内プロンプト（必須スコープ）。**夕食後**・**チェックアウト前**は **任意スコープ**（フラグで ON/OFF 可、デフォルトはチェックインのみ） |
 | P5 | **Timeline との統合表示** | 時系列では Moment と `staff_note` を **同一タイムライン**で閲覧（データは [ADR](../decision-log/20261201-structured-facts-vs-timeline.md) に従い分離保管） |
-| P6 | **検証スクリプト** | `verify:profiling`（CI 組み込みは Phase 1.5 実装 PR で実施） |
+| P6 | **検証スクリプト** | 設計時は `verify:profiling` を想定。**ピロット**は `verify:all` + 任意 `verify:gamma2`（[pilot-narai-scope.md](./pilot-narai-scope.md)） |
 
 ### 2.2 スコープ外（Batch α）
 
@@ -330,7 +330,7 @@ gaps = targetCategories - recordedCategories
 | M5 | Timeline API が staff_note と guest_moment を **時系列マージ**して返す |
 | M6 | `after_check_in` プロンプトが CI 当日に **pending** となり、完了 or dismiss で `status` が更新される |
 | M7 | 既存 `verify:all` が **壊れない**（回帰）。`verify:profiling` が M1–M6 をカバー |
-| M8 | **obsolete** — 外部 AI 要約は採用しない |
+| M8 | **obsolete（本番）** — ピロットは LLM 先送り（[ADR](../decision-log/20261208-ai-deferred-not-rejected.md)） |
 
 ---
 

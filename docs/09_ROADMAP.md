@@ -208,11 +208,11 @@ Phase 5 で列挙する候補も、**パイロット・Productization の検証�
 | Pricing（07 v0.1） | **仮説整理** |
 | Sales Strategy（08 v0.1） | **仮説整理** |
 | Roadmap（本書） | **v0.1** |
-| **Implementation** | **未着手**（MVP 実装前） |
+| **Implementation（ならいの風ピロット）** | **コア実装済** — [pilot-narai-scope.md](../specs/pilot-narai-scope.md) |
 
-**現在フェーズ**：Phase 0 完了 → **Phase 1（MVP Build）待ち**。
+**現在フェーズ**：**ならいの風**での現場試行・記録定着（LLM 要約・Paper は意図的に先送り）。
 
-パイロット施設の具体（名称・地域・OTA）は **未決定**。予約取り込み経路は **Phase 1 で手動 + 標準 CSV + 表**（decision-log、03・[specs/phase-1-implementation.md](../specs/phase-1-implementation.md)）。
+パイロット: **ならいの風**（下田市外浦・7 室）。取り込みは **ねっぱん CSV** + 手動/表（[specs/pilot-narai-scope.md](../specs/pilot-narai-scope.md)）。
 
 ---
 
