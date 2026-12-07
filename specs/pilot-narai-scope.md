@@ -70,7 +70,13 @@ npm run verify:ux-flow      # 任意（主要導線）
 
 ---
 
-## 5. 変更履歴
+## 5. 端末からのアクセス
+
+スマホ・タブレットでいつでも試す手順: [docs/pilot-device-access.md](../docs/pilot-device-access.md)
+
+---
+
+## 6. 変更履歴
 
 | 日付 | 内容 |
 |------|------|

@@ -56,3 +56,5 @@ npm run verify:all
 npm run dev
 npm run seed:recognition-pilot
 ```
+
+**タブレット・スマホから試す**: 同じ Wi‑Fi で `npm run dev:lan` → `http://<サーバーPCのIP>:3000` — 手順は [docs/pilot-device-access.md](../../docs/pilot-device-access.md)
