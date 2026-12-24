@@ -1,8 +1,13 @@
-import Link from "next/link";
 import { buildTodaysBrief } from "@/lib/brief/today";
+import { buildInHouseBoard } from "@/lib/in-house/board";
+import { listGuestsWithStats } from "@/lib/guests/stats";
+import { listUnresolvedReservations } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
-import { StaffLogoutButton } from "./staff-logout-button";
-import { BriefSections } from "./brief-section";
+import { TopShell } from "./top-shell";
+import {
+  DEFAULT_TOP_SECTION_ID,
+  isTopSectionId,
+} from "./top-sections";
 
 export { dynamic };
 
@@ -10,62 +15,39 @@ type HomeProps = {
   searchParams: Promise<{
     notice?: string;
     guestId?: string;
+    section?: string;
   }>;
 };
 
 export default async function HomePage({ searchParams }: HomeProps) {
   const sp = await searchParams;
-  const notice = sp.notice;
   const brief = buildTodaysBrief();
+  const inHouseRows = buildInHouseBoard(brief.date).rows;
+  const guests = listGuestsWithStats();
+  const unresolved = listUnresolvedReservations();
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10">
-      <header>
-        <p className="text-sm font-medium text-zinc-500">藍 ai</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-          今日のブリーフ
-        </h1>
-        <p className="mt-1 text-sm text-zinc-500">{brief.date}</p>
-      </header>
-
-      {notice === "unlinked" && (
-        <p
-          className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-800"
-          role="status"
-        >
-          紐付けを外しました。この予約の間に書いた記録は予約に残り、正しいお客様に紐付け直すと、そのお客様の記録として引き継がれます。
-        </p>
-      )}
-      <BriefSections brief={brief} />
-
-      <nav className="rounded-lg border border-zinc-200 bg-white p-4 text-sm">
-        <h2 className="font-medium text-zinc-700">その他</h2>
-        <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <li>
-            <Link className="text-blue-700 underline" href="/in-house">
-              館内のお客様
-            </Link>
-          </li>
-          <li>
-            <Link className="text-blue-700 underline" href="/import">
-              取り込み
-            </Link>
-          </li>
-          <li>
-            <Link className="text-blue-700 underline" href="/resolution">
-              同一人物の確認
-            </Link>
-          </li>
-          <li>
-            <Link className="text-blue-700 underline" href="/guests">
-              お客様一覧
-            </Link>
-          </li>
-          <li>
-            <StaffLogoutButton />
-          </li>
-        </ul>
-      </nav>
+    <main>
+      <TopShell
+        brief={brief}
+        initialSection={
+          isTopSectionId(sp.section) ? sp.section : DEFAULT_TOP_SECTION_ID
+        }
+        inHouseRows={inHouseRows}
+        guestPreview={guests.slice(0, 8).map((g) => ({
+          id: g.id,
+          displayName: g.displayName,
+        }))}
+        guestTotal={guests.length}
+        unresolvedPreview={unresolved.slice(0, 8).map((r) => ({
+          id: r.id,
+          bookerName: r.bookerName,
+          checkInDate: r.checkInDate,
+          checkOutDate: r.checkOutDate,
+          externalReservationId: r.externalReservationId,
+        }))}
+        notice={sp.notice}
+      />
     </main>
   );
 }
