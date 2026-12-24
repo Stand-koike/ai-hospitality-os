@@ -8,10 +8,36 @@ export type AvoidFieldValidation =
   | { ok: true }
   | { ok: false; field: "otherText" | "subjectWho"; message: string };
 
+/**
+ * 文全体が明確な否定（「アレルギーなし」「乳アレルギーはない」「なし」など）のときだけ true。
+ * 「エビが苦手（アレルギーではない）」のような注意そのものを含む文は false（保守的に判定する）。
+ */
+export function isClearNegationAvoidText(text: string | null | undefined): boolean {
+  const t = (text ?? "")
+    .replace(/[\s　、。.,!！?？「」『』()（）・]/g, "")
+    .trim();
+  if (!t) return false;
+  if (/^(なし|無し|ナシ)$/.test(t)) return true;
+  if (/苦手|嫌い|食べられ|腫|かゆ|痛|不可|ダメ|だめ|禁止|症状/.test(t)) {
+    return false;
+  }
+  return /^.{0,16}アレルギー(は|が)?(ない|なし|ではない|ではありません|ありません)$/.test(
+    t,
+  );
+}
+
 export function validateAvoidOtherText(text: string | null | undefined): AvoidFieldValidation {
   const t = text?.trim() ?? "";
   if (!t) {
     return { ok: false, field: "otherText", message: "その他の内容を入力してください" };
+  }
+  if (isClearNegationAvoidText(t)) {
+    return {
+      ok: false,
+      field: "otherText",
+      message:
+        "「アレルギーなし」などの否定文は登録不要です。食べられないものがある場合だけ登録してください",
+    };
   }
   if (t.length > OTHER_TEXT_MAX) {
     return {

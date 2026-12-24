@@ -19,6 +19,7 @@ import {
   serializeLinkSnapshot,
   type GuestStateSnapshot,
 } from "./link-snapshot";
+import { claimDetachedRecordsForReservation } from "./detached-records";
 import { nowIso } from "@/lib/time";
 
 import { ResolutionError } from "./errors";
@@ -184,6 +185,7 @@ export function resolveToExistingGuest(
     );
     const guestAfter = captureGuestState(getGuestById(guestId)!);
     markReservationLinked(reservationId, guestId, guestBefore, guestAfter);
+    claimDetachedRecordsForReservation(reservationId, guestId, decidedBy);
 
     if (options?.decidedBy && options.recognition) {
       recordRepeatMatchDecision({
@@ -247,6 +249,11 @@ export function resolveWithNewGuest(
     }
 
     markReservationLinked(reservationId, guest.id, before, captureGuestState(guest));
+    claimDetachedRecordsForReservation(
+      reservationId,
+      guest.id,
+      options?.decidedBy?.trim() || "スタッフ",
+    );
     const stay = ensureStayForReservation(
       reservationId,
       guest.id,

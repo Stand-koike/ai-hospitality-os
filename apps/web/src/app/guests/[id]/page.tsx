@@ -17,7 +17,10 @@ import {
 import { isReturningGuest } from "@/lib/guests/repeat";
 import { buildGuestKnowledge } from "@/lib/guests/knowledge";
 import { KnowledgeAccordion } from "./knowledge-accordion";
-import { buildStayHistory } from "@/lib/guests/stay-history";
+import {
+  buildStayHistory,
+  countUnassignedRecords,
+} from "@/lib/guests/stay-history";
 import { StayHistoryList } from "./stay-history-list";
 import { buildGuestAttention } from "@/lib/guests/attention";
 import { GuestAttentionSection } from "./guest-attention-section";
@@ -42,6 +45,7 @@ export default async function GuestDetailPage({ params }: Props) {
   const isRepeat = isReturningGuest(id);
   const knowledge = buildGuestKnowledge(id);
   const stayHistory = buildStayHistory(id, today);
+  const unassignedRecordCount = countUnassignedRecords(id);
   const attention = buildGuestAttention(id);
 
   let pendingPrompt: { id: string; promptKind: string } | null = null;
@@ -172,6 +176,19 @@ export default async function GuestDetailPage({ params }: Props) {
           日付を押すと、その滞在の記録だけを見られます。
         </p>
         <StayHistoryList guestId={id} rows={stayHistory} />
+        <p className="mt-3 text-sm">
+          <Link
+            href={`/guests/${id}/timeline`}
+            className="text-blue-700 underline"
+          >
+            すべてのメモ・記録を見る
+          </Link>
+          {unassignedRecordCount > 0 && (
+            <span className="ml-2 text-xs text-zinc-500">
+              滞在に紐付かないメモ・記録 {unassignedRecordCount} 件
+            </span>
+          )}
+        </p>
       </section>
     </main>
     </>

@@ -6,6 +6,7 @@ import {
   listGuestAvoidances,
 } from "@/lib/repositories/guest-avoid";
 import { isValidAvoidItemCode, type AvoidItemCode } from "@/lib/avoid/catalog";
+import { getReservationById } from "@/lib/repositories/reservations";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,11 @@ export async function POST(request: Request, { params }: Props) {
   const otherText = typeof o.otherText === "string" ? o.otherText : null;
   const subjectWho = typeof o.subjectWho === "string" ? o.subjectWho : null;
   const allergyConfirmed = o.allergyConfirmed === true;
+  const relatedReservationId =
+    typeof o.relatedReservationId === "string" &&
+    getReservationById(o.relatedReservationId)
+      ? o.relatedReservationId
+      : null;
 
   try {
     const row = addGuestAvoidance({
@@ -50,6 +56,7 @@ export async function POST(request: Request, { params }: Props) {
       otherText,
       subjectWho,
       allergyConfirmed,
+      relatedReservationId,
       recordedBy: actor,
     });
     return Response.json({ avoidance: row }, { status: 201 });

@@ -44,6 +44,22 @@ export function recordsForStay(
     .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
 }
 
+/** どの滞在の記録にも入らないメモ・記録の件数（予約なし・滞在期間外など） */
+export function countUnassignedRecords(guestId: string): number {
+  const linked = listReservations().filter(
+    (r) => r.guestId === guestId && r.guestResolutionStatus === "linked",
+  );
+  const linkedIds = new Set(linked.map((r) => r.id));
+  return listMergedTimelineForGuest(guestId).filter((entry) => {
+    if (entry.relatedReservationId) {
+      return !linkedIds.has(entry.relatedReservationId);
+    }
+    return !linked.some((r) =>
+      dateInStayWindow(entry.occurredAt, r.checkInDate, r.checkOutDate),
+    );
+  }).length;
+}
+
 export function buildStayHistory(
   guestId: string,
   today = getFacilityToday(),

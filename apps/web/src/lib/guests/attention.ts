@@ -1,7 +1,7 @@
 import { formatFacilityDate } from "@/lib/time/format-facility";
 import { listMomentsForGuest } from "@/lib/repositories/moments";
 import { avoidItemLabel } from "@/lib/avoid/catalog";
-import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
+import { listDisplayAvoidances } from "@/lib/repositories/guest-avoid";
 import {
   duplicatePeerSafetyConfirmMeta,
   duplicatePeerSafetyContentLine,
@@ -35,11 +35,13 @@ export type GuestAttention = {
   caution: CautionAttentionItem[];
   meta: MetaAttentionLine[];
   hasAny: boolean;
+  /** 食べられない・避けたいものが未確認（登録がない、または否定文のみ） */
+  avoidUnconfirmed: boolean;
 };
 
 /** 接客で認識すべき NG（食事チップ＋注意・NG 記録＋同名警告） */
 export function buildGuestAttention(guestId: string): GuestAttention {
-  const food = listGuestAvoidances(guestId)
+  const food = listDisplayAvoidances(guestId)
     .sort(
       (a, b) =>
         b.allergyConfirmed - a.allergyConfirmed ||
@@ -89,5 +91,6 @@ export function buildGuestAttention(guestId: string): GuestAttention {
     caution,
     meta,
     hasAny: food.length > 0 || caution.length > 0 || meta.length > 0,
+    avoidUnconfirmed: food.length === 0,
   };
 }
