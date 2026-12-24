@@ -114,10 +114,12 @@ export function unlinkReservationFromGuest(
       .where(eq(guestMoments.guestId, guestId))
       .all();
     for (const m of moments) {
+      // 別の予約に明示的に紐づく記録は、この予約の解除では動かさない。
+      // 予約未指定で紐付け中に書かれた記録だけ、従来どおりこの予約の記録として退避する。
       const tied =
         m.relatedReservationId === reservationId ||
-        (m.createdOrigin === "link_auto" && m.relatedReservationId === reservationId) ||
-        (linkedSince &&
+        (!m.relatedReservationId &&
+          linkedSince &&
           m.recordedAt >= linkedSince &&
           m.recordedAt <= unlinkedAt);
       if (!tied) continue;
@@ -139,7 +141,8 @@ export function unlinkReservationFromGuest(
     for (const t of timelines) {
       const tied =
         t.relatedReservationId === reservationId ||
-        (linkedSince &&
+        (!t.relatedReservationId &&
+          linkedSince &&
           t.recordedAt >= linkedSince &&
           t.recordedAt <= unlinkedAt);
       if (!tied) continue;

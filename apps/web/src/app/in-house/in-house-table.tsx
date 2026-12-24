@@ -80,7 +80,7 @@ function InHouseRow({ row }: { row: InHouseGuestRow }) {
           見る
         </Link>
         <Link
-          href={`/guests/${row.guestId}/record`}
+          href={`/guests/${row.guestId}/record?reservationId=${row.reservationId}`}
           className="text-zinc-700 underline"
         >
           記録する

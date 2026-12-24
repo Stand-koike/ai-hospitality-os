@@ -3,15 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-type Props = { reservationId: string };
+type Props = { reservationId: string; reservationLabel?: string };
 
-export function UnlinkReservationButton({ reservationId }: Props) {
+export function UnlinkReservationButton({
+  reservationId,
+  reservationLabel,
+}: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function unlink() {
-    if (!confirm("この予約の紐付けを外しますか？")) return;
+    if (
+      !confirm(
+        reservationLabel
+          ? `この予約（${reservationLabel}）の紐付けを外しますか？`
+          : "この予約の紐付けを外しますか？",
+      )
+    )
+      return;
     setLoading(true);
     setError(null);
     const res = await fetch(`/api/reservations/${reservationId}/resolve`, {
@@ -39,6 +49,11 @@ export function UnlinkReservationButton({ reservationId }: Props) {
       >
         {loading ? "処理中…" : "紐付けを外す"}
       </button>
+      {reservationLabel && (
+        <span className="mt-1 block text-xs text-zinc-600">
+          対象: {reservationLabel}
+        </span>
+      )}
       {error && (
         <span className="mt-1 block text-xs text-red-700">{error}</span>
       )}

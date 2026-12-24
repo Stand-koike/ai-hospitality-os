@@ -298,8 +298,8 @@ export function TopShell(props: TopShellProps) {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-2 py-5 sm:px-6 sm:py-8">
-      <div className="flex items-start gap-2 sm:gap-6">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6">
+        <div className="order-2 min-w-0 w-full flex-1 sm:order-1">
           <header className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-zinc-500">藍 ai</p>
@@ -336,19 +336,19 @@ export function TopShell(props: TopShellProps) {
 
         <nav
           aria-label="セクション"
-          className="sticky top-4 w-32 shrink-0 sm:top-6 sm:w-44"
+          className="sticky top-2 order-1 w-full shrink-0 sm:top-6 sm:order-2 sm:w-44"
         >
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-row gap-1 overflow-x-auto pb-1 sm:flex-col sm:overflow-visible sm:pb-0">
             {TOP_SECTION_DEFS.map((def) => {
               const selected = def.id === current;
               const meta = metas[def.id];
               return (
-                <li key={def.id}>
+                <li key={def.id} className="shrink-0 sm:shrink">
                   <button
                     type="button"
                     onClick={() => selectSection(def.id)}
                     aria-current={selected ? "true" : undefined}
-                    className={`relative w-full whitespace-nowrap rounded-full py-2.5 pl-3 pr-5 text-left text-[13px] leading-tight sm:py-2.5 sm:pl-4 sm:text-sm ${
+                    className={`relative w-auto whitespace-nowrap rounded-full py-2.5 pl-3 pr-5 text-left text-[13px] leading-tight sm:w-full sm:py-2.5 sm:pl-4 sm:text-sm ${
                       selected
                         ? `${def.pillClassName} font-semibold text-zinc-900`
                         : "text-zinc-700 hover:bg-zinc-100"

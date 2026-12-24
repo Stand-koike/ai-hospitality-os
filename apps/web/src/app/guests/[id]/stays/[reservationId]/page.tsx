@@ -79,7 +79,7 @@ export default async function GuestStayPage({ params }: Props) {
           </ul>
         )}
         <Link
-          href={`/guests/${id}/record`}
+          href={`/guests/${id}/record?reservationId=${reservationId}`}
           className="mt-3 inline-block text-sm text-blue-700 underline"
         >
           記録・編集する

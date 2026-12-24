@@ -98,7 +98,11 @@ export default async function GuestDetailPage({ params }: Props) {
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
         <Link
-          href={`/guests/${id}/record`}
+          href={
+            current
+              ? `/guests/${id}/record?reservationId=${current.id}`
+              : `/guests/${id}/record`
+          }
           className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white touch-manipulation"
         >
           記録・編集する
