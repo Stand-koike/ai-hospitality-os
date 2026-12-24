@@ -4,7 +4,7 @@ import { splitRepeatRows } from "@/lib/brief/sort-rows";
 import { matchReasonLabel } from "@/lib/recognition/match-reasons";
 import { BriefNoteLine } from "./brief-note-line";
 
-function BriefList({
+export function BriefList({
   title,
   rows,
   emptyMessage,
@@ -134,103 +134,132 @@ function BriefRowItem({
   );
 }
 
+export function AvoidUnconfirmedNotice({ brief }: { brief: TodaysBrief }) {
+  if (brief.avoidUnconfirmedNames.length === 0) return null;
+  return (
+    <div className="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-zinc-900">
+      <p className="text-sm font-medium">
+        食べられない・避けたいもの未確認：{brief.avoidUnconfirmedNames.length}名
+      </p>
+      <p className="mt-1 text-xs text-zinc-600">
+        {brief.avoidUnconfirmedNames.join("、")}
+      </p>
+    </div>
+  );
+}
+
+export function UnresolvedNotice({ brief }: { brief: TodaysBrief }) {
+  if (brief.unresolvedCount === 0) return null;
+  return (
+    <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      お客様の紐付け待ち: <strong>{brief.unresolvedCount}</strong> 件 —{" "}
+      <Link href="/resolution" className="font-medium underline">
+        同一人物の確認
+      </Link>
+    </p>
+  );
+}
+
+export function RecognitionMetricsPanel({ brief }: { brief: TodaysBrief }) {
+  if (
+    brief.recognitionMetrics.repeatTotal === 0 &&
+    brief.recognitionMetrics.prepTotal === 0
+  ) {
+    return null;
+  }
+  return (
+    <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+      <details className="text-xs text-sky-800">
+        <summary>リピーター認識の数え方</summary>
+        <p className="mt-1">
+          分子＝過去滞在のあるお客様への正しい紐付け組数。分母＝本日到着で過去滞在候補がある組数（新規作成・別の方は含めません）。
+        </p>
+      </details>
+      <p className="mt-1">
+        リピーター認識済み{" "}
+        <strong>
+          {brief.recognitionMetrics.repeatRecognized}/
+          {brief.recognitionMetrics.repeatTotal}
+        </strong>
+        （組） · 確認処理済み{" "}
+        <strong>{brief.recognitionMetrics.confirmProcessed}</strong> 組
+        {brief.recognitionMetrics.prepTotal > 0 && (
+          <>
+            {" "}
+            · 準備完了{" "}
+            <strong>
+              {brief.recognitionMetrics.prepDone}/
+              {brief.recognitionMetrics.prepTotal}
+            </strong>
+            （組）
+          </>
+        )}
+      </p>
+      {brief.recognitionMetrics.confirmPendingNames.length > 0 && (
+        <p className="mt-1 text-xs">
+          確認待ち: {brief.recognitionMetrics.confirmPendingNames.join("、")}
+        </p>
+      )}
+      {brief.recognitionMetrics.prepRemainingNames.length > 0 && (
+        <p className="mt-1 text-xs">
+          準備残り: {brief.recognitionMetrics.prepRemainingNames.join("、")}
+        </p>
+      )}
+      {brief.recognitionMetrics.differentMarkedNames.length > 0 && (
+        <p className="mt-1 text-xs text-zinc-600">
+          別の方として記録:{" "}
+          {brief.recognitionMetrics.differentMarkedNames.join("、")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function PendingRepeatMatchesPanel({ brief }: { brief: TodaysBrief }) {
+  if (brief.pendingRepeatMatches.length === 0) return null;
+  return (
+    <section className="rounded-xl border border-sky-200 bg-white">
+      <h2 className="border-b border-sky-100 px-4 py-3 text-sm font-medium">
+        リピート候補（要確認 {brief.pendingRepeatMatches.length}）
+      </h2>
+      <ul className="divide-y divide-sky-50">
+        {brief.pendingRepeatMatches.map((m) => (
+          <li key={m.reservationId} className="px-4 py-3 text-sm">
+            <Link
+              href={`/resolution/${m.reservationId}`}
+              className="font-medium text-blue-800 underline"
+            >
+              {m.bookerName}
+            </Link>
+            <span className="text-xs text-zinc-500"> · 到着 {m.checkInDate}</span>
+            {m.deferredRecently && (
+              <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-800">
+                あとで（保留）
+              </span>
+            )}
+            <p className="mt-1 text-zinc-800">
+              前回いらした　{m.candidateName}様かもしれません
+            </p>
+            <p className="text-xs text-zinc-500">
+              {m.reasons.map(matchReasonLabel).join(" · ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function BriefSections({ brief }: { brief: TodaysBrief }) {
   const arrivalSplit = splitRepeatRows(brief.arrivals);
   const departureSplit = splitRepeatRows(brief.departures);
 
   return (
     <div className="flex flex-col gap-6">
-      {brief.avoidUnconfirmedLine && (
-        <p className="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-900">
-          {brief.avoidUnconfirmedLine}
-        </p>
-      )}
-      {brief.unresolvedCount > 0 && (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          お客様の紐付け待ち: <strong>{brief.unresolvedCount}</strong> 件 —{" "}
-          <Link href="/resolution" className="font-medium underline">
-            同一人物の確認
-          </Link>
-        </p>
-      )}
-      {(brief.recognitionMetrics.repeatTotal > 0 ||
-        brief.recognitionMetrics.prepTotal > 0) && (
-        <div className="rounded-lg border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-          <details className="text-xs text-sky-800">
-            <summary>リピーター認識の数え方</summary>
-            <p className="mt-1">
-              分子＝過去滞在のあるお客様への正しい紐付け組数。分母＝本日到着で過去滞在候補がある組数（新規作成・別の方は含めません）。
-            </p>
-          </details>
-          <p className="mt-1">
-            リピーター認識済み{" "}
-            <strong>
-              {brief.recognitionMetrics.repeatRecognized}/
-              {brief.recognitionMetrics.repeatTotal}
-            </strong>
-            （組） · 確認処理済み{" "}
-            <strong>{brief.recognitionMetrics.confirmProcessed}</strong> 組
-            {brief.recognitionMetrics.prepTotal > 0 && (
-              <>
-                {" "}
-                · 準備完了{" "}
-                <strong>
-                  {brief.recognitionMetrics.prepDone}/
-                  {brief.recognitionMetrics.prepTotal}
-                </strong>
-                （組）
-              </>
-            )}
-          </p>
-          {brief.recognitionMetrics.confirmPendingNames.length > 0 && (
-            <p className="mt-1 text-xs">
-              確認待ち: {brief.recognitionMetrics.confirmPendingNames.join("、")}
-            </p>
-          )}
-          {brief.recognitionMetrics.prepRemainingNames.length > 0 && (
-            <p className="mt-1 text-xs">
-              準備残り: {brief.recognitionMetrics.prepRemainingNames.join("、")}
-            </p>
-          )}
-          {brief.recognitionMetrics.differentMarkedNames.length > 0 && (
-            <p className="mt-1 text-xs text-zinc-600">
-              別の方として記録:{" "}
-              {brief.recognitionMetrics.differentMarkedNames.join("、")}
-            </p>
-          )}
-        </div>
-      )}
-      {brief.pendingRepeatMatches.length > 0 && (
-        <section className="rounded-xl border border-sky-200 bg-white">
-          <h2 className="border-b border-sky-100 px-4 py-3 text-sm font-medium">
-            リピート候補（要確認 {brief.pendingRepeatMatches.length}）
-          </h2>
-          <ul className="divide-y divide-sky-50">
-            {brief.pendingRepeatMatches.map((m) => (
-              <li key={m.reservationId} className="px-4 py-3 text-sm">
-                <Link
-                  href={`/resolution/${m.reservationId}`}
-                  className="font-medium text-blue-800 underline"
-                >
-                  {m.bookerName}
-                </Link>
-                <span className="text-xs text-zinc-500"> · 到着 {m.checkInDate}</span>
-                {m.deferredRecently && (
-                  <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs text-zinc-800">
-                    あとで（保留）
-                  </span>
-                )}
-                <p className="mt-1 text-zinc-800">
-                  前回いらした　{m.candidateName}様かもしれません
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {m.reasons.map(matchReasonLabel).join(" · ")}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <AvoidUnconfirmedNotice brief={brief} />
+      <UnresolvedNotice brief={brief} />
+      <RecognitionMetricsPanel brief={brief} />
+      <PendingRepeatMatchesPanel brief={brief} />
       {brief.inHouseCount > 0 && (
         <p className="text-sm text-zinc-600">
           館内滞在: <strong>{brief.inHouseCount}</strong> 組 —{" "}

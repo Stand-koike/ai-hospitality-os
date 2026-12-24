@@ -2,4 +2,6 @@
 
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased;
+  /* 日本語を文節単位で改行し、語の途中での改行を避ける（非対応環境では通常の改行） */
+  word-break: auto-phrase;
 }
