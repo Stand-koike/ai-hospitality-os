@@ -297,8 +297,8 @@ export function TopShell(props: TopShellProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-3 py-5 sm:px-6 sm:py-8">
-      <div className="flex items-start gap-3 sm:gap-6">
+    <div className="mx-auto w-full max-w-5xl px-2 py-5 sm:px-6 sm:py-8">
+      <div className="flex items-start gap-2 sm:gap-6">
         <div className="min-w-0 flex-1">
           <header className="flex items-start justify-between gap-3">
             <div>
@@ -336,7 +336,7 @@ export function TopShell(props: TopShellProps) {
 
         <nav
           aria-label="セクション"
-          className="sticky top-4 w-24 shrink-0 sm:top-6 sm:w-44"
+          className="sticky top-4 w-32 shrink-0 sm:top-6 sm:w-44"
         >
           <ul className="flex flex-col gap-1">
             {TOP_SECTION_DEFS.map((def) => {
@@ -348,7 +348,7 @@ export function TopShell(props: TopShellProps) {
                     type="button"
                     onClick={() => selectSection(def.id)}
                     aria-current={selected ? "true" : undefined}
-                    className={`relative w-full rounded-full py-2 pl-3 pr-5 text-left text-xs leading-tight sm:py-2.5 sm:pl-4 sm:text-sm ${
+                    className={`relative w-full whitespace-nowrap rounded-full py-2.5 pl-3 pr-5 text-left text-[13px] leading-tight sm:py-2.5 sm:pl-4 sm:text-sm ${
                       selected
                         ? `${def.pillClassName} font-semibold text-zinc-900`
                         : "text-zinc-700 hover:bg-zinc-100"

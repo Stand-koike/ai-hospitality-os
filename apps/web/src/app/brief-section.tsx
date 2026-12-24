@@ -135,11 +135,16 @@ function BriefRowItem({
 }
 
 export function AvoidUnconfirmedNotice({ brief }: { brief: TodaysBrief }) {
-  if (!brief.avoidUnconfirmedLine) return null;
+  if (brief.avoidUnconfirmedNames.length === 0) return null;
   return (
-    <p className="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm font-medium text-zinc-900">
-      {brief.avoidUnconfirmedLine}
-    </p>
+    <div className="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-zinc-900">
+      <p className="text-sm font-medium">
+        食べられない・避けたいもの未確認：{brief.avoidUnconfirmedNames.length}名
+      </p>
+      <p className="mt-1 text-xs text-zinc-600">
+        {brief.avoidUnconfirmedNames.join("、")}
+      </p>
+    </div>
   );
 }
 
