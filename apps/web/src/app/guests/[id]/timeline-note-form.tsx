@@ -42,11 +42,14 @@ export function TimelineNoteForm({ guestId, relatedReservationId }: Props) {
       <label className="block text-sm font-medium text-zinc-700">
         気づきを残す
       </label>
+      <p className="mt-1 text-xs text-zinc-500">
+        滞在中の短いメモ専用です。食べられないもの・アレルギー・注意は、メモではなく上の「注意・NG」と「食べられない・避けたいもの」に先に記録してください。メモはお客様情報の「すべてのメモ・記録」や滞在の記録から開いて読めます。
+      </p>
       <textarea
         className="mt-2 w-full rounded-lg border border-zinc-300 p-3 text-sm"
         rows={3}
         maxLength={2000}
-        placeholder="短いメモ（接客の気づき、好みなど。食材の推測はしません）"
+        placeholder="短いメモ（接客の気づきなど。食材の推測はしません）"
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />

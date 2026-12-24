@@ -19,6 +19,7 @@ type Props = {
   viewerIsAdmin?: boolean;
   partyMemberNames?: string[];
   allowEdit?: boolean;
+  relatedReservationId?: string | null;
 };
 
 export function GuestAvoidSection({
@@ -27,6 +28,7 @@ export function GuestAvoidSection({
   viewerIsAdmin = false,
   partyMemberNames = [],
   allowEdit = true,
+  relatedReservationId = null,
 }: Props) {
   const [avoidances, setAvoidances] = useState(initialAvoidances);
   const [showMore, setShowMore] = useState(false);
@@ -57,6 +59,14 @@ export function GuestAvoidSection({
   );
 
   async function submitSelection(confirmed: boolean) {
+    if (
+      confirmed &&
+      !confirm(
+        "アレルギー確認済として登録しますか？\n本人がアレルギーであると確かに言った場合だけ、確認済として登録してください。",
+      )
+    ) {
+      return;
+    }
     const codes = [...selected];
     const wantsOther = selected.has("other");
     if (codes.length === 0 && !wantsOther) {
@@ -87,6 +97,7 @@ export function GuestAvoidSection({
             itemCode: code as AvoidItemCode,
             subjectWho,
             allergyConfirmed: confirmed,
+            relatedReservationId: relatedReservationId ?? undefined,
           }),
         });
         if (!res.ok) {
@@ -105,6 +116,7 @@ export function GuestAvoidSection({
             otherText: otherText.trim(),
             subjectWho,
             allergyConfirmed: confirmed,
+            relatedReservationId: relatedReservationId ?? undefined,
           }),
         });
         if (!res.ok) {
@@ -125,7 +137,14 @@ export function GuestAvoidSection({
     }
   }
 
-  async function promote(id: string) {
+  async function promote(id: string, label: string) {
+    if (
+      !confirm(
+        `「${label}」をアレルギー確認済にしますか？\n本人がアレルギーであると確かに言った場合だけ、確認済にしてください。`,
+      )
+    ) {
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -141,6 +160,30 @@ export function GuestAvoidSection({
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "確認に失敗しました");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unconfirm(id: string, label: string) {
+    if (!confirm(`「${label}」を確認済から未確認に戻しますか？`)) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/guests/${guestId}/avoid/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "unconfirm_confirmed" }),
+      });
+      if (!res.ok) throw new Error("未確認に戻せませんでした");
+      const j = await res.json();
+      setAvoidances((prev) =>
+        prev.map((a) => (a.id === id ? j.avoidance : a)),
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "未確認に戻せませんでした");
     } finally {
       setBusy(false);
     }
@@ -192,6 +235,10 @@ export function GuestAvoidSection({
         )}
       </div>
 
+      <p className="mb-3 text-xs text-zinc-500">
+        アレルギーや食べられないものは、時系列メモではなくまずここに登録してください。
+      </p>
+
       {avoidances.length === 0 && (
         <p className="mb-3 text-sm text-zinc-500">まだ登録がありません。</p>
       )}
@@ -216,9 +263,29 @@ export function GuestAvoidSection({
                   type="button"
                   disabled={busy}
                   className="text-teal-700 underline"
-                  onClick={() => promote(a.id)}
+                  onClick={() =>
+                    promote(
+                      a.id,
+                      avoidItemLabel(a.itemCode ?? "other", a.otherText),
+                    )
+                  }
                 >
                   アレルギー確認済にする
+                </button>
+              )}
+              {allowEdit && a.allergyConfirmed === 1 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="text-stone-500 underline"
+                  onClick={() =>
+                    unconfirm(
+                      a.id,
+                      avoidItemLabel(a.itemCode ?? "other", a.otherText),
+                    )
+                  }
+                >
+                  未確認に戻す
                 </button>
               )}
               {allowEdit && viewerIsAdmin && (

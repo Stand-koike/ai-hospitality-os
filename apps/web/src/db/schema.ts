@@ -242,6 +242,9 @@ export const guestFoodAvoidances = sqliteTable(
     otherText: text("other_text"),
     subjectWho: text("subject_who"),
     allergyConfirmed: integer("allergy_confirmed").notNull().default(0),
+    relatedReservationId: text("related_reservation_id").references(
+      () => reservations.id,
+    ),
     recordedBy: text("recorded_by").notNull(),
     recordedAt: text("recorded_at").notNull(),
     deletedAt: text("deleted_at"),

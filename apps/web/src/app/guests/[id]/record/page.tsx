@@ -149,6 +149,7 @@ export default async function GuestRecordPage({ params }: Props) {
         viewerIsAdmin={viewerIsAdmin}
         partyMemberNames={partyMemberNames}
         allowEdit
+        relatedReservationId={current?.id ?? null}
       />
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">

@@ -33,7 +33,7 @@ export default async function HomePage({ searchParams }: HomeProps) {
           className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-800"
           role="status"
         >
-          紐付けを外しました。記録は予約に残っています。
+          紐付けを外しました。この予約の間に書いた記録は予約に残り、正しいお客様に紐付け直すと、そのお客様の記録として引き継がれます。
         </p>
       )}
       <BriefSections brief={brief} />

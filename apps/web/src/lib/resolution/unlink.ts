@@ -17,6 +17,7 @@ import { syncRepeatMatchSuggestion } from "@/lib/repositories/repeat-match";
 import { listStaysForGuest } from "@/lib/repositories/stays";
 import { listDecisionLogForReservation } from "@/lib/repositories/decision-log";
 import { parseLinkSnapshot } from "./link-snapshot";
+import { moveAvoidancesToDetachedOnUnlink } from "@/lib/repositories/guest-avoid";
 import { ResolutionError } from "./errors";
 import { revertGuestFieldsAfterUnlink } from "./guest-restore";
 import { assertCanUnlinkReservation } from "./unlink-auth";
@@ -79,7 +80,12 @@ function ensureDetachedGuest(db: ReturnType<typeof getDb>) {
 export function unlinkReservationFromGuest(
   reservationId: string,
   decidedBy: string,
-) {
+): {
+  ok: true;
+  guestId: string;
+  reviewCount: number;
+  movedCounts: { moments: number; timelineEntries: number; avoidances: number };
+} {
   const reservation = getReservationById(reservationId);
   if (!reservation) {
     throw new ResolutionError("予約が見つかりません", "not_found");
@@ -95,6 +101,8 @@ export function unlinkReservationFromGuest(
   const linkSnap = parseLinkSnapshot(reservation.identitySnapshotAtLink);
   const linkedSince = linkActiveSince(reservationId);
   const unlinkedAt = new Date().toISOString();
+
+  const movedCounts = { moments: 0, timelineEntries: 0, avoidances: 0 };
 
   withTransaction(() => {
     const db = getDb();
@@ -120,6 +128,7 @@ export function unlinkReservationFromGuest(
         })
         .where(eq(guestMoments.id, m.id))
         .run();
+      movedCounts.moments += 1;
     }
 
     const timelines = db
@@ -141,7 +150,16 @@ export function unlinkReservationFromGuest(
         })
         .where(eq(timelineEntries.id, t.id))
         .run();
+      movedCounts.timelineEntries += 1;
     }
+
+    movedCounts.avoidances = moveAvoidancesToDetachedOnUnlink({
+      guestId,
+      reservationId,
+      linkedSince,
+      unlinkedAt,
+      actor: decidedBy,
+    });
 
     db.delete(reservationParty)
       .where(eq(reservationParty.reservationId, reservationId))
@@ -174,7 +192,10 @@ export function unlinkReservationFromGuest(
       candidateGuestId: guestId,
       action: "unlinked",
       decidedBy,
-      detail: { reason: "undo_or_manual_unlink" },
+      detail: {
+        reason: "undo_or_manual_unlink",
+        movedToReservation: { ...movedCounts },
+      },
     });
   });
 
@@ -184,5 +205,6 @@ export function unlinkReservationFromGuest(
     ok: true as const,
     guestId,
     reviewCount: 0,
+    movedCounts,
   };
 }

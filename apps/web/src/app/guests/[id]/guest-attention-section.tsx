@@ -14,10 +14,18 @@ export function GuestAttentionSection({
       <AttentionHeader guestId={guestId} hasAny={attention.hasAny} />
       {!attention.hasAny ? (
         <p className="mt-2 text-sm text-zinc-700">
-          食事以外も含め、認識しておく NG はまだありません。
+          食べられない・避けたいものはまだ確認できていません（NG
+          がないと決まったわけではありません）。食事以外の注意・NG
+          の記録もまだありません。
         </p>
       ) : (
         <div className="mt-3 space-y-4 text-sm">
+          {attention.avoidUnconfirmed && (
+            <p className="text-sm text-zinc-700">
+              食べられない・避けたいもの: 未確認（まだ登録がありません。NG
+              がないと決まったわけではありません）
+            </p>
+          )}
           {attention.food.length > 0 && (
             <AttentionSubsection title="食べられない・避けたいもの">
               <ul className="space-y-2">
