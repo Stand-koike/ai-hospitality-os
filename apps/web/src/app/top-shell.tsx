@@ -233,8 +233,15 @@ function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
  * スマホの初期表示（左カード）用の簡易表示。
  * 名前とリピーターかどうかだけを出し、詳細は下部のボタンから全画面で開く。
  * 日付・目的・メモ・リンク類はここには出さない（Inn はオーナー指定、その他も同方針）。
+ * Inn の到着では、同一人物の確認の対象の行にだけ左の赤い線を付ける。
  */
-type PreviewName = { key: string; name: string; isRepeat: boolean };
+type PreviewName = {
+  key: string;
+  name: string;
+  isRepeat: boolean;
+  /** 同一人物の確認の対象。行の左に赤い線だけを付け、文字では説明しない */
+  needsCheck?: boolean;
+};
 
 function MobileNameList({
   label,
@@ -265,13 +272,96 @@ function MobileNameList({
           {rows.map((row) => (
             <li
               key={row.key}
-              className="flex flex-wrap items-center gap-2 py-2 text-sm"
+              className={`flex flex-wrap items-center gap-2 border-l-4 py-2 pl-2 text-sm ${
+                row.needsCheck ? "border-red-400" : "border-transparent"
+              }`}
             >
               <span className="font-medium text-zinc-900">{row.name}</span>
               {row.isRepeat && (
                 <span className="rounded bg-sky-800 px-2 py-0.5 text-xs font-semibold text-white">
                   リピーター
                 </span>
+              )}
+              {row.needsCheck && <span className="sr-only">要確認</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * スマホの Gestリスト左カード用の検索画面。
+ * 狭い幅でも検索ボタンが隠れないよう縦並びにするだけで、
+ * 検索の対象・結果の項目（なぜ出たかのヒット表示）は詳細と同じにする。
+ */
+function MobileGuestSearch({
+  results,
+  query,
+}: {
+  results: GuestSearchResult[];
+  query: string;
+}) {
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
+      <form method="get" action="/" className="flex flex-col gap-2">
+        <input type="hidden" name="section" value="guest-list" />
+        <input
+          type="search"
+          name="q"
+          defaultValue={query}
+          placeholder="名前・電話・メール・滞在日・部屋・目的・記録の言葉で探す"
+          aria-label="お客様を検索"
+          className="min-h-11 w-full rounded-md border border-zinc-300 bg-white px-3 text-sm"
+        />
+        <button
+          type="submit"
+          className="min-h-11 w-full rounded-md bg-zinc-900 px-4 text-sm font-medium text-white"
+        >
+          探す
+        </button>
+      </form>
+      <p className="mt-2 text-xs text-zinc-500">
+        記録に書かれた言葉で探します。同行の方、滞在目的、予約メモ、記録カテゴリ、時系列メモも対象です。
+      </p>
+      {query.trim() && (
+        <p className="mt-3 text-sm text-zinc-600">
+          「{query.trim()}」の結果: {results.length} 名
+        </p>
+      )}
+      {results.length === 0 ? (
+        <p className="mt-4 text-sm text-zinc-500">
+          {query.trim()
+            ? "当たるお客様はいません。記録された言葉を変えて探してください。"
+            : "まだ登録がありません。"}
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-zinc-100">
+          {results.map((g) => (
+            <li key={g.id} className="py-3">
+              <Link
+                href={`/guests/${g.id}`}
+                className="font-medium text-blue-800 hover:underline"
+              >
+                {g.displayName}
+              </Link>
+              <p className="mt-1 text-xs text-zinc-500">
+                予約 {g.linkedReservationCount} · 完了滞在 {g.completedStayCount}
+                {g.contactEmail ? ` · ${g.contactEmail}` : ""}
+                {g.contactPhone ? ` · ${g.contactPhone}` : ""}
+              </p>
+              {g.hits.length > 0 && (
+                <ul className="mt-2 space-y-1 text-xs text-zinc-700">
+                  {g.hits.map((hit, i) => (
+                    <li key={`${hit.label}-${i}`}>
+                      <span className="font-medium text-zinc-500">
+                        {hit.label}:{" "}
+                      </span>
+                      {hit.text}
+                    </li>
+                  ))}
+                </ul>
               )}
             </li>
           ))}
@@ -314,6 +404,12 @@ function MobilePreview({
               key: row.reservationId,
               name: row.displayName,
               isRepeat: row.isRepeatGuest,
+              // 上の赤い確認に出ている候補（保留中の同一人物候補と紐付け待ち）と同じ人
+              needsCheck:
+                brief.pendingRepeatMatches.some(
+                  (m) => m.reservationId === row.reservationId,
+                ) ||
+                props.unresolvedPreview.some((r) => r.id === row.reservationId),
             }))}
             emptyMessage="本日の到着はありません。"
           />
@@ -348,16 +444,11 @@ function MobilePreview({
       );
       break;
     case "guest-list":
+      // 左カードから直接探せるよう、最初から検索画面にする（対象・方針は詳細と同じ）
       body = (
-        <MobileNameList
-          label="お客様"
-          rows={props.guestResults.slice(0, 8).map((g) => ({
-            key: g.id,
-            name: g.displayName,
-            isRepeat: false,
-          }))}
-          emptyMessage="まだ登録がありません。"
-          total={props.guestResults.length}
+        <MobileGuestSearch
+          results={props.guestResults}
+          query={props.guestQuery}
         />
       );
       break;

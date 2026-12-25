@@ -220,6 +220,14 @@ assert(
   topShell.includes("mobileFull") && topShell.includes("一覧に戻る"),
   "mobile open button switches to a full-screen detail with a way back",
 );
+assert(
+  topShell.includes("needsCheck") && topShell.includes("border-red-400"),
+  "identity-check candidates are marked with a red line in the mobile arrivals",
+);
+assert(
+  topShell.includes("MobileGuestSearch") && topShell.includes("hit.label"),
+  "mobile guest card is a search screen showing why each guest matched",
+);
 const recordPage = readFileSync(
   join(__dirname, "../src/app/guests/[id]/record/page.tsx"),
   "utf8",
