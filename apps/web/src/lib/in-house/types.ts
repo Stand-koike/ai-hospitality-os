@@ -23,6 +23,8 @@ export type InHouseGuestRow = {
   safetyHint: string | null;
   safetyLines: string[];
   isRepeatGuest: boolean;
+  /** 滞在目的（記録されている場合のみ） */
+  purpose: string | null;
 };
 
 export type InHouseBoard = {

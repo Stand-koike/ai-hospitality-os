@@ -14,6 +14,7 @@ import {
   type RecognitionBriefMetrics,
 } from "@/lib/recognition/brief-metrics";
 import { listPendingRepeatMatchesForBrief, type PendingRepeatMatchBriefRow } from "@/lib/repositories/repeat-match";
+import { getStayByReservationId } from "@/lib/repositories/stays";
 import { listInHouseReservations } from "./in-house";
 import { sortBriefRows } from "./sort-rows";
 import { refreshCompletedStays } from "./stay-status";
@@ -34,6 +35,8 @@ export type BriefRow = {
   guestResolutionStatus: "unresolved" | "linked";
   isRepeatGuest: boolean;
   guestId: string | null;
+  /** 滞在目的（記録されている場合のみ）。予約メモとは別に表示する */
+  purpose: string | null;
   profileGapCount: number;
   repeatPrepAvailable: boolean;
   primaryHref: string;
@@ -68,6 +71,7 @@ function toBriefRow(r: Reservation): BriefRow {
   const repeatPrepAvailable =
     guestId ? repeatPrepBriefAvailable(guestId) : false;
   const notes = r.notes?.trim() || null;
+  const purpose = getStayByReservationId(r.id)?.purpose?.trim() || null;
 
   return {
     reservationId: r.id,
@@ -82,6 +86,7 @@ function toBriefRow(r: Reservation): BriefRow {
     guestResolutionStatus: r.guestResolutionStatus as "unresolved" | "linked",
     isRepeatGuest: isRepeat,
     guestId,
+    purpose,
     profileGapCount,
     repeatPrepAvailable,
     primaryHref: guestId ? `/guests/${guestId}` : `/resolution/${r.id}`,

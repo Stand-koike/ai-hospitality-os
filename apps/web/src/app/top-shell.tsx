@@ -4,13 +4,16 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { TodaysBrief } from "@/lib/brief/today";
 import { splitRepeatRows } from "@/lib/brief/sort-rows";
+import type { GuestSearchResult } from "@/lib/guests/search";
 import type { InHouseGuestRow } from "@/lib/in-house/types";
 import {
+  AvoidUnconfirmedNotice,
   BriefList,
-  BriefSections,
-  PendingRepeatMatchesPanel,
+  IdentityCheckPanel,
   RecognitionMetricsPanel,
 } from "./brief-section";
+import { GuestSearch } from "./guest-search";
+import { ReservationView, type ReservationViewRow } from "./reservation-view";
 import { StaffLogoutButton } from "./staff-logout-button";
 import {
   DEFAULT_TOP_SECTION_ID,
@@ -28,17 +31,14 @@ export type UnresolvedPreviewRow = {
   externalReservationId: string;
 };
 
-export type GuestPreviewRow = {
-  id: string;
-  displayName: string;
-};
-
 type TopShellProps = {
   brief: TodaysBrief;
   initialSection: TopSectionId;
   inHouseRows: InHouseGuestRow[];
-  guestPreview: GuestPreviewRow[];
+  guestResults: GuestSearchResult[];
+  guestQuery: string;
   guestTotal: number;
+  reservationRows: ReservationViewRow[];
   unresolvedPreview: UnresolvedPreviewRow[];
   notice?: string;
 };
@@ -55,77 +55,122 @@ function sectionMeta(
   props: TopShellProps,
 ): SectionMeta {
   const { brief } = props;
-  const metrics = brief.recognitionMetrics;
   switch (id) {
-    case "today": {
-      const parts: string[] = [];
-      if (brief.arrivals.length > 0) parts.push(`到着 ${brief.arrivals.length} 組`);
-      if (brief.departures.length > 0)
-        parts.push(`出発 ${brief.departures.length} 組`);
+    case "todays-inn": {
+      const checkCount =
+        brief.pendingRepeatMatches.length + brief.unresolvedCount;
       return {
         status:
-          parts.length > 0
-            ? parts.join(" ・ ")
-            : "本日の到着・出発はありません",
-        needsAttention: brief.avoidUnconfirmedNames.length > 0,
+          brief.arrivals.length > 0
+            ? `本日の到着 ${brief.arrivals.length} 組`
+            : "本日の到着はありません",
+        needsAttention: checkCount > 0 || brief.avoidUnconfirmedNames.length > 0,
       };
     }
-    case "repeat": {
-      const repeatArrivals = brief.arrivals.filter((r) => r.isRepeatGuest).length;
-      if (metrics.prepRemainingNames.length > 0) {
-        return {
-          status: `まだ：準備残り ${metrics.prepRemainingNames.length} 組`,
-          needsAttention: true,
-        };
-      }
-      if (brief.pendingRepeatMatches.length > 0) {
-        return {
-          status: `まだ：リピート候補の確認 ${brief.pendingRepeatMatches.length} 件`,
-          needsAttention: true,
-        };
-      }
+    case "todays-out":
       return {
         status:
-          repeatArrivals > 0
-            ? `リピーター到着 ${repeatArrivals} 組`
-            : "本日のリピーター到着はありません",
+          brief.departures.length > 0
+            ? `本日の出発 ${brief.departures.length} 組`
+            : "本日の出発はありません",
         needsAttention: false,
       };
-    }
-    case "in-house":
+    case "stay-now":
       return {
         status:
           brief.inHouseCount > 0
-            ? `館内滞在 ${brief.inHouseCount} 組`
-            : "館内滞在はいません",
+            ? `滞在中 ${brief.inHouseCount} 組`
+            : "滞在中のお客様はいません",
         needsAttention: false,
       };
-    case "resolution":
-      return {
-        status:
-          brief.unresolvedCount > 0
-            ? `まだ：紐付け待ち ${brief.unresolvedCount} 件`
-            : "紐付け待ちはありません",
-        needsAttention: brief.unresolvedCount > 0,
-      };
-    case "guests":
+    case "guest-list":
       return {
         status: `${props.guestTotal} 名のお客様`,
         needsAttention: false,
       };
-    case "import":
-      return { status: "予約データの追加・更新", needsAttention: false };
+    case "reservation":
+      return {
+        status: `予約 ${props.reservationRows.length} 件`,
+        needsAttention: brief.unresolvedCount > 0,
+      };
   }
 }
 
-function InHouseSection({ rows }: { rows: InHouseGuestRow[] }) {
-  const staying = rows.filter((r) => r.section === "in_house");
+function TodaysInnSection({ props }: { props: TopShellProps }) {
+  const { brief } = props;
+  const arrivalSplit = splitRepeatRows(brief.arrivals);
+  return (
+    <div className="flex flex-col gap-6">
+      <IdentityCheckPanel
+        brief={brief}
+        unresolvedRows={props.unresolvedPreview.map((r) => ({
+          id: r.id,
+          bookerName: r.bookerName,
+          checkInDate: r.checkInDate,
+          checkOutDate: r.checkOutDate,
+        }))}
+      />
+      <AvoidUnconfirmedNotice brief={brief} />
+      {arrivalSplit.repeats.length > 0 && (
+        <BriefList
+          title={`リピーター到着（${arrivalSplit.repeats.length}）`}
+          rows={arrivalSplit.repeats}
+          emptyMessage=""
+          emphasizeRepeats
+        />
+      )}
+      <BriefList
+        title={
+          arrivalSplit.repeats.length > 0
+            ? `その他の到着（${arrivalSplit.others.length}）`
+            : `到着（${brief.arrivals.length}）`
+        }
+        rows={arrivalSplit.others}
+        emptyMessage="本日の到着はありません。"
+      />
+      <RecognitionMetricsPanel brief={brief} />
+    </div>
+  );
+}
+
+function TodaysOutSection({ brief }: { brief: TodaysBrief }) {
+  const departureSplit = splitRepeatRows(brief.departures);
+  return (
+    <div className="flex flex-col gap-6">
+      {departureSplit.repeats.length > 0 && (
+        <BriefList
+          title={`リピーター出発（${departureSplit.repeats.length}）`}
+          rows={departureSplit.repeats}
+          emptyMessage=""
+          emphasizeRepeats
+        />
+      )}
+      <BriefList
+        title={
+          departureSplit.repeats.length > 0
+            ? `その他の出発（${departureSplit.others.length}）`
+            : `出発（${brief.departures.length}）`
+        }
+        rows={departureSplit.others}
+        emptyMessage="本日の出発はありません。"
+      />
+    </div>
+  );
+}
+
+function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
+  const staying = rows
+    .filter((r) => r.section === "in_house")
+    .sort((a, b) => {
+      if (a.isRepeatGuest !== b.isRepeatGuest) return a.isRepeatGuest ? -1 : 1;
+      return a.displayName.localeCompare(b.displayName, "ja");
+    });
   if (staying.length === 0) {
-    return <p className="text-sm text-zinc-500">館内滞在のお客様はいません。</p>;
+    return <p className="text-sm text-zinc-500">滞在中のお客様はいません。</p>;
   }
   return (
     <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
-      {staying.slice(0, 8).map((row) => (
+      {staying.map((row) => (
         <li key={row.reservationId} className="px-4 py-3 text-sm">
           <Link
             href={`/guests/${row.guestId}`}
@@ -142,6 +187,11 @@ function InHouseSection({ rows }: { rows: InHouseGuestRow[] }) {
             {row.checkInDate} – {row.checkOutDate}
             {row.roomLabel ? ` · ${row.roomLabel}` : ""}
           </p>
+          {row.purpose && (
+            <p className="mt-1 text-sm font-medium text-zinc-900">
+              目的: {row.purpose}
+            </p>
+          )}
           {row.safetyLines.length > 0 && (
             <ul className="mt-1 space-y-0.5 text-xs text-red-900">
               {row.safetyLines.map((line) => (
@@ -149,114 +199,52 @@ function InHouseSection({ rows }: { rows: InHouseGuestRow[] }) {
               ))}
             </ul>
           )}
+          <span className="mt-2 flex flex-wrap gap-3 text-xs">
+            <Link
+              href={`/guests/${row.guestId}/stays/${row.reservationId}`}
+              className="text-blue-800 underline"
+            >
+              この滞在の記録
+            </Link>
+            <Link
+              href={`/guests/${row.guestId}#stay-history`}
+              className="text-zinc-700 underline"
+            >
+              滞在履歴
+            </Link>
+            <Link
+              href={`/guests/${row.guestId}/record?reservationId=${row.reservationId}`}
+              className="text-zinc-700 underline"
+            >
+              記録する
+            </Link>
+          </span>
         </li>
       ))}
     </ul>
-  );
-}
-
-function ResolutionSection({ props }: { props: TopShellProps }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <PendingRepeatMatchesPanel brief={props.brief} />
-      {props.unresolvedPreview.length === 0 ? (
-        <p className="text-sm text-zinc-500">未解決の予約はありません。</p>
-      ) : (
-        <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
-          {props.unresolvedPreview.slice(0, 8).map((r) => (
-            <li key={r.id} className="px-4 py-3 text-sm">
-              <Link
-                href={`/resolution/${r.id}`}
-                className="font-medium text-blue-800 hover:underline"
-              >
-                {r.bookerName}
-              </Link>
-              <p className="mt-1 text-xs text-zinc-500">
-                {r.checkInDate} – {r.checkOutDate} · {r.externalReservationId}
-              </p>
-            </li>
-          ))}
-        </ul>
-      )}
-      {props.brief.unresolvedCount > props.unresolvedPreview.length && (
-        <p className="text-xs text-zinc-500">
-          ほか {props.brief.unresolvedCount - props.unresolvedPreview.length} 件は「開く」から確認できます。
-        </p>
-      )}
-    </div>
-  );
-}
-
-function GuestsSection({ props }: { props: TopShellProps }) {
-  if (props.guestPreview.length === 0) {
-    return <p className="text-sm text-zinc-500">まだ登録がありません。</p>;
-  }
-  return (
-    <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 bg-white">
-      {props.guestPreview.slice(0, 8).map((g) => (
-        <li key={g.id} className="px-4 py-3 text-sm">
-          <Link
-            href={`/guests/${g.id}`}
-            className="font-medium text-blue-800 hover:underline"
-          >
-            {g.displayName}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function RepeatSection({ brief }: { brief: TodaysBrief }) {
-  const arrivalSplit = splitRepeatRows(brief.arrivals);
-  const departureSplit = splitRepeatRows(brief.departures);
-  const hasAny = arrivalSplit.repeats.length > 0 || departureSplit.repeats.length > 0;
-  return (
-    <div className="flex flex-col gap-4">
-      <RecognitionMetricsPanel brief={brief} />
-      <PendingRepeatMatchesPanel brief={brief} />
-      {arrivalSplit.repeats.length > 0 && (
-        <BriefList
-          title={`リピーター到着（${arrivalSplit.repeats.length}）`}
-          rows={arrivalSplit.repeats}
-          emptyMessage=""
-          emphasizeRepeats
-        />
-      )}
-      {departureSplit.repeats.length > 0 && (
-        <BriefList
-          title={`リピーター出発（${departureSplit.repeats.length}）`}
-          rows={departureSplit.repeats}
-          emptyMessage=""
-          emphasizeRepeats
-        />
-      )}
-      {!hasAny && (
-        <p className="text-sm text-zinc-500">
-          本日のリピーター到着・出発はありません。
-        </p>
-      )}
-    </div>
   );
 }
 
 function renderSectionContent(id: TopSectionId, props: TopShellProps) {
   switch (id) {
-    case "today":
-      return <BriefSections brief={props.brief} />;
-    case "repeat":
-      return <RepeatSection brief={props.brief} />;
-    case "in-house":
-      return <InHouseSection rows={props.inHouseRows} />;
-    case "resolution":
-      return <ResolutionSection props={props} />;
-    case "guests":
-      return <GuestsSection props={props} />;
-    case "import":
+    case "todays-inn":
+      return <TodaysInnSection props={props} />;
+    case "todays-out":
+      return <TodaysOutSection brief={props.brief} />;
+    case "stay-now":
+      return <StayNowSection rows={props.inHouseRows} />;
+    case "guest-list":
       return (
-        <p className="text-sm leading-relaxed text-zinc-600">
-          標準 CSV・手動登録・表データは同一パイプラインで取り込みます。予約の追加や更新は「取り込みを開く」から行ってください。
-        </p>
+        <GuestSearch
+          results={props.guestResults}
+          query={props.guestQuery}
+          formAction="/"
+          hiddenSection="guest-list"
+        />
+      );
+    case "reservation":
+      return (
+        <ReservationView rows={props.reservationRows} today={props.brief.date} />
       );
   }
 }
@@ -292,6 +280,9 @@ export function TopShell(props: TopShellProps) {
     } else {
       url.searchParams.set("section", id);
     }
+    if (id !== "guest-list") {
+      url.searchParams.delete("q");
+    }
     window.history.pushState(null, "", url);
     window.scrollTo({ top: 0 });
   }
@@ -305,7 +296,15 @@ export function TopShell(props: TopShellProps) {
               <p className="text-sm font-medium text-zinc-500">藍 ai</p>
               <p className="mt-0.5 text-sm text-zinc-500">{props.brief.date}</p>
             </div>
-            <StaffLogoutButton />
+            <div className="flex items-center gap-3">
+              <Link
+                href="/import"
+                className="text-sm text-zinc-600 underline hover:text-zinc-900"
+              >
+                取り込み
+              </Link>
+              <StaffLogoutButton />
+            </div>
           </header>
 
           {props.notice === "unlinked" && (

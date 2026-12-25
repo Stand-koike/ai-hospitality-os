@@ -1,22 +1,38 @@
 import Link from "next/link";
+import { searchGuests } from "@/lib/guests/search";
 import { listGuestsWithStats } from "@/lib/guests/stats";
 import { dynamic } from "@/lib/route-segment-config";
+import { GuestSearch } from "../guest-search";
 
 export { dynamic };
 
-export default function GuestsPage() {
+type Props = {
+  searchParams: Promise<{ q?: string }>;
+};
+
+export default async function GuestsPage({ searchParams }: Props) {
+  const sp = await searchParams;
   const guests = listGuestsWithStats();
+  const query = sp.q ?? "";
+  const results = searchGuests(query);
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link href="/" className="text-sm text-blue-700 underline">
-        ← 今日のブリーフ
+      <Link href="/?section=guest-list" className="text-sm text-blue-700 underline">
+        ← Gestリスト
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">お客様一覧</h1>
       <p className="mt-2 text-sm text-zinc-600">
         紐付け済みのお客様（{guests.length} 件）
       </p>
-      {guests.length === 0 ? (
+      <div className="mt-6">
+        <GuestSearch
+          results={results}
+          query={query}
+          formAction="/guests"
+        />
+      </div>
+      {results.length === 0 && !query.trim() && (
         <p className="mt-8 text-zinc-500">
           まだ登録がありません。{" "}
           <Link href="/resolution" className="underline">
@@ -24,24 +40,6 @@ export default function GuestsPage() {
           </Link>
           で新規作成してください。
         </p>
-      ) : (
-        <ul className="mt-6 divide-y divide-zinc-200 rounded-xl border border-zinc-200 bg-white">
-          {guests.map((g) => (
-            <li key={g.id} className="px-4 py-3">
-              <Link
-                href={`/guests/${g.id}`}
-                className="font-medium text-blue-800 hover:underline"
-              >
-                {g.displayName}
-              </Link>
-              <p className="mt-1 text-xs text-zinc-500">
-                予約 {g.linkedReservationCount} · 完了滞在 {g.completedStayCount}
-                {g.contactEmail ? ` · ${g.contactEmail}` : ""}
-                {g.contactPhone ? ` · ${g.contactPhone}` : ""}
-              </p>
-            </li>
-          ))}
-        </ul>
       )}
     </main>
   );

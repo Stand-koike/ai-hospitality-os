@@ -9,9 +9,12 @@ import {
 
 export function StayPurposeForm({
   reservationId,
+  reservationLabel,
   initialPurpose,
 }: {
   reservationId: string;
+  /** どの予約の目的を入れているかを示す表示（任意） */
+  reservationLabel?: string;
   initialPurpose: string | null;
 }) {
   const router = useRouter();
@@ -41,6 +44,11 @@ export function StayPurposeForm({
   return (
     <div className="mt-4">
       <h3 className="text-sm font-medium text-zinc-800">滞在目的</h3>
+      {reservationLabel && (
+        <p className="mt-1 text-xs font-medium text-zinc-700">
+          対象の予約: {reservationLabel}
+        </p>
+      )}
       <p className="mt-1 text-xs text-zinc-500">
         タップで選ぶか、短い言葉を入力します。お客様情報の「今回の滞在」に出ます。
       </p>

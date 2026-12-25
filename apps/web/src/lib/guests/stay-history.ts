@@ -60,13 +60,48 @@ export function countUnassignedRecords(guestId: string): number {
   }).length;
 }
 
+export type NextReservation = {
+  reservationId: string;
+  checkInDate: string;
+  checkOutDate: string;
+};
+
+/**
+ * 次の予約（未来の予約のうち最も早いもの）。
+ * 滞在履歴には入れず、お客様画面で「次の予約」として日付だけを示すためのもの。
+ */
+export function nextReservation(
+  guestId: string,
+  today = getFacilityToday(),
+): NextReservation | null {
+  const future = listReservations()
+    .filter(
+      (r) =>
+        r.guestId === guestId &&
+        r.guestResolutionStatus === "linked" &&
+        r.checkInDate > today,
+    )
+    .sort((a, b) => a.checkInDate.localeCompare(b.checkInDate));
+  const first = future[0];
+  if (!first) return null;
+  return {
+    reservationId: first.id,
+    checkInDate: first.checkInDate,
+    checkOutDate: first.checkOutDate,
+  };
+}
+
 export function buildStayHistory(
   guestId: string,
   today = getFacilityToday(),
 ): StayHistoryRow[] {
   const current = pickCurrentReservation(guestId, today);
+  // 滞在履歴は「過ぎた滞在」と「今回の滞在」だけ。未来の予約は入れない。
   const linked = listReservations().filter(
-    (r) => r.guestId === guestId && r.guestResolutionStatus === "linked",
+    (r) =>
+      r.guestId === guestId &&
+      r.guestResolutionStatus === "linked" &&
+      r.checkInDate <= today,
   );
   const stays = listStaysForGuest(guestId);
   const byReservation = new Map(stays.map((s) => [s.reservationId, s]));
