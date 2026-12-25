@@ -2,7 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFacilityToday } from "@/lib/brief/timezone";
 import { buildProfileGaps } from "@/lib/guests/profile-gaps";
-import { buildGuestSummary } from "@/lib/guests/summary";
+import {
+  buildGuestSummary,
+  listLinkedReservationsForGuest,
+  resolveRecordReservation,
+} from "@/lib/guests/summary";
 import { getCategoryDef } from "@/lib/moments/categories";
 import {
   latestMomentsByCategory,
@@ -32,14 +36,34 @@ import { TimelineNoteForm } from "../timeline-note-form";
 
 export { dynamic };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ reservationId?: string }>;
+};
 
-export default async function GuestRecordPage({ params }: Props) {
+function reservationLabel(r: {
+  checkInDate: string;
+  checkOutDate: string;
+  externalReservationId: string;
+  roomLabel: string | null;
+}): string {
+  const room = r.roomLabel ? ` ・ ${r.roomLabel}` : "";
+  return `${r.checkInDate} – ${r.checkOutDate}${room}（予約ID: ${r.externalReservationId}）`;
+}
+
+export default async function GuestRecordPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const sp = await searchParams;
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
 
-  const current = summary.currentReservation;
+  const linkedReservations = listLinkedReservationsForGuest(id);
+  // 扱っている予約は明示指定を最優先する（同じお客様の別予約を対象にしない）
+  const current = resolveRecordReservation(id, sp.reservationId ?? null);
+  const captureReservationId = relatedReservationIdForCapture(
+    id,
+    current?.id ?? null,
+  );
   const partyRow =
     current?.id != null ? getPartyByReservationId(current.id) : null;
   const partyMemberNames = (partyRow?.memberNames ?? "")
@@ -109,10 +133,7 @@ export default async function GuestRecordPage({ params }: Props) {
             profileGapCount: gaps.profileGapCount,
             gaps: gaps.gaps,
           }}
-          relatedReservationId={relatedReservationIdForCapture(
-            id,
-            current?.id ?? null,
-          )}
+          relatedReservationId={captureReservationId}
           safetyLines={profileDisplay.safetyLines}
           latestByCategory={latestByCategory}
           recordedPresetKeys={recordedPresetKeys}
@@ -121,8 +142,39 @@ export default async function GuestRecordPage({ params }: Props) {
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
+        {linkedReservations.length > 1 && (
+          <div className="mt-2">
+            <p className="text-xs text-zinc-600">
+              このお客様には予約が {linkedReservations.length} 件あります。記録と紐付け解除の対象にする予約を選んでください。
+            </p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {linkedReservations.map((r) => {
+                const selected = current?.id === r.id;
+                return (
+                  <li key={r.id}>
+                    <Link
+                      href={`/guests/${id}/record?reservationId=${r.id}`}
+                      aria-current={selected ? "true" : undefined}
+                      className={`inline-block rounded-full border px-3 py-1.5 text-xs ${
+                        selected
+                          ? "border-zinc-900 bg-zinc-900 font-semibold text-white"
+                          : "border-zinc-300 bg-white text-zinc-700"
+                      }`}
+                    >
+                      {selected ? "対象中： " : ""}
+                      {reservationLabel(r)}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         {current ? (
           <>
+            <p className="mt-2 text-sm text-zinc-700">
+              対象の予約: {reservationLabel(current)}
+            </p>
             {showCheckInButton && (
               <CheckInCompleteButton reservationId={current.id} />
             )}
@@ -134,7 +186,10 @@ export default async function GuestRecordPage({ params }: Props) {
               reservationId={current.id}
               initial={getPartyByReservationId(current.id) ?? null}
             />
-            <UnlinkReservationButton reservationId={current.id} />
+            <UnlinkReservationButton
+              reservationId={current.id}
+              reservationLabel={reservationLabel(current)}
+            />
           </>
         ) : (
           <p className="mt-2 text-sm text-zinc-500">
@@ -149,14 +204,14 @@ export default async function GuestRecordPage({ params }: Props) {
         viewerIsAdmin={viewerIsAdmin}
         partyMemberNames={partyMemberNames}
         allowEdit
-        relatedReservationId={current?.id ?? null}
+        relatedReservationId={captureReservationId}
       />
 
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">時系列メモ</h2>
         <TimelineNoteForm
           guestId={id}
-          relatedReservationId={current?.id ?? null}
+          relatedReservationId={captureReservationId}
         />
       </section>
     </main>

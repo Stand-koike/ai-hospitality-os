@@ -5,6 +5,7 @@ import { getFacilityToday } from "@/lib/brief/timezone";
 import { isValidCategoryId } from "@/lib/moments/categories";
 import { getGuestById } from "@/lib/repositories/guests";
 import { createGuestMoment, listMomentsForGuest } from "@/lib/repositories/moments";
+import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
 import {
   listPendingPromptsForGuest,
   updateCapturePromptStatus,
@@ -71,7 +72,10 @@ export async function POST(request: Request, { params }: Props) {
       summary,
       detail: detail || null,
       presetKey: presetKey ?? null,
-      relatedReservationId: relatedReservationId ?? null,
+      relatedReservationId: relatedReservationIdForCapture(
+        id,
+        relatedReservationId ?? null,
+      ),
       createdBy: staffLabelFromSession(auth.session),
       subjectWho: subjectWho ?? null,
     });

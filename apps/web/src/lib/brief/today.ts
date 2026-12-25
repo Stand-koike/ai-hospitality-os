@@ -7,6 +7,7 @@ import { repeatPrepBriefAvailable } from "@/lib/profiling/repeat-prep";
 import { arrivalDisplayForReservation } from "@/lib/guests/display-name";
 import { buildConsolidatedSafetyLines } from "@/lib/guests/safety-display";
 import { listDisplayAvoidances } from "@/lib/repositories/guest-avoid";
+import { listAllergyMomentsForGuest } from "@/lib/guests/allergy-moments";
 import { hasSafetyKeyword } from "./safety-notes";
 import {
   buildRecognitionBriefMetrics,
@@ -134,7 +135,11 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
 
   const scopedGuestIds = linkedGuestIdsForDay(all, today, inHouse);
   const avoidUnconfirmedNames = scopedGuestIds
-    .filter((gid) => listDisplayAvoidances(gid).length === 0)
+    .filter(
+      (gid) =>
+        listDisplayAvoidances(gid).length === 0 &&
+        listAllergyMomentsForGuest(gid).length === 0,
+    )
     .map((gid) => getGuestById(gid)?.displayName ?? "（不明）")
     .sort((a, b) => a.localeCompare(b, "ja"));
 

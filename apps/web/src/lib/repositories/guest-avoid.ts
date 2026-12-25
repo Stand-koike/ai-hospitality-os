@@ -197,9 +197,11 @@ export function moveAvoidancesToDetachedOnUnlink(input: {
   const db = getDb();
   let moved = 0;
   for (const r of rows) {
+    // 別の予約に明示的に紐づく行は動かさない（予約未指定の行のみ時間帯で判定する）
     const tied =
       r.relatedReservationId === input.reservationId ||
-      (input.linkedSince &&
+      (!r.relatedReservationId &&
+        input.linkedSince &&
         r.recordedAt >= input.linkedSince &&
         r.recordedAt <= input.unlinkedAt);
     if (!tied) continue;

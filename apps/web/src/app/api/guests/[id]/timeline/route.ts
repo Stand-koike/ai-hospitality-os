@@ -4,6 +4,7 @@ import {
 } from "@/lib/auth/request-session";
 import { getGuestById } from "@/lib/repositories/guests";
 import { createTimelineEntry } from "@/lib/repositories/timeline";
+import { relatedReservationIdForCapture } from "@/lib/guests/capture-related-reservation";
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +71,7 @@ export async function POST(request: Request, { params }: Props) {
   const entry = createTimelineEntry({
     guestId: id,
     body: text,
-    relatedReservationId,
+    relatedReservationId: relatedReservationIdForCapture(id, relatedReservationId),
     createdBy: staffLabelFromSession(session),
   });
 

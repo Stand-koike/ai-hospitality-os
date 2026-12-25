@@ -43,6 +43,11 @@ export function GuestAttentionSection({
                         （{item.subjectWho}）
                       </span>
                     )}
+                    {item.sourceCategoryLabel && (
+                      <span className="ml-1 text-xs text-zinc-600">
+                        （「{item.sourceCategoryLabel}」の記録）
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

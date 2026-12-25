@@ -1,8 +1,14 @@
 import { buildAvoidSafetyLines } from "@/lib/repositories/guest-avoid";
+import { listAllergyMomentsForGuest } from "./allergy-moments";
 
 export function safetyHighlightLines(guestId: string | null | undefined): string[] {
   if (!guestId) return [];
-  return buildAvoidSafetyLines(guestId);
+  const allergyLines = listAllergyMomentsForGuest(guestId).map((m) => {
+    const who =
+      m.subjectWho && m.subjectWho !== "本人" ? `（${m.subjectWho}）` : "";
+    return `【避けたい】${m.summary}${who}（「${m.categoryLabel}」の記録）`;
+  });
+  return [...buildAvoidSafetyLines(guestId), ...allergyLines];
 }
 
 export function migrationHeaderLines(): string[] {

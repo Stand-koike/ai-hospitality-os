@@ -17,7 +17,18 @@ export function isClearNegationAvoidText(text: string | null | undefined): boole
     .replace(/[\s　、。.,!！?？「」『』()（）・]/g, "")
     .trim();
   if (!t) return false;
-  if (/^(なし|無し|ナシ)$/.test(t)) return true;
+  if (/^(なし|無し|ナシ|なしです|ありません|ないです)$/.test(t)) return true;
+  // 「特になし」「特にありません」「問題なし」など、文全体が「無い」を伝えるだけの文。
+  // 食材名や注意が続く文は末尾一致にならないため、ここでは拒否対象にしない。
+  if (
+    /^(特に|とくに)(何も|なにも)?(なし|無し|ない|ありません|ございません|ないです)$/.test(
+      t,
+    ) ||
+    /^(問題|もんだい)(なし|無し|ない|ありません|ございません|ないです)$/.test(t) ||
+    /^(何も|なにも)(なし|無し|ない|ありません)$/.test(t)
+  ) {
+    return true;
+  }
   if (/苦手|嫌い|食べられ|腫|かゆ|痛|不可|ダメ|だめ|禁止|症状/.test(t)) {
     return false;
   }

@@ -44,6 +44,40 @@ export function pickCurrentReservation(
   return linked[linked.length - 1] ?? null;
 }
 
+/** そのお客様に紐付け済みの予約（日付順） */
+export function listLinkedReservationsForGuest(
+  guestId: string,
+): (typeof reservations.$inferSelect)[] {
+  return listReservations()
+    .filter(
+      (r) => r.guestId === guestId && r.guestResolutionStatus === "linked",
+    )
+    .sort(
+      (a, b) =>
+        a.checkInDate.localeCompare(b.checkInDate) ||
+        a.checkOutDate.localeCompare(b.checkOutDate) ||
+        a.id.localeCompare(b.id),
+    );
+}
+
+/**
+ * 記録画面で扱う予約。明示指定（?reservationId=）があればそれを最優先し、
+ * 無ければ従来の「現在の予約」を使う。別の予約を勝手に対象にしないための入口。
+ */
+export function resolveRecordReservation(
+  guestId: string,
+  requestedReservationId: string | null | undefined,
+  today = getFacilityToday(),
+): typeof reservations.$inferSelect | null {
+  if (requestedReservationId) {
+    const requested = listLinkedReservationsForGuest(guestId).find(
+      (r) => r.id === requestedReservationId,
+    );
+    if (requested) return requested;
+  }
+  return pickCurrentReservation(guestId, today);
+}
+
 export function buildGuestSummary(
   guestId: string,
   today = getFacilityToday(),
