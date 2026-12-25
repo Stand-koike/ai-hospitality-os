@@ -12,6 +12,7 @@ import {
   IdentityCheckPanel,
   RecognitionMetricsPanel,
 } from "./brief-section";
+import { withReturnPath } from "@/lib/return-path";
 import { GuestSearch } from "./guest-search";
 import { ReservationView, type ReservationViewRow } from "./reservation-view";
 import { StaffLogoutButton } from "./staff-logout-button";
@@ -23,7 +24,7 @@ import {
   type TopSectionId,
 } from "./top-sections";
 
-export type UnresolvedPreviewRow = {
+export type TodaysUnresolvedRow = {
   id: string;
   bookerName: string;
   checkInDate: string;
@@ -34,12 +35,14 @@ export type UnresolvedPreviewRow = {
 type TopShellProps = {
   brief: TodaysBrief;
   initialSection: TopSectionId;
+  /** URL の view=full（スマホで全画面表示から始めるか） */
+  initialFull: boolean;
   inHouseRows: InHouseGuestRow[];
   guestResults: GuestSearchResult[];
   guestQuery: string;
   guestTotal: number;
   reservationRows: ReservationViewRow[];
-  unresolvedPreview: UnresolvedPreviewRow[];
+  todaysUnresolved: TodaysUnresolvedRow[];
   notice?: string;
 };
 
@@ -57,14 +60,14 @@ function sectionMeta(
   const { brief } = props;
   switch (id) {
     case "todays-inn": {
-      const checkCount =
-        brief.pendingRepeatMatches.length + brief.unresolvedCount;
       return {
         status:
           brief.arrivals.length > 0
             ? `本日の到着 ${brief.arrivals.length} 組`
             : "本日の到着はありません",
-        needsAttention: checkCount > 0 || brief.avoidUnconfirmedNames.length > 0,
+        needsAttention:
+          brief.identityCheckCount > 0 ||
+          brief.avoidUnconfirmedNames.length > 0,
       };
     }
     case "todays-out":
@@ -96,19 +99,26 @@ function sectionMeta(
   }
 }
 
-function TodaysInnSection({ props }: { props: TopShellProps }) {
+function TodaysInnSection({
+  props,
+  returnTo,
+}: {
+  props: TopShellProps;
+  returnTo: string;
+}) {
   const { brief } = props;
   const arrivalSplit = splitRepeatRows(brief.arrivals);
   return (
     <div className="flex flex-col gap-6">
       <IdentityCheckPanel
         brief={brief}
-        unresolvedRows={props.unresolvedPreview.map((r) => ({
+        unresolvedRows={props.todaysUnresolved.map((r) => ({
           id: r.id,
           bookerName: r.bookerName,
           checkInDate: r.checkInDate,
           checkOutDate: r.checkOutDate,
         }))}
+        returnTo={returnTo}
       />
       <AvoidUnconfirmedNotice brief={brief} />
       {arrivalSplit.repeats.length > 0 && (
@@ -117,6 +127,7 @@ function TodaysInnSection({ props }: { props: TopShellProps }) {
           rows={arrivalSplit.repeats}
           emptyMessage=""
           emphasizeRepeats
+          returnTo={returnTo}
         />
       )}
       <BriefList
@@ -127,13 +138,20 @@ function TodaysInnSection({ props }: { props: TopShellProps }) {
         }
         rows={arrivalSplit.others}
         emptyMessage="本日の到着はありません。"
+        returnTo={returnTo}
       />
       <RecognitionMetricsPanel brief={brief} />
     </div>
   );
 }
 
-function TodaysOutSection({ brief }: { brief: TodaysBrief }) {
+function TodaysOutSection({
+  brief,
+  returnTo,
+}: {
+  brief: TodaysBrief;
+  returnTo: string;
+}) {
   const departureSplit = splitRepeatRows(brief.departures);
   return (
     <div className="flex flex-col gap-6">
@@ -143,6 +161,7 @@ function TodaysOutSection({ brief }: { brief: TodaysBrief }) {
           rows={departureSplit.repeats}
           emptyMessage=""
           emphasizeRepeats
+          returnTo={returnTo}
         />
       )}
       <BriefList
@@ -153,21 +172,35 @@ function TodaysOutSection({ brief }: { brief: TodaysBrief }) {
         }
         rows={departureSplit.others}
         emptyMessage="本日の出発はありません。"
+        returnTo={returnTo}
       />
     </div>
   );
 }
 
 function stayingRows(rows: InHouseGuestRow[]): InHouseGuestRow[] {
-  return rows
+  const sorted = rows
     .filter((r) => r.section === "in_house")
     .sort((a, b) => {
       if (a.isRepeatGuest !== b.isRepeatGuest) return a.isRepeatGuest ? -1 : 1;
       return a.displayName.localeCompare(b.displayName, "ja");
     });
+  // トップの Stay Now は「滞在中のお客様」を見る場所なので、予約が重なってもお客様ごとに1行にする
+  const seen = new Set<string>();
+  return sorted.filter((r) => {
+    if (seen.has(r.guestId)) return false;
+    seen.add(r.guestId);
+    return true;
+  });
 }
 
-function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
+function StayNowSection({
+  rows,
+  returnTo,
+}: {
+  rows: InHouseGuestRow[];
+  returnTo: string;
+}) {
   const staying = stayingRows(rows);
   if (staying.length === 0) {
     return <p className="text-sm text-zinc-500">滞在中のお客様はいません。</p>;
@@ -177,7 +210,7 @@ function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
       {staying.map((row) => (
         <li key={row.reservationId} className="px-4 py-3 text-sm">
           <Link
-            href={`/guests/${row.guestId}`}
+            href={withReturnPath(`/guests/${row.guestId}`, returnTo)}
             className="font-medium text-blue-800 hover:underline"
           >
             {row.displayName}
@@ -203,22 +236,28 @@ function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
               ))}
             </ul>
           )}
-          <span className="mt-2 flex flex-wrap gap-3 text-xs">
+          <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
             <Link
-              href={`/guests/${row.guestId}/stays/${row.reservationId}`}
-              className="text-blue-800 underline"
+              href={withReturnPath(
+                `/guests/${row.guestId}/stays/${row.reservationId}`,
+                returnTo,
+              )}
+              className="inline-block py-1.5 text-blue-800 underline"
             >
               この滞在の記録
             </Link>
             <Link
-              href={`/guests/${row.guestId}#stay-history`}
-              className="text-zinc-700 underline"
+              href={withReturnPath(`/guests/${row.guestId}#stay-history`, returnTo)}
+              className="inline-block py-1.5 text-zinc-700 underline"
             >
               滞在履歴
             </Link>
             <Link
-              href={`/guests/${row.guestId}/record?reservationId=${row.reservationId}`}
-              className="text-zinc-700 underline"
+              href={withReturnPath(
+                `/guests/${row.guestId}/record?reservationId=${row.reservationId}`,
+                returnTo,
+              )}
+              className="inline-block py-1.5 text-zinc-700 underline"
             >
               記録する
             </Link>
@@ -239,7 +278,9 @@ type PreviewName = {
   key: string;
   name: string;
   isRepeat: boolean;
-  /** 同一人物の確認の対象。行の左に赤い線だけを付け、文字では説明しない */
+  /** 行を押したときの掘り下げ先（お客様画面、または同一人物の確認） */
+  href: string;
+  /** 同一人物の候補が出ている人。行の左に赤い線だけを付け、文字では説明しない */
   needsCheck?: boolean;
 };
 
@@ -270,19 +311,21 @@ function MobileNameList({
       ) : (
         <ul className="mt-2 divide-y divide-zinc-100">
           {rows.map((row) => (
-            <li
-              key={row.key}
-              className={`flex flex-wrap items-center gap-2 border-l-4 py-2 pl-2 text-sm ${
-                row.needsCheck ? "border-red-400" : "border-transparent"
-              }`}
-            >
-              <span className="font-medium text-zinc-900">{row.name}</span>
-              {row.isRepeat && (
-                <span className="rounded bg-sky-800 px-2 py-0.5 text-xs font-semibold text-white">
-                  リピーター
-                </span>
-              )}
-              {row.needsCheck && <span className="sr-only">要確認</span>}
+            <li key={row.key}>
+              <Link
+                href={row.href}
+                className={`flex min-h-11 flex-wrap items-center gap-2 border-l-4 py-2 pl-2 text-sm ${
+                  row.needsCheck ? "border-red-400" : "border-transparent"
+                }`}
+              >
+                <span className="font-medium text-zinc-900">{row.name}</span>
+                {row.isRepeat && (
+                  <span className="rounded bg-sky-800 px-2 py-0.5 text-xs font-semibold text-white">
+                    リピーター
+                  </span>
+                )}
+                {row.needsCheck && <span className="sr-only">要確認</span>}
+              </Link>
             </li>
           ))}
         </ul>
@@ -299,9 +342,11 @@ function MobileNameList({
 function MobileGuestSearch({
   results,
   query,
+  returnTo,
 }: {
   results: GuestSearchResult[];
   query: string;
+  returnTo: string;
 }) {
   return (
     <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
@@ -325,27 +370,27 @@ function MobileGuestSearch({
       <p className="mt-2 text-xs text-zinc-500">
         記録に書かれた言葉で探します。同行の方、滞在目的、予約メモ、記録カテゴリ、時系列メモも対象です。
       </p>
+      {/* 検索する前は検索画面だけにする（お客様の一覧は出さない） */}
       {query.trim() && (
         <p className="mt-3 text-sm text-zinc-600">
           「{query.trim()}」の結果: {results.length} 名
         </p>
       )}
-      {results.length === 0 ? (
-        <p className="mt-4 text-sm text-zinc-500">
-          {query.trim()
-            ? "当たるお客様はいません。記録された言葉を変えて探してください。"
-            : "まだ登録がありません。"}
-        </p>
-      ) : (
-        <ul className="mt-3 divide-y divide-zinc-100">
-          {results.map((g) => (
-            <li key={g.id} className="py-3">
-              <Link
-                href={`/guests/${g.id}`}
-                className="font-medium text-blue-800 hover:underline"
-              >
-                {g.displayName}
-              </Link>
+      {query.trim() &&
+        (results.length === 0 ? (
+          <p className="mt-4 text-sm text-zinc-500">
+            当たるお客様はいません。記録された言葉を変えて探してください。
+          </p>
+        ) : (
+          <ul className="mt-3 divide-y divide-zinc-100">
+            {results.map((g) => (
+              <li key={g.id} className="py-3">
+                <Link
+                  href={withReturnPath(`/guests/${g.id}`, returnTo)}
+                  className="font-medium text-blue-800 hover:underline"
+                >
+                  {g.displayName}
+                </Link>
               <p className="mt-1 text-xs text-zinc-500">
                 予約 {g.linkedReservationCount} · 完了滞在 {g.completedStayCount}
                 {g.contactEmail ? ` · ${g.contactEmail}` : ""}
@@ -363,10 +408,10 @@ function MobileGuestSearch({
                   ))}
                 </ul>
               )}
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </ul>
+        ))}
     </div>
   );
 }
@@ -375,41 +420,48 @@ function MobilePreview({
   id,
   props,
   onOpen,
+  returnTo,
 }: {
   id: TopSectionId;
   props: TopShellProps;
   onOpen: () => void;
+  /** 行や赤い枠から進んだ先で、ここへ戻すためのトップの現在地 */
+  returnTo: string;
 }) {
   const { brief } = props;
   let body: ReactNode = null;
   switch (id) {
     case "todays-inn": {
-      const checkCount =
-        brief.pendingRepeatMatches.length + brief.unresolvedCount;
+      const candidateIds = new Set(brief.identityCandidateReservationIds);
+      // 候補が出ている人を上に寄せる（左カードの並びだけ。詳細・PCの並びは変えない）
+      const arrivalRows = [
+        ...brief.arrivals.filter((r) => candidateIds.has(r.reservationId)),
+        ...brief.arrivals.filter((r) => !candidateIds.has(r.reservationId)),
+      ];
       body = (
         <div className="flex flex-col gap-4">
-          {checkCount > 0 && (
-            <section className="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
+          {brief.identityCheckCount > 0 && (
+            <Link
+              href={withReturnPath("/resolution", returnTo)}
+              className="block rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3"
+            >
               <h2 className="font-semibold text-red-950">
-                同一人物の確認（要確認 {checkCount}）
+                同一人物の確認（要確認 {brief.identityCheckCount}）
               </h2>
               <p className="mt-1 text-xs text-red-900">
                 同じお客様かどうか、まず確認してください。
               </p>
-            </section>
+            </Link>
           )}
           <MobileNameList
             label="到着"
-            rows={brief.arrivals.map((row) => ({
+            rows={arrivalRows.map((row) => ({
               key: row.reservationId,
               name: row.displayName,
               isRepeat: row.isRepeatGuest,
-              // 上の赤い確認に出ている候補（保留中の同一人物候補と紐付け待ち）と同じ人
-              needsCheck:
-                brief.pendingRepeatMatches.some(
-                  (m) => m.reservationId === row.reservationId,
-                ) ||
-                props.unresolvedPreview.some((r) => r.id === row.reservationId),
+              href: withReturnPath(row.primaryHref, returnTo),
+              // 赤い線は、同一人物の候補が出ている人にだけ付ける
+              needsCheck: candidateIds.has(row.reservationId),
             }))}
             emptyMessage="本日の到着はありません。"
           />
@@ -425,6 +477,7 @@ function MobilePreview({
             key: row.reservationId,
             name: row.displayName,
             isRepeat: row.isRepeatGuest,
+            href: withReturnPath(row.primaryHref, returnTo),
           }))}
           emptyMessage="本日の出発はありません。"
         />
@@ -438,6 +491,7 @@ function MobilePreview({
             key: row.reservationId,
             name: row.displayName,
             isRepeat: row.isRepeatGuest,
+            href: withReturnPath(`/guests/${row.guestId}`, returnTo),
           }))}
           emptyMessage="滞在中のお客様はいません。"
         />
@@ -449,6 +503,7 @@ function MobilePreview({
         <MobileGuestSearch
           results={props.guestResults}
           query={props.guestQuery}
+          returnTo={returnTo}
         />
       );
       break;
@@ -474,18 +529,28 @@ function MobilePreview({
           ) : (
             <ul className="mt-2 divide-y divide-zinc-100">
               {shown.map((row) => (
-                <li key={row.id} className="py-2 text-sm">
-                  <span className="font-medium text-zinc-900">
-                    {row.displayName}
-                  </span>
-                  <span className="ml-2 text-xs text-zinc-600">
-                    {row.checkInDate.slice(5).replace("-", "/")} 到着
-                  </span>
-                  {row.unresolved && (
-                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
-                      紐付け待ち
+                <li key={row.id}>
+                  <Link
+                    href={withReturnPath(
+                      row.guestId
+                        ? `/guests/${row.guestId}`
+                        : `/resolution/${row.id}`,
+                      returnTo,
+                    )}
+                    className="block min-h-11 py-2 text-sm"
+                  >
+                    <span className="font-medium text-zinc-900">
+                      {row.displayName}
                     </span>
-                  )}
+                    <span className="ml-2 text-xs text-zinc-600">
+                      {row.checkInDate.slice(5).replace("-", "/")} 到着
+                    </span>
+                    {row.unresolved && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+                        紐付け待ち
+                      </span>
+                    )}
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -499,10 +564,11 @@ function MobilePreview({
   return (
     <div>
       {body}
+      {/* 件数が多いタブでも押し直さずに開けるよう、カードの下に留める */}
       <button
         type="button"
         onClick={onOpen}
-        className="mt-4 block w-full rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-zinc-800"
+        className="sticky bottom-2 mt-4 block min-h-11 w-full rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white shadow-lg hover:bg-zinc-800"
       >
         {def.navLabel}を開く
       </button>
@@ -510,14 +576,18 @@ function MobilePreview({
   );
 }
 
-function renderSectionContent(id: TopSectionId, props: TopShellProps) {
+function renderSectionContent(
+  id: TopSectionId,
+  props: TopShellProps,
+  returnTo: string,
+) {
   switch (id) {
     case "todays-inn":
-      return <TodaysInnSection props={props} />;
+      return <TodaysInnSection props={props} returnTo={returnTo} />;
     case "todays-out":
-      return <TodaysOutSection brief={props.brief} />;
+      return <TodaysOutSection brief={props.brief} returnTo={returnTo} />;
     case "stay-now":
-      return <StayNowSection rows={props.inHouseRows} />;
+      return <StayNowSection rows={props.inHouseRows} returnTo={returnTo} />;
     case "guest-list":
       return (
         <GuestSearch
@@ -525,25 +595,49 @@ function renderSectionContent(id: TopSectionId, props: TopShellProps) {
           query={props.guestQuery}
           formAction="/"
           hiddenSection="guest-list"
+          returnTo={returnTo}
         />
       );
     case "reservation":
       return (
-        <ReservationView rows={props.reservationRows} today={props.brief.date} />
+        <ReservationView
+          rows={props.reservationRows}
+          today={props.brief.date}
+          returnTo={returnTo}
+        />
       );
   }
+}
+
+/** トップの現在地 URL。お客様画面などから戻す先として使う。 */
+function topHref(section: TopSectionId, full: boolean): string {
+  const params = new URLSearchParams();
+  if (section !== DEFAULT_TOP_SECTION_ID) params.set("section", section);
+  if (full) params.set("view", "full");
+  const qs = params.toString();
+  return qs ? `/?${qs}` : "/";
 }
 
 export function TopShell(props: TopShellProps) {
   const [current, setCurrent] = useState<TopSectionId>(props.initialSection);
   // スマホで右の一覧を隠して1タブを全画面表示しているかどうか（PC幅では使わない）
-  const [mobileFull, setMobileFull] = useState(false);
+  const [mobileFull, setMobileFull] = useState(props.initialFull);
 
+  // URL（サーバーから渡る初期値）が変わったら表示を合わせる。
+  // お客様画面などから戻ってきたときに、URL と違うタブが出るのを防ぐ。
+  useEffect(() => {
+    setCurrent(props.initialSection);
+    setMobileFull(props.initialFull);
+  }, [props.initialSection, props.initialFull]);
+
+  // ブラウザの戻る/進むでは、URL に書かれたタブと全画面かどうかへ戻す。
+  // タブ切替では履歴を積まないので、戻る操作で別のタブへは移らない。
   useEffect(() => {
     const onPopState = () => {
-      const value = new URLSearchParams(window.location.search).get("section");
+      const params = new URLSearchParams(window.location.search);
+      const value = params.get("section");
       setCurrent(isTopSectionId(value) ? value : DEFAULT_TOP_SECTION_ID);
-      setMobileFull(false);
+      setMobileFull(params.get("view") === "full");
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -560,6 +654,14 @@ export function TopShell(props: TopShellProps) {
   const activeDef = topSectionDef(current);
   const activeMeta = metas[current];
 
+  function writeUrl(url: URL, mode: "replace" | "push") {
+    if (mode === "push") {
+      window.history.pushState({ lanFull: true }, "", url);
+    } else {
+      window.history.replaceState(null, "", url);
+    }
+  }
+
   function selectSection(id: TopSectionId) {
     setCurrent(id);
     setMobileFull(false);
@@ -569,11 +671,35 @@ export function TopShell(props: TopShellProps) {
     } else {
       url.searchParams.set("section", id);
     }
+    url.searchParams.delete("view");
     if (id !== "guest-list") {
       url.searchParams.delete("q");
     }
-    window.history.pushState(null, "", url);
+    // タブの切替で履歴は積まない（戻る操作が別のタブへ行かないようにする）
+    writeUrl(url, "replace");
     window.scrollTo({ top: 0 });
+  }
+
+  function openFull() {
+    setMobileFull(true);
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", "full");
+    // 全画面を開く操作だけ履歴に残す。ブラウザの戻るで2画面へ帰れるようにする
+    writeUrl(url, "push");
+    window.scrollTo({ top: 0 });
+  }
+
+  function closeFull() {
+    // 自分で開いた履歴が残っていれば、ブラウザの戻ると同じ動きにする
+    const state = window.history.state as { lanFull?: boolean } | null;
+    if (state?.lanFull) {
+      window.history.back();
+      return;
+    }
+    setMobileFull(false);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("view");
+    writeUrl(url, "replace");
   }
 
   return (
@@ -615,10 +741,8 @@ export function TopShell(props: TopShellProps) {
               <MobilePreview
                 id={current}
                 props={props}
-                onOpen={() => {
-                  setMobileFull(true);
-                  window.scrollTo({ top: 0 });
-                }}
+                onOpen={openFull}
+                returnTo={topHref(current, false)}
               />
             </div>
             {/* 詳細: PC幅では常時、スマホでは「開く」を押したときだけ全画面で出す */}
@@ -626,16 +750,19 @@ export function TopShell(props: TopShellProps) {
               {mobileFull && (
                 <button
                   type="button"
-                  onClick={() => setMobileFull(false)}
-                  className="mb-3 text-sm font-medium text-zinc-700 underline sm:hidden"
+                  onClick={closeFull}
+                  className="mb-3 inline-block min-h-11 py-2 text-sm font-medium text-zinc-700 underline sm:hidden"
                 >
                   ← 一覧に戻る
                 </button>
               )}
-              {renderSectionContent(current, props)}
+              {renderSectionContent(current, props, topHref(current, true))}
               {activeDef.openHref && activeDef.openLabel && (
                 <Link
-                  href={activeDef.openHref}
+                  href={withReturnPath(
+                    activeDef.openHref,
+                    topHref(current, true),
+                  )}
                   className="mt-5 block rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-zinc-800"
                 >
                   {activeDef.openLabel}

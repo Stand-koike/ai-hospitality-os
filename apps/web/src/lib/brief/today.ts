@@ -51,6 +51,14 @@ export type TodaysBrief = {
   inHouseCount: number;
   recognitionMetrics: RecognitionBriefMetrics;
   pendingRepeatMatches: PendingRepeatMatchBriefRow[];
+  /**
+   * 本日の到着で同一人物の確認が必要な件数。
+   * 候補がある予約と、候補のない紐付け待ちの予約を、予約ごとに1件として数える
+   * （同じ予約を候補と紐付け待ちの両方で数えない。本日到着以外は含めない）。
+   */
+  identityCheckCount: number;
+  /** 本日の到着のうち、同一人物の候補が出ている予約の ID */
+  identityCandidateReservationIds: string[];
   /** 食べられない・避けたいものが1件もない紐付け済みお客様 */
   avoidUnconfirmedNames: string[];
   avoidUnconfirmedLine: string | null;
@@ -133,6 +141,22 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     (r) => r.guestResolutionStatus === "unresolved",
   ).length;
 
+  // 同一人物の確認の対象は「本日の到着」だけにそろえる。
+  // 候補がある予約は候補として1件、候補のない紐付け待ちも1件として数え、二重に数えない。
+  const pendingMatches = listPendingRepeatMatchesForBrief(today);
+  const candidateIds = [
+    ...new Set(pendingMatches.map((m) => m.reservationId)),
+  ];
+  const candidateIdSet = new Set(candidateIds);
+  const awaitingLinkCount = all.filter(
+    (r) =>
+      r.checkInDate === today &&
+      (r.guestResolutionStatus === "unresolved" ||
+        r.guestResolutionStatus === "reconfirm") &&
+      !candidateIdSet.has(r.id),
+  ).length;
+  const identityCheckCount = candidateIds.length + awaitingLinkCount;
+
   const inHouse = listInHouseReservations(today);
   const inHouseGroups = new Set(
     inHouse.map((r) => r.guestId).filter(Boolean),
@@ -160,7 +184,9 @@ export function buildTodaysBrief(today = getFacilityToday()): TodaysBrief {
     departures,
     inHouseCount: inHouseGroups,
     recognitionMetrics: buildRecognitionBriefMetrics(today),
-    pendingRepeatMatches: listPendingRepeatMatchesForBrief(today),
+    pendingRepeatMatches: pendingMatches,
+    identityCheckCount,
+    identityCandidateReservationIds: candidateIds,
     avoidUnconfirmedNames,
     avoidUnconfirmedLine,
   };

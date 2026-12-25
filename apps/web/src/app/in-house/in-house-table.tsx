@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { InHouseGuestRow, InHouseSection } from "@/lib/in-house/types";
 import { sectionTitle } from "@/lib/in-house/types";
+import { withReturnPath } from "@/lib/return-path";
 
 type Props = {
   rows: InHouseGuestRow[];
+  /** お客様画面から戻る先（この館内ページ自身） */
+  returnTo?: string | null;
 };
 
-export function InHouseTable({ rows }: Props) {
+export function InHouseTable({ rows, returnTo }: Props) {
   const sections: InHouseSection[] = [
     "in_house",
     "arriving_today",
@@ -28,7 +31,11 @@ export function InHouseTable({ rows }: Props) {
             </h2>
             <ul className="divide-y divide-zinc-100">
               {sectionRows.map((row) => (
-                <InHouseRow key={row.reservationId} row={row} />
+                <InHouseRow
+                  key={row.reservationId}
+                  row={row}
+                  returnTo={returnTo ?? null}
+                />
               ))}
             </ul>
           </section>
@@ -38,12 +45,18 @@ export function InHouseTable({ rows }: Props) {
   );
 }
 
-function InHouseRow({ row }: { row: InHouseGuestRow }) {
+function InHouseRow({
+  row,
+  returnTo,
+}: {
+  row: InHouseGuestRow;
+  returnTo: string | null;
+}) {
   return (
     <li className="px-4 py-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href={`/guests/${row.guestId}`}
+          href={withReturnPath(`/guests/${row.guestId}`, returnTo)}
           className="font-medium text-blue-800 underline"
         >
           {row.displayName}
@@ -72,16 +85,19 @@ function InHouseRow({ row }: { row: InHouseGuestRow }) {
           ))}
         </ul>
       )}
-      <span className="mt-2 flex flex-wrap gap-3 text-xs">
+      <span className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
         <Link
-          href={`/guests/${row.guestId}`}
-          className="font-medium text-blue-800 underline"
+          href={withReturnPath(`/guests/${row.guestId}`, returnTo)}
+          className="inline-block py-1.5 font-medium text-blue-800 underline"
         >
           見る
         </Link>
         <Link
-          href={`/guests/${row.guestId}/record?reservationId=${row.reservationId}`}
-          className="text-zinc-700 underline"
+          href={withReturnPath(
+            `/guests/${row.guestId}/record?reservationId=${row.reservationId}`,
+            returnTo,
+          )}
+          className="inline-block py-1.5 text-zinc-700 underline"
         >
           記録する
         </Link>

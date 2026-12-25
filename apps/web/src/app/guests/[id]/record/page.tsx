@@ -33,12 +33,13 @@ import { isStaffAdmin } from "@/lib/auth/staff-admin";
 import { listGuestAvoidances } from "@/lib/repositories/guest-avoid";
 import { GuestAvoidSection } from "../guest-avoid-section";
 import { TimelineNoteForm } from "../timeline-note-form";
+import { returnLinkLabel, safeReturnPath } from "@/lib/return-path";
 
 export { dynamic };
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ reservationId?: string }>;
+  searchParams: Promise<{ reservationId?: string; from?: string }>;
 };
 
 function reservationLabel(r: {
@@ -108,10 +109,14 @@ export default async function GuestRecordPage({ params, searchParams }: Props) {
     ? isStaffAdmin(staffLabelFromSession(session))
     : false;
 
+  const returnTo = safeReturnPath(sp.from);
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <Link href={`/guests/${id}`} className="text-sm text-blue-700 underline">
-        ← お客様情報（見る）
+      <Link
+        href={returnTo ?? `/guests/${id}`}
+        className="text-sm text-blue-700 underline"
+      >
+        {returnLinkLabel(returnTo, "← お客様情報（見る）")}
       </Link>
       <header className="mt-3">
         <p className="text-sm font-medium text-zinc-500">記録・編集</p>

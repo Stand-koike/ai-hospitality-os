@@ -5,13 +5,28 @@ import { guestCallName } from "@/lib/guests/display-name";
 import { listMergedTimelineForGuest } from "@/lib/timeline/merged";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
 import { dynamic } from "@/lib/route-segment-config";
+import {
+  returnLinkLabel,
+  safeReturnPath,
+  selfPath,
+  withReturnPath,
+} from "@/lib/return-path";
 
 export { dynamic };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
+};
 
-export default async function GuestTimelinePage({ params }: Props) {
+export default async function GuestTimelinePage({
+  params,
+  searchParams,
+}: Props) {
   const { id } = await params;
+  const sp = await searchParams;
+  const returnTo = safeReturnPath(sp.from);
+  const self = selfPath(`/guests/${id}/timeline`, returnTo);
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
 
@@ -22,8 +37,11 @@ export default async function GuestTimelinePage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <Link href={`/guests/${id}`} className="text-sm text-blue-700 underline">
-        ← お客様情報
+      <Link
+        href={returnTo ?? `/guests/${id}`}
+        className="text-sm text-blue-700 underline"
+      >
+        {returnLinkLabel(returnTo, "← お客様情報")}
       </Link>
       <header className="mt-3">
         <p className="text-sm font-medium text-zinc-500">すべてのメモ・記録</p>
@@ -59,7 +77,7 @@ export default async function GuestTimelinePage({ params }: Props) {
           </ul>
         )}
         <Link
-          href={`/guests/${id}/record`}
+          href={withReturnPath(`/guests/${id}/record`, self)}
           className="mt-3 inline-block text-sm text-blue-700 underline"
         >
           記録・編集する

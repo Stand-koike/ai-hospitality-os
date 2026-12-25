@@ -202,6 +202,96 @@ assert(
   "empty query lists all guests",
 );
 
+// --- 同一人物の確認の数え方（本日の到着だけ・二重に数えない・線は候補だけ） ---
+import { syncRepeatMatchSuggestion } from "../src/lib/repositories/repeat-match";
+
+// 過去に来たお客様（今日の到着で同名・同連絡先の予約が来ると候補になる）
+const extPastGuest = `OVERALL-PAST-${stamp}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: extPastGuest,
+      guest_name: "候補 次郎",
+      check_in: addFacilityDays(today, -90),
+      check_out: addFacilityDays(today, -88),
+      email: "candidate@example.com",
+      phone: "090-3333-4444",
+    },
+  ],
+  "manual",
+);
+const pastGuestRes = getReservationByExternalId(extPastGuest)!;
+const { guestId: candidateGuestId } = resolveWithNewGuest(pastGuestRes.id, {
+  decidedBy: "verify",
+});
+
+// 今日到着・候補が出る紐付け待ち
+const extCandArr = `OVERALL-CAND-${stamp}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: extCandArr,
+      guest_name: "候補 次郎",
+      check_in: today,
+      check_out: addFacilityDays(today, 1),
+      email: "candidate@example.com",
+      phone: "090-3333-4444",
+    },
+  ],
+  "manual",
+);
+const candRes = getReservationByExternalId(extCandArr)!;
+syncRepeatMatchSuggestion(candRes.id);
+
+// 今日到着・候補のない紐付け待ち（初めてのお客様）
+const extNewArr = `OVERALL-NEW-${stamp}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: extNewArr,
+      guest_name: "初回 三郎",
+      check_in: today,
+      check_out: addFacilityDays(today, 1),
+      email: "first@example.com",
+      phone: "090-5555-6666",
+    },
+  ],
+  "manual",
+);
+const newRes = getReservationByExternalId(extNewArr)!;
+syncRepeatMatchSuggestion(newRes.id);
+
+// 未来の紐付け待ち（本日の到着ではないので数に入らない）
+const extFutureUnres = `OVERALL-FUTUNRES-${stamp}`;
+importCanonicalRows(
+  [
+    {
+      external_reservation_id: extFutureUnres,
+      guest_name: "未来 四郎",
+      check_in: addFacilityDays(today, 10),
+      check_out: addFacilityDays(today, 11),
+      email: "future-unres@example.com",
+      phone: "090-7777-8888",
+    },
+  ],
+  "manual",
+);
+
+const brief2 = buildTodaysBrief(today);
+assert(
+  brief2.identityCandidateReservationIds.includes(candRes.id),
+  "arrival with a pending candidate is a red-line target",
+);
+assert(
+  !brief2.identityCandidateReservationIds.includes(newRes.id),
+  "first-time arrival without a candidate has no red line",
+);
+assert(
+  brief2.identityCheckCount === 2,
+  "identity check counts today's candidate + today's awaiting-link once each (no double count, no future reservations)",
+);
+void candidateGuestId;
+
 // --- 画面側の配線 ---
 const topShell = readFileSync(
   join(__dirname, "../src/app/top-shell.tsx"),
@@ -225,8 +315,33 @@ assert(
   "identity-check candidates are marked with a red line in the mobile arrivals",
 );
 assert(
+  topShell.includes("identityCandidateReservationIds") &&
+    topShell.includes("identityCheckCount"),
+  "mobile red line and the check count come from the brief's identity-check fields",
+);
+assert(
   topShell.includes("MobileGuestSearch") && topShell.includes("hit.label"),
   "mobile guest card is a search screen showing why each guest matched",
+);
+assert(
+  topShell.includes("replaceState") && topShell.includes("view"),
+  "tab switches do not stack history; the full view is in the URL",
+);
+const guestPage = readFileSync(
+  join(__dirname, "../src/app/guests/[id]/page.tsx"),
+  "utf8",
+);
+assert(
+  guestPage.includes("safeReturnPath") && guestPage.includes("RepeatPrepSection"),
+  "guest page returns to where it was opened from and shows the repeat-prep section",
+);
+const banner = readFileSync(
+  join(__dirname, "../src/app/resolution/[id]/repeat-match-banner.tsx"),
+  "utf8",
+);
+assert(
+  !banner.includes("連絡先や名前が食い違っています"),
+  "caution confirm text no longer claims a mismatch unconditionally",
 );
 const recordPage = readFileSync(
   join(__dirname, "../src/app/guests/[id]/record/page.tsx"),

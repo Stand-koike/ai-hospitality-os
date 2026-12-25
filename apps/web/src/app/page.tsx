@@ -23,6 +23,7 @@ type HomeProps = {
     notice?: string;
     guestId?: string;
     section?: string;
+    view?: string;
     q?: string;
   }>;
 };
@@ -32,7 +33,12 @@ export default async function HomePage({ searchParams }: HomeProps) {
   const brief = buildTodaysBrief();
   const inHouseRows = buildInHouseBoard(brief.date).rows;
   const guests = listGuestsWithStats();
-  const unresolved = listUnresolvedReservations();
+  // 同一人物の確認に出す紐付け待ちは、本日の到着だけ・件数で切らない。
+  // 候補が出ている予約は候補の行に出るため、こちらの行には含めない（同じ予約を2回出さない）
+  const candidateIds = new Set(brief.identityCandidateReservationIds);
+  const todaysUnresolved = listUnresolvedReservations().filter(
+    (r) => r.checkInDate === brief.date && !candidateIds.has(r.id),
+  );
   const guestQuery = sp.q ?? "";
   const guestResults = searchGuests(guestQuery);
 
@@ -61,12 +67,13 @@ export default async function HomePage({ searchParams }: HomeProps) {
         initialSection={
           isTopSectionId(sp.section) ? sp.section : DEFAULT_TOP_SECTION_ID
         }
+        initialFull={sp.view === "full"}
         inHouseRows={inHouseRows}
         guestResults={guestResults}
         guestQuery={guestQuery}
         guestTotal={guests.length}
         reservationRows={reservationRows}
-        unresolvedPreview={unresolved.slice(0, 8).map((r) => ({
+        todaysUnresolved={todaysUnresolved.map((r) => ({
           id: r.id,
           bookerName: r.bookerName,
           checkInDate: r.checkInDate,
