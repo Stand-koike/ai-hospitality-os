@@ -25,7 +25,8 @@
     "seed:recognition-pilot": "tsx scripts/seed-recognition-pilot-cli.ts",
     "verify:unlink-safety": "tsx scripts/verify-unlink-safety.ts",
     "verify:w21": "tsx scripts/verify-w21.ts",
-    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:recognition && npm run verify:simple && npm run verify:brief && npm run verify:unlink-safety && npm run verify:w21"
+    "verify:overall-tabs": "tsx scripts/verify-overall-tabs.ts",
+    "verify:all": "npm run verify:foundation && npm run verify:import && npm run verify:resolution && npm run verify:recognition && npm run verify:simple && npm run verify:brief && npm run verify:unlink-safety && npm run verify:w21 && npm run verify:overall-tabs"
   },
   "dependencies": {
     "better-sqlite3": "^11.10.0",

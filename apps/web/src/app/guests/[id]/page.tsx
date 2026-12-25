@@ -20,6 +20,7 @@ import { KnowledgeAccordion } from "./knowledge-accordion";
 import {
   buildStayHistory,
   countUnassignedRecords,
+  nextReservation,
 } from "@/lib/guests/stay-history";
 import { StayHistoryList } from "./stay-history-list";
 import { buildGuestAttention } from "@/lib/guests/attention";
@@ -45,6 +46,7 @@ export default async function GuestDetailPage({ params }: Props) {
   const isRepeat = isReturningGuest(id);
   const knowledge = buildGuestKnowledge(id);
   const stayHistory = buildStayHistory(id, today);
+  const next = nextReservation(id, today);
   const unassignedRecordCount = countUnassignedRecords(id);
   const attention = buildGuestAttention(id);
 
@@ -174,10 +176,13 @@ export default async function GuestDetailPage({ params }: Props) {
         <KnowledgeAccordion groups={knowledge} />
       </section>
 
-      <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
+      <section
+        id="stay-history"
+        className="mt-4 scroll-mt-4 rounded-xl border border-zinc-200 bg-white p-4"
+      >
         <h2 className="font-medium text-zinc-800">滞在履歴</h2>
         <p className="mt-1 text-xs text-zinc-500">
-          日付を押すと、その滞在の記録だけを見られます。
+          過ぎた滞在と今回の滞在です。日付を押すと、その滞在の記録だけを見られます。
         </p>
         <StayHistoryList guestId={id} rows={stayHistory} />
         <p className="mt-3 text-sm">
@@ -194,6 +199,15 @@ export default async function GuestDetailPage({ params }: Props) {
           )}
         </p>
       </section>
+
+      {next && (
+        <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
+          <h2 className="font-medium text-zinc-800">次の予約</h2>
+          <p className="mt-2 text-sm text-zinc-700">
+            {next.checkInDate} – {next.checkOutDate}
+          </p>
+        </section>
+      )}
     </main>
     </>
   );

@@ -125,23 +125,11 @@ export default async function GuestRecordPage({ params, searchParams }: Props) {
         <CapturePromptBanner prompt={pendingPrompt} guestId={id} />
       )}
 
-      <section className="mt-4" id="profile-capture">
-        <ProfileGapsPanel
-          guestId={id}
-          gaps={{
-            isNewGuest: gaps.isNewGuest,
-            profileGapCount: gaps.profileGapCount,
-            gaps: gaps.gaps,
-          }}
-          relatedReservationId={captureReservationId}
-          safetyLines={profileDisplay.safetyLines}
-          latestByCategory={latestByCategory}
-          recordedPresetKeys={recordedPresetKeys}
-        />
-      </section>
-
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
-        <h2 className="font-medium text-zinc-800">今回の滞在</h2>
+        <h2 className="font-medium text-zinc-800">対象の予約と滞在目的</h2>
+        <p className="mt-1 text-xs text-zinc-500">
+          滞在目的は、選んだ対象の予約に入ります。未来の予約の目的も、ここで対象を切り替えて入れてください。
+        </p>
         {linkedReservations.length > 1 && (
           <div className="mt-2">
             <p className="text-xs text-zinc-600">
@@ -180,6 +168,7 @@ export default async function GuestRecordPage({ params, searchParams }: Props) {
             )}
             <StayPurposeForm
               reservationId={current.id}
+              reservationLabel={reservationLabel(current)}
               initialPurpose={getStayByReservationId(current.id)?.purpose ?? null}
             />
             <PartyCompositionForm
@@ -196,6 +185,21 @@ export default async function GuestRecordPage({ params, searchParams }: Props) {
             紐付け済みの予約がありません。
           </p>
         )}
+      </section>
+
+      <section className="mt-4" id="profile-capture">
+        <ProfileGapsPanel
+          guestId={id}
+          gaps={{
+            isNewGuest: gaps.isNewGuest,
+            profileGapCount: gaps.profileGapCount,
+            gaps: gaps.gaps,
+          }}
+          relatedReservationId={captureReservationId}
+          safetyLines={profileDisplay.safetyLines}
+          latestByCategory={latestByCategory}
+          recordedPresetKeys={recordedPresetKeys}
+        />
       </section>
 
       <GuestAvoidSection

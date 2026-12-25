@@ -6,6 +6,7 @@ import { getFacilityToday } from "@/lib/brief/timezone";
 import { listInHouseReservations } from "@/lib/brief/in-house";
 import { getGuestById } from "@/lib/repositories/guests";
 import { listReservations } from "@/lib/repositories/reservations";
+import { getStayByReservationId } from "@/lib/repositories/stays";
 import type { InHouseBoard, InHouseGuestRow, InHouseSection } from "./types";
 
 export type { InHouseBoard, InHouseGuestRow, InHouseSection } from "./types";
@@ -100,6 +101,7 @@ export function buildInHouseBoard(today = getFacilityToday()): InHouseBoard {
       safetyHint: safety.hint,
       safetyLines: safety.lines,
       isRepeatGuest: isReturningGuest(e.guestId),
+      purpose: getStayByReservationId(e.reservationId)?.purpose?.trim() || null,
     };
   });
 
