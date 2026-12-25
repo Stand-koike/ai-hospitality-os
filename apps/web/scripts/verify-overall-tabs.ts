@@ -212,6 +212,14 @@ assert(
   topShell.includes("IdentityCheckPanel"),
   "identity check shown at top of today's Inn",
 );
+assert(
+  topShell.includes("MobilePreview") && topShell.includes("を開く"),
+  "mobile shows a left-card preview with an open button",
+);
+assert(
+  topShell.includes("mobileFull") && topShell.includes("一覧に戻る"),
+  "mobile open button switches to a full-screen detail with a way back",
+);
 const recordPage = readFileSync(
   join(__dirname, "../src/app/guests/[id]/record/page.tsx"),
   "utf8",

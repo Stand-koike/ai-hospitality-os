@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { TodaysBrief } from "@/lib/brief/today";
 import { splitRepeatRows } from "@/lib/brief/sort-rows";
 import type { GuestSearchResult } from "@/lib/guests/search";
@@ -158,13 +158,17 @@ function TodaysOutSection({ brief }: { brief: TodaysBrief }) {
   );
 }
 
-function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
-  const staying = rows
+function stayingRows(rows: InHouseGuestRow[]): InHouseGuestRow[] {
+  return rows
     .filter((r) => r.section === "in_house")
     .sort((a, b) => {
       if (a.isRepeatGuest !== b.isRepeatGuest) return a.isRepeatGuest ? -1 : 1;
       return a.displayName.localeCompare(b.displayName, "ja");
     });
+}
+
+function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
+  const staying = stayingRows(rows);
   if (staying.length === 0) {
     return <p className="text-sm text-zinc-500">滞在中のお客様はいません。</p>;
   }
@@ -225,6 +229,196 @@ function StayNowSection({ rows }: { rows: InHouseGuestRow[] }) {
   );
 }
 
+/**
+ * スマホの初期表示（左カード）用の簡易表示。
+ * 名前とリピーターかどうかだけを出し、詳細は下部のボタンから全画面で開く。
+ * 日付・目的・メモ・リンク類はここには出さない（Inn はオーナー指定、その他も同方針）。
+ */
+type PreviewName = { key: string; name: string; isRepeat: boolean };
+
+function MobileNameList({
+  label,
+  rows,
+  emptyMessage,
+  total,
+}: {
+  label: string;
+  rows: PreviewName[];
+  emptyMessage: string;
+  /** rows が先頭だけのときの全体数 */
+  total?: number;
+}) {
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
+      <h2 className="text-sm font-medium text-zinc-900">
+        {label}（{total ?? rows.length}）
+      </h2>
+      {total !== undefined && total > rows.length && (
+        <p className="mt-1 text-xs text-zinc-500">
+          先頭の{rows.length}名だけ表示しています。
+        </p>
+      )}
+      {rows.length === 0 ? (
+        <p className="mt-2 text-sm text-zinc-500">{emptyMessage}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-zinc-100">
+          {rows.map((row) => (
+            <li
+              key={row.key}
+              className="flex flex-wrap items-center gap-2 py-2 text-sm"
+            >
+              <span className="font-medium text-zinc-900">{row.name}</span>
+              {row.isRepeat && (
+                <span className="rounded bg-sky-800 px-2 py-0.5 text-xs font-semibold text-white">
+                  リピーター
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function MobilePreview({
+  id,
+  props,
+  onOpen,
+}: {
+  id: TopSectionId;
+  props: TopShellProps;
+  onOpen: () => void;
+}) {
+  const { brief } = props;
+  let body: ReactNode = null;
+  switch (id) {
+    case "todays-inn": {
+      const checkCount =
+        brief.pendingRepeatMatches.length + brief.unresolvedCount;
+      body = (
+        <div className="flex flex-col gap-4">
+          {checkCount > 0 && (
+            <section className="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
+              <h2 className="font-semibold text-red-950">
+                同一人物の確認（要確認 {checkCount}）
+              </h2>
+              <p className="mt-1 text-xs text-red-900">
+                同じお客様かどうか、まず確認してください。
+              </p>
+            </section>
+          )}
+          <MobileNameList
+            label="到着"
+            rows={brief.arrivals.map((row) => ({
+              key: row.reservationId,
+              name: row.displayName,
+              isRepeat: row.isRepeatGuest,
+            }))}
+            emptyMessage="本日の到着はありません。"
+          />
+        </div>
+      );
+      break;
+    }
+    case "todays-out":
+      body = (
+        <MobileNameList
+          label="出発"
+          rows={brief.departures.map((row) => ({
+            key: row.reservationId,
+            name: row.displayName,
+            isRepeat: row.isRepeatGuest,
+          }))}
+          emptyMessage="本日の出発はありません。"
+        />
+      );
+      break;
+    case "stay-now":
+      body = (
+        <MobileNameList
+          label="滞在中"
+          rows={stayingRows(props.inHouseRows).map((row) => ({
+            key: row.reservationId,
+            name: row.displayName,
+            isRepeat: row.isRepeatGuest,
+          }))}
+          emptyMessage="滞在中のお客様はいません。"
+        />
+      );
+      break;
+    case "guest-list":
+      body = (
+        <MobileNameList
+          label="お客様"
+          rows={props.guestResults.slice(0, 8).map((g) => ({
+            key: g.id,
+            name: g.displayName,
+            isRepeat: false,
+          }))}
+          emptyMessage="まだ登録がありません。"
+          total={props.guestResults.length}
+        />
+      );
+      break;
+    case "reservation": {
+      const upcoming = [...props.reservationRows]
+        .sort((a, b) => a.checkInDate.localeCompare(b.checkInDate))
+        .filter((r) => r.checkInDate >= brief.date);
+      const shown = (upcoming.length > 0 ? upcoming : [...props.reservationRows].sort((a, b) => a.checkInDate.localeCompare(b.checkInDate))).slice(0, 8);
+      body = (
+        <div className="rounded-xl border border-zinc-200 bg-white px-4 py-3">
+          <h2 className="text-sm font-medium text-zinc-900">
+            {upcoming.length > 0 ? "これからの予約" : "予約"}（
+            {upcoming.length > 0 ? upcoming.length : props.reservationRows.length}
+            ）
+          </h2>
+          {shown.length < (upcoming.length > 0 ? upcoming.length : props.reservationRows.length) && (
+            <p className="mt-1 text-xs text-zinc-500">
+              先頭の{shown.length}件だけ表示しています。
+            </p>
+          )}
+          {shown.length === 0 ? (
+            <p className="mt-2 text-sm text-zinc-500">予約はまだありません。</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-zinc-100">
+              {shown.map((row) => (
+                <li key={row.id} className="py-2 text-sm">
+                  <span className="font-medium text-zinc-900">
+                    {row.displayName}
+                  </span>
+                  <span className="ml-2 text-xs text-zinc-600">
+                    {row.checkInDate.slice(5).replace("-", "/")} 到着
+                  </span>
+                  {row.unresolved && (
+                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-900">
+                      紐付け待ち
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      );
+      break;
+    }
+  }
+  const def = topSectionDef(id);
+  return (
+    <div>
+      {body}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-4 block w-full rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-zinc-800"
+      >
+        {def.navLabel}を開く
+      </button>
+    </div>
+  );
+}
+
 function renderSectionContent(id: TopSectionId, props: TopShellProps) {
   switch (id) {
     case "todays-inn":
@@ -251,11 +445,14 @@ function renderSectionContent(id: TopSectionId, props: TopShellProps) {
 
 export function TopShell(props: TopShellProps) {
   const [current, setCurrent] = useState<TopSectionId>(props.initialSection);
+  // スマホで右の一覧を隠して1タブを全画面表示しているかどうか（PC幅では使わない）
+  const [mobileFull, setMobileFull] = useState(false);
 
   useEffect(() => {
     const onPopState = () => {
       const value = new URLSearchParams(window.location.search).get("section");
       setCurrent(isTopSectionId(value) ? value : DEFAULT_TOP_SECTION_ID);
+      setMobileFull(false);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
@@ -274,6 +471,7 @@ export function TopShell(props: TopShellProps) {
 
   function selectSection(id: TopSectionId) {
     setCurrent(id);
+    setMobileFull(false);
     const url = new URL(window.location.href);
     if (id === DEFAULT_TOP_SECTION_ID) {
       url.searchParams.delete("section");
@@ -289,8 +487,8 @@ export function TopShell(props: TopShellProps) {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-2 py-5 sm:px-6 sm:py-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6">
-        <div className="order-2 min-w-0 w-full flex-1 sm:order-1">
+      <div className="flex items-start gap-3 sm:gap-6">
+        <div className="min-w-0 w-full flex-1">
           <header className="flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-medium text-zinc-500">藍 ai</p>
@@ -321,33 +519,58 @@ export function TopShell(props: TopShellProps) {
               {activeDef.title}
             </h1>
             <p className="mt-1 text-sm text-zinc-600">{activeMeta.status}</p>
-            <div className="mt-4">{renderSectionContent(current, props)}</div>
-            {activeDef.openHref && activeDef.openLabel && (
-              <Link
-                href={activeDef.openHref}
-                className="mt-5 block rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-zinc-800"
-              >
-                {activeDef.openLabel}
-              </Link>
-            )}
+            {/* スマホ: 左カードの簡易表示。PC幅では出さない */}
+            <div className={mobileFull ? "hidden" : "mt-4 sm:hidden"}>
+              <MobilePreview
+                id={current}
+                props={props}
+                onOpen={() => {
+                  setMobileFull(true);
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            </div>
+            {/* 詳細: PC幅では常時、スマホでは「開く」を押したときだけ全画面で出す */}
+            <div className={mobileFull ? "mt-4" : "hidden sm:mt-4 sm:block"}>
+              {mobileFull && (
+                <button
+                  type="button"
+                  onClick={() => setMobileFull(false)}
+                  className="mb-3 text-sm font-medium text-zinc-700 underline sm:hidden"
+                >
+                  ← 一覧に戻る
+                </button>
+              )}
+              {renderSectionContent(current, props)}
+              {activeDef.openHref && activeDef.openLabel && (
+                <Link
+                  href={activeDef.openHref}
+                  className="mt-5 block rounded-xl bg-zinc-900 px-4 py-3 text-center text-sm font-medium text-white hover:bg-zinc-800"
+                >
+                  {activeDef.openLabel}
+                </Link>
+              )}
+            </div>
           </section>
         </div>
 
         <nav
           aria-label="セクション"
-          className="sticky top-2 order-1 w-full shrink-0 sm:top-6 sm:order-2 sm:w-44"
+          className={`sticky top-2 w-[7.75rem] shrink-0 sm:top-6 sm:w-44 ${
+            mobileFull ? "hidden sm:block" : ""
+          }`}
         >
-          <ul className="flex flex-row gap-1 overflow-x-auto pb-1 sm:flex-col sm:overflow-visible sm:pb-0">
+          <ul className="flex flex-col gap-1">
             {TOP_SECTION_DEFS.map((def) => {
               const selected = def.id === current;
               const meta = metas[def.id];
               return (
-                <li key={def.id} className="shrink-0 sm:shrink">
+                <li key={def.id}>
                   <button
                     type="button"
                     onClick={() => selectSection(def.id)}
                     aria-current={selected ? "true" : undefined}
-                    className={`relative w-auto whitespace-nowrap rounded-full py-2.5 pl-3 pr-5 text-left text-[13px] leading-tight sm:w-full sm:py-2.5 sm:pl-4 sm:text-sm ${
+                    className={`relative w-full whitespace-nowrap rounded-full py-2.5 pl-3 pr-5 text-left text-xs leading-tight sm:pl-4 sm:text-sm ${
                       selected
                         ? `${def.pillClassName} font-semibold text-zinc-900`
                         : "text-zinc-700 hover:bg-zinc-100"
