@@ -1,16 +1,32 @@
 import Link from "next/link";
 import { listUnresolvedReservations } from "@/lib/repositories/reservations";
 import { dynamic } from "@/lib/route-segment-config";
+import {
+  returnLinkLabel,
+  safeReturnPath,
+  selfPath,
+  withReturnPath,
+} from "@/lib/return-path";
 
 export { dynamic };
 
-export default function ResolutionListPage() {
+type Props = {
+  searchParams: Promise<{ from?: string }>;
+};
+
+export default async function ResolutionListPage({ searchParams }: Props) {
+  const sp = await searchParams;
+  const returnTo = safeReturnPath(sp.from);
+  const self = selfPath("/resolution", returnTo);
   const unresolved = listUnresolvedReservations();
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link href="/" className="text-sm text-blue-700 underline">
-        ← 今日のブリーフ
+      <Link
+        href={returnTo ?? "/"}
+        className="text-sm text-blue-700 underline"
+      >
+        {returnLinkLabel(returnTo, "← 今日のブリーフ")}
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">同一人物の確認</h1>
       <p className="mt-2 text-sm text-zinc-600">
@@ -26,7 +42,7 @@ export default function ResolutionListPage() {
           {unresolved.map((r) => (
             <li key={r.id} className="px-4 py-3">
               <Link
-                href={`/resolution/${r.id}`}
+                href={withReturnPath(`/resolution/${r.id}`, self)}
                 className="font-medium text-blue-800 hover:underline"
               >
                 {r.bookerName}

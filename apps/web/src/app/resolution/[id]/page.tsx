@@ -25,22 +25,41 @@ import { DecisionLogFold } from "./decision-log-fold";
 import { ResolutionActions } from "./resolution-actions";
 import { RepeatMatchBanner } from "./repeat-match-banner";
 import { ResolutionClientShell } from "./resolution-client-shell";
+import {
+  returnLinkLabel,
+  safeReturnPath,
+  withReturnPath,
+} from "@/lib/return-path";
 
 export { dynamic };
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
+};
 
-export default async function ResolutionDetailPage({ params }: Props) {
+export default async function ResolutionDetailPage({
+  params,
+  searchParams,
+}: Props) {
   const { id } = await params;
+  const sp = await searchParams;
+  const returnTo = safeReturnPath(sp.from);
   const reservation = getReservationById(id);
   if (!reservation) notFound();
 
   if (reservation.guestResolutionStatus === "linked" && reservation.guestId) {
     return (
       <main className="mx-auto max-w-2xl px-6 py-10">
-        <p className="text-sm text-zinc-600">この予約は紐付け済みです。</p>
         <Link
-          href={`/guests/${reservation.guestId}`}
+          href={returnTo ?? "/resolution"}
+          className="text-sm text-blue-700 underline"
+        >
+          {returnLinkLabel(returnTo, "← 未解決一覧")}
+        </Link>
+        <p className="mt-3 text-sm text-zinc-600">この予約は紐付け済みです。</p>
+        <Link
+          href={withReturnPath(`/guests/${reservation.guestId}`, returnTo)}
           className="mt-4 inline-block text-blue-700 underline"
         >
           お客様情報を見る
@@ -73,8 +92,11 @@ export default async function ResolutionDetailPage({ params }: Props) {
     <>
     <ResolutionClientShell />
     <main className="mx-auto max-w-3xl px-6 py-10">
-      <Link href="/resolution" className="text-sm text-blue-700 underline">
-        ← 未解決一覧
+      <Link
+        href={returnTo ?? "/resolution"}
+        className="text-sm text-blue-700 underline"
+      >
+        {returnLinkLabel(returnTo, "← 未解決一覧")}
       </Link>
       <h1 className="mt-3 text-2xl font-semibold">同一人物の確認</h1>
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4 text-sm">
@@ -131,6 +153,7 @@ export default async function ResolutionDetailPage({ params }: Props) {
             facts={buildRepeatMatchFacts(stored.candidateGuestId, id)}
             isProxy={isProxyReservation(reservation)}
             sameNameDuplicate={Boolean(sameNameWarn)}
+            returnTo={returnTo}
           />
         );
       })()}

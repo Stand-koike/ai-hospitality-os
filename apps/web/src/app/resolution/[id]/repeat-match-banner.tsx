@@ -17,6 +17,8 @@ type Props = {
   facts: RepeatMatchFacts;
   isProxy: boolean;
   sameNameDuplicate?: boolean;
+  /** 「あとで」で戻る先（来た場所） */
+  returnTo?: string | null;
 };
 
 export function RepeatMatchBanner(props: Props) {
@@ -125,7 +127,7 @@ export function RepeatMatchBanner(props: Props) {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ action: "defer" }),
             });
-            router.push("/");
+            router.push(props.returnTo ?? "/");
           }}
             className="min-h-11 rounded-lg border border-zinc-300 px-5 py-2 text-sm"
           >
@@ -138,7 +140,8 @@ export function RepeatMatchBanner(props: Props) {
           <p className="mt-1">
             {props.sameNameDuplicate
               ? "同じお名前の登録が複数あります。候補カードの滞在・連絡先を見比べてから紐付けてください。"
-              : "連絡先や名前が食い違っています。同一人物と判断する根拠を確認したうえで紐付けてください。"}
+              : (props.riskLine ??
+                "念のため、候補の滞在・連絡先を見比べてから紐付けてください。")}
           </p>
           <label className="mt-2 flex gap-2">
             <input

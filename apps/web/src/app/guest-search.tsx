@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { GuestSearchResult } from "@/lib/guests/search";
+import { withReturnPath } from "@/lib/return-path";
 
 /**
  * Gestリストの検索欄と結果。
@@ -11,11 +12,14 @@ export function GuestSearch({
   query,
   formAction,
   hiddenSection,
+  returnTo,
 }: {
   results: GuestSearchResult[];
   query: string;
   formAction: string;
   hiddenSection?: string;
+  /** お客様画面から戻る先（トップの現在地） */
+  returnTo?: string | null;
 }) {
   return (
     <div>
@@ -59,7 +63,7 @@ export function GuestSearch({
           {results.map((g) => (
             <li key={g.id} className="px-4 py-3">
               <Link
-                href={`/guests/${g.id}`}
+                href={withReturnPath(`/guests/${g.id}`, returnTo ?? null)}
                 className="font-medium text-blue-800 hover:underline"
               >
                 {g.displayName}

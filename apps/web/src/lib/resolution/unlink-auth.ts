@@ -37,7 +37,7 @@ export function assertCanUnlinkReservation(
   }
   if (linker && linker !== actor && !isAdmin(actor)) {
     throw new ResolutionError(
-      `${linker} さんが紐付けを確定済みです。解除するには本人または管理者のみ可能です。`,
+      "この紐付けは、紐付けを確定した本人か管理者でないと外せません。確定した方か、管理者に確認してください。",
       "forbidden",
     );
   }

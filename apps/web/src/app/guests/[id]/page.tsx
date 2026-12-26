@@ -25,15 +25,26 @@ import {
 import { StayHistoryList } from "./stay-history-list";
 import { buildGuestAttention } from "@/lib/guests/attention";
 import { GuestAttentionSection } from "./guest-attention-section";
+import {
+  returnLinkLabel,
+  safeReturnPath,
+  selfPath,
+  withReturnPath,
+} from "@/lib/return-path";
+import { RepeatPrepSection } from "./repeat-prep-section";
 
 export { dynamic };
 
 type Props = {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 };
 
-export default async function GuestDetailPage({ params }: Props) {
+export default async function GuestDetailPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const sp = await searchParams;
+  const returnTo = safeReturnPath(sp.from);
+  const self = selfPath(`/guests/${id}`, returnTo);
   const summary = buildGuestSummary(id);
   if (!summary) notFound();
   const guestRow = getGuestById(id);
@@ -70,8 +81,11 @@ export default async function GuestDetailPage({ params }: Props) {
     <>
       <GuestClientShell />
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <Link href="/" className="text-sm text-blue-700 underline">
-        ← 今日のブリーフ
+      <Link
+        href={returnTo ?? "/"}
+        className="text-sm text-blue-700 underline"
+      >
+        {returnLinkLabel(returnTo, "← 今日のブリーフ")}
       </Link>
       <Link href="/guests" className="ml-4 text-sm text-blue-700 underline">
         お客様一覧
@@ -100,11 +114,12 @@ export default async function GuestDetailPage({ params }: Props) {
           {summary.contactEmail ?? "—"} / {summary.contactPhone ?? "—"}
         </p>
         <Link
-          href={
+          href={withReturnPath(
             current
               ? `/guests/${id}/record?reservationId=${current.id}`
-              : `/guests/${id}/record`
-          }
+              : `/guests/${id}/record`,
+            self,
+          )}
           className="mt-4 inline-block rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white touch-manipulation"
         >
           記録・編集する
@@ -117,6 +132,8 @@ export default async function GuestDetailPage({ params }: Props) {
 
       <GuestAttentionSection guestId={id} attention={attention} />
 
+      <RepeatPrepSection guestId={id} reservationId={current?.id ?? null} />
+
       <section className="mt-4 rounded-xl border border-zinc-200 bg-white p-4">
         <h2 className="font-medium text-zinc-800">今回の滞在</h2>
         {current ? (
@@ -126,7 +143,10 @@ export default async function GuestDetailPage({ params }: Props) {
               <dt className="inline text-zinc-500">日程: </dt>
               <dd className="inline">
                 <Link
-                  href={`/guests/${id}/stays/${current.id}`}
+                  href={withReturnPath(
+                    `/guests/${id}/stays/${current.id}`,
+                    self,
+                  )}
                   className="font-medium text-sky-900 underline"
                 >
                   {current.checkInDate}
@@ -184,10 +204,10 @@ export default async function GuestDetailPage({ params }: Props) {
         <p className="mt-1 text-xs text-zinc-500">
           過ぎた滞在と今回の滞在です。日付を押すと、その滞在の記録だけを見られます。
         </p>
-        <StayHistoryList guestId={id} rows={stayHistory} />
+        <StayHistoryList guestId={id} rows={stayHistory} returnTo={self} />
         <p className="mt-3 text-sm">
           <Link
-            href={`/guests/${id}/timeline`}
+            href={withReturnPath(`/guests/${id}/timeline`, self)}
             className="text-blue-700 underline"
           >
             すべてのメモ・記録を見る

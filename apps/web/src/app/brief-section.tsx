@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { BriefRow, TodaysBrief } from "@/lib/brief/today";
 import { matchReasonLabel } from "@/lib/recognition/match-reasons";
+import { withReturnPath } from "@/lib/return-path";
 import { BriefNoteLine } from "./brief-note-line";
 
 export function BriefList({
@@ -8,11 +9,14 @@ export function BriefList({
   rows,
   emptyMessage,
   emphasizeRepeats,
+  returnTo,
 }: {
   title: string;
   rows: BriefRow[];
   emptyMessage: string;
   emphasizeRepeats?: boolean;
+  /** お客様画面などから戻る先（トップの現在地） */
+  returnTo?: string | null;
 }) {
   return (
     <section
@@ -40,6 +44,7 @@ export function BriefList({
               key={row.reservationId}
               row={row}
               emphasizeRepeat={emphasizeRepeats && row.isRepeatGuest}
+              returnTo={returnTo ?? null}
             />
           ))}
         </ul>
@@ -51,9 +56,11 @@ export function BriefList({
 function BriefRowItem({
   row,
   emphasizeRepeat,
+  returnTo,
 }: {
   row: BriefRow;
   emphasizeRepeat?: boolean;
+  returnTo: string | null;
 }) {
   return (
     <li
@@ -65,7 +72,7 @@ function BriefRowItem({
     >
       <div className="flex flex-wrap items-center gap-2">
         <Link
-          href={row.primaryHref}
+          href={withReturnPath(row.primaryHref, returnTo)}
           className={
             emphasizeRepeat
               ? "text-base font-semibold text-sky-950 hover:underline"
@@ -87,10 +94,13 @@ function BriefRowItem({
             紐付け待ち
           </span>
         )}
-        {row.repeatPrepAvailable && (
-          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900">
+        {row.repeatPrepAvailable && row.guestId && (
+          <Link
+            href={withReturnPath(`/guests/${row.guestId}#repeat-prep`, returnTo)}
+            className="rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-900 underline"
+          >
             リピート準備
-          </span>
+          </Link>
         )}
       </div>
       <p className="mt-1 text-xs text-zinc-500">
@@ -114,28 +124,34 @@ function BriefRowItem({
         </ul>
       )}
       {row.guestId && (
-        <span className="mt-2 flex flex-wrap items-baseline gap-3 text-xs">
+        <span className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
           <Link
-            href={`/guests/${row.guestId}`}
-            className="font-medium text-blue-800 underline"
+            href={withReturnPath(`/guests/${row.guestId}`, returnTo)}
+            className="inline-block py-1.5 font-medium text-blue-800 underline"
           >
             見る
           </Link>
           <Link
-            href={`/guests/${row.guestId}/stays/${row.reservationId}`}
-            className="text-blue-800 underline"
+            href={withReturnPath(
+              `/guests/${row.guestId}/stays/${row.reservationId}`,
+              returnTo,
+            )}
+            className="inline-block py-1.5 text-blue-800 underline"
           >
             この滞在の記録
           </Link>
           <Link
-            href={`/guests/${row.guestId}#stay-history`}
-            className="text-zinc-700 underline"
+            href={withReturnPath(`/guests/${row.guestId}#stay-history`, returnTo)}
+            className="inline-block py-1.5 text-zinc-700 underline"
           >
             滞在履歴
           </Link>
           <Link
-            href={`/guests/${row.guestId}/record?reservationId=${row.reservationId}`}
-            className="text-zinc-700 underline"
+            href={withReturnPath(
+              `/guests/${row.guestId}/record?reservationId=${row.reservationId}`,
+              returnTo,
+            )}
+            className="inline-block py-1.5 text-zinc-700 underline"
           >
             記録する
           </Link>
@@ -233,16 +249,19 @@ export type IdentityCheckUnresolvedRow = {
 export function IdentityCheckPanel({
   brief,
   unresolvedRows,
+  returnTo,
 }: {
   brief: TodaysBrief;
   unresolvedRows: IdentityCheckUnresolvedRow[];
+  /** 確認画面から戻る先（トップの現在地） */
+  returnTo?: string | null;
 }) {
   const pendingCount = brief.pendingRepeatMatches.length;
-  if (pendingCount === 0 && brief.unresolvedCount === 0) return null;
+  if (brief.identityCheckCount === 0) return null;
   return (
     <section className="rounded-xl border-2 border-red-400 bg-red-50">
       <h2 className="border-b border-red-200 px-4 py-3 font-semibold text-red-950">
-        同一人物の確認（要確認 {pendingCount + brief.unresolvedCount}）
+        同一人物の確認（要確認 {brief.identityCheckCount}）
       </h2>
       <p className="px-4 pt-2 text-xs text-red-900">
         同じお客様かどうか、まず確認してください。
@@ -252,7 +271,7 @@ export function IdentityCheckPanel({
           {brief.pendingRepeatMatches.map((m) => (
             <li key={m.reservationId} className="px-4 py-3 text-sm">
               <Link
-                href={`/resolution/${m.reservationId}`}
+                href={withReturnPath(`/resolution/${m.reservationId}`, returnTo ?? null)}
                 className="font-medium text-blue-800 underline"
               >
                 {m.bookerName}
@@ -278,7 +297,7 @@ export function IdentityCheckPanel({
           {unresolvedRows.map((r) => (
             <li key={r.id} className="px-4 py-3 text-sm">
               <Link
-                href={`/resolution/${r.id}`}
+                href={withReturnPath(`/resolution/${r.id}`, returnTo ?? null)}
                 className="font-medium text-blue-800 underline"
               >
                 {r.bookerName}
@@ -292,14 +311,6 @@ export function IdentityCheckPanel({
             </li>
           ))}
         </ul>
-      )}
-      {brief.unresolvedCount > unresolvedRows.length && (
-        <p className="px-4 py-2 text-xs text-red-900">
-          ほか {brief.unresolvedCount - unresolvedRows.length} 件あります。
-          <Link href="/resolution" className="ml-1 font-medium underline">
-            同一人物の確認を開く
-          </Link>
-        </p>
       )}
     </section>
   );

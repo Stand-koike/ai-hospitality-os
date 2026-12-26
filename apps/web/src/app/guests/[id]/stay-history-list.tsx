@@ -1,12 +1,16 @@
 import Link from "next/link";
 import type { StayHistoryRow } from "@/lib/guests/stay-history";
+import { withReturnPath } from "@/lib/return-path";
 
 export function StayHistoryList({
   guestId,
   rows,
+  returnTo,
 }: {
   guestId: string;
   rows: StayHistoryRow[];
+  /** 滞在の記録から戻る先（このお客様画面自身） */
+  returnTo?: string | null;
 }) {
   if (rows.length === 0) {
     return (
@@ -18,7 +22,10 @@ export function StayHistoryList({
       {rows.map((row) => (
         <li key={row.reservationId} className="py-3">
           <Link
-            href={`/guests/${guestId}/stays/${row.reservationId}`}
+            href={withReturnPath(
+              `/guests/${guestId}/stays/${row.reservationId}`,
+              returnTo ?? null,
+            )}
             className="text-base font-medium text-sky-900 underline decoration-sky-300 underline-offset-2"
           >
             {row.checkInDate}

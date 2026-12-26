@@ -8,13 +8,28 @@ import { guestCallName } from "@/lib/guests/display-name";
 import { dynamic } from "@/lib/route-segment-config";
 import { PartyCompositionRead } from "../../party-composition-read";
 import { formatFacilityDateTime } from "@/lib/time/format-facility";
+import {
+  returnLinkLabel,
+  safeReturnPath,
+  selfPath,
+  withReturnPath,
+} from "@/lib/return-path";
 
 export { dynamic };
 
-type Props = { params: Promise<{ id: string; reservationId: string }> };
+type Props = {
+  params: Promise<{ id: string; reservationId: string }>;
+  searchParams: Promise<{ from?: string }>;
+};
 
-export default async function GuestStayPage({ params }: Props) {
+export default async function GuestStayPage({ params, searchParams }: Props) {
   const { id, reservationId } = await params;
+  const sp = await searchParams;
+  const returnTo = safeReturnPath(sp.from);
+  const self = selfPath(
+    `/guests/${id}/stays/${reservationId}`,
+    returnTo,
+  );
   const reservation = getReservationById(reservationId);
   if (!reservation || reservation.guestId !== id) notFound();
 
@@ -30,8 +45,11 @@ export default async function GuestStayPage({ params }: Props) {
 
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
-      <Link href={`/guests/${id}`} className="text-sm text-blue-700 underline">
-        ← お客様情報
+      <Link
+        href={returnTo ?? `/guests/${id}`}
+        className="text-sm text-blue-700 underline"
+      >
+        {returnLinkLabel(returnTo, "← お客様情報")}
       </Link>
       <header className="mt-3">
         <p className="text-sm font-medium text-zinc-500">滞在の記録</p>
@@ -79,7 +97,10 @@ export default async function GuestStayPage({ params }: Props) {
           </ul>
         )}
         <Link
-          href={`/guests/${id}/record?reservationId=${reservationId}`}
+          href={withReturnPath(
+            `/guests/${id}/record?reservationId=${reservationId}`,
+            self,
+          )}
           className="mt-3 inline-block text-sm text-blue-700 underline"
         >
           記録・編集する

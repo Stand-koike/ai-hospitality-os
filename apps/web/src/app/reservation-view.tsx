@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { withReturnPath } from "@/lib/return-path";
 
 export type ReservationViewRow = {
   id: string;
@@ -50,9 +51,12 @@ const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 export function ReservationView({
   rows,
   today,
+  returnTo,
 }: {
   rows: ReservationViewRow[];
   today: string;
+  /** お客様画面・確認画面から戻る先（トップの現在地） */
+  returnTo?: string | null;
 }) {
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [month, setMonth] = useState(monthKeyOf(today));
@@ -169,7 +173,7 @@ export function ReservationView({
                     {(byCheckIn.get(date) ?? []).map((row) => (
                       <li key={row.id}>
                         <Link
-                          href={hrefFor(row)}
+                          href={withReturnPath(hrefFor(row), returnTo ?? null)}
                           className="block truncate rounded bg-sky-100 px-1 py-0.5 text-[11px] font-medium text-sky-950 hover:underline"
                           title={`${row.displayName}（${row.checkInDate} – ${row.checkOutDate}）`}
                         >
@@ -194,7 +198,7 @@ export function ReservationView({
           {sorted.map((row) => (
             <li key={row.id} className="px-4 py-3 text-sm">
               <Link
-                href={hrefFor(row)}
+                href={withReturnPath(hrefFor(row), returnTo ?? null)}
                 className="font-medium text-blue-800 hover:underline"
               >
                 {row.displayName}
